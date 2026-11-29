@@ -80,6 +80,8 @@ export function NewRaffleModal({
 
   const [guilds, setGuilds] = useState<{ guildId: string; name: string }[]>([]);
   const [guildId, setGuildId] = useState("");
+  const [loadingGuilds, setLoadingGuilds] = useState(true);
+  const [guildError, setGuildError] = useState<string | null>(null);
   const [meta, setMeta] = useState<{
     channels: Named[];
     roles: Named[];
@@ -127,11 +129,43 @@ export function NewRaffleModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetcher(`/api/${slug}/guilds`).then((d) => {
-      const list = (d.connected ?? []) as { guildId: string; name: string }[];
-      setGuilds(list);
-      if (list[0]) setGuildId(list[0].guildId);
-    });
+    let cancelled = false;
+    setLoadingGuilds(true);
+    setGuildError(null);
+    setGuilds([]);
+    setGuildId("");
+    fetch(`/api/${slug}/guilds?connectedOnly=true`)
+      .then(async (res) => {
+        const d = await res.json();
+        if (!res.ok || d.error) {
+          throw new Error(
+            d.error === "reconnect_discord"
+              ? "Reconnect Discord, then reopen the raffle builder."
+              : d.error ||
+                  "Unable to load connected servers. Refresh and try again.",
+          );
+        }
+        if (cancelled) return;
+        const list = (d.connected ?? []) as { guildId: string; name: string }[];
+        setGuilds(list);
+        setGuildId((current) => current || list[0]?.guildId || "");
+        if (!list.length) {
+          setGuildError(
+            "No Discord server is connected. Ask an organization admin to connect one in Settings.",
+          );
+        }
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setGuildError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load connected servers. Refresh and try again.",
+          );
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingGuilds(false);
+      });
     fetcher(`/api/${slug}/tasks`).then((d) => {
       const list = (d.tasks ?? []) as {
         id: string;
@@ -146,6 +180,9 @@ export function NewRaffleModal({
         (d.weights ?? []) as { guildId: string; roleId: string }[],
       );
     });
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
   useEffect(() => {
@@ -224,6 +261,13 @@ export function NewRaffleModal({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (
+      loadingGuilds ||
+      guildError ||
+      !guilds.some((g) => g.guildId === guildId)
+    ) {
+      return setError(guildError || "Select a connected Discord server first.");
+    }
     if (!endAt) return setError("Pick an end time.");
     setBusy(true);
     const endpoint = duplicate
@@ -323,9 +367,9 @@ export function NewRaffleModal({
             </button>
           </div>
 
-          {error ? (
+          {guildError || error ? (
             <p className="mb-3 rounded-xl border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-400">
-              {error}
+              {guildError || error}
             </p>
           ) : null}
 
@@ -335,8 +379,15 @@ export function NewRaffleModal({
                 className="kos-input"
                 value={guildId}
                 onChange={(e) => setGuildId(e.target.value)}
-                disabled={Boolean(duplicate)}
+                disabled={Boolean(duplicate) || loadingGuilds || !guilds.length}
               >
+                {!guilds.length ? (
+                  <option value="">
+                    {loadingGuilds
+                      ? "Loading servers…"
+                      : "No connected servers"}
+                  </option>
+                ) : null}
                 {guilds.map((g) => (
                   <option key={g.guildId} value={g.guildId}>
                     {g.name}
@@ -736,7 +787,13 @@ export function NewRaffleModal({
               </button>
               <button
                 type="submit"
-                disabled={busy || loadingDuplicate}
+                disabled={
+                  busy ||
+                  loadingDuplicate ||
+                  loadingGuilds ||
+                  Boolean(guildError) ||
+                  !guilds.some((g) => g.guildId === guildId)
+                }
                 className="kos-btn-primary"
               >
                 {loadingDuplicate

@@ -3,35 +3,57 @@ import { prisma } from "@/lib/db";
 import { AccessError, requireOrgAccess } from "@/lib/access";
 import { getValidAccessToken } from "@/lib/auth";
 import { PERMISSIONS } from "@/lib/permissions";
-import { fetchManageableGuilds, guildIconUrl, botInviteUrl } from "@/lib/discord-oauth";
+import {
+  fetchManageableGuilds,
+  guildIconUrl,
+  botInviteUrl,
+} from "@/lib/discord-oauth";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /** List the user's manageable Discord servers, flagged by connection status. */
-export async function GET(_req: Request, { params }: { params: { org: string } }) {
+export async function GET(
+  _req: Request,
+  { params }: { params: { org: string } },
+) {
   try {
-    const { org, user } = await requireOrgAccess(params.org, PERMISSIONS.GUILD_CONNECT);
-    const token = await getValidAccessToken(user.id);
-    if (!token) {
-      return NextResponse.json({ error: "reconnect_discord" }, { status: 401 });
+    // Raffle creation only needs existing org connections, not the user's
+    // Discord OAuth token or permission to connect additional servers.
+    const connectedOnly =
+      new URL(_req.url).searchParams.get("connectedOnly") === "true";
+    const { org, user } = await requireOrgAccess(
+      params.org,
+      connectedOnly ? PERMISSIONS.RAFFLE_CREATE : PERMISSIONS.GUILD_CONNECT,
+    );
+    let list: unknown[] = [];
+    if (!connectedOnly) {
+      const token = await getValidAccessToken(user.id);
+      if (!token) {
+        return NextResponse.json(
+          { error: "reconnect_discord" },
+          { status: 401 },
+        );
+      }
+
+      const guilds = await fetchManageableGuilds(token);
+      const anyConnected = await prisma.guildConnection.findMany({
+        where: { guildId: { in: guilds.map((g) => g.id) } },
+        select: { guildId: true, organizationId: true },
+      });
+      const byGuild = new Map(
+        anyConnected.map((c) => [c.guildId, c.organizationId]),
+      );
+
+      list = guilds.map((g) => ({
+        id: g.id,
+        name: g.name,
+        icon: guildIconUrl(g),
+        owner: g.owner,
+        connectedHere: byGuild.get(g.id) === org.id,
+        connectedElsewhere: byGuild.has(g.id) && byGuild.get(g.id) !== org.id,
+      }));
     }
-
-    const guilds = await fetchManageableGuilds(token);
-    const anyConnected = await prisma.guildConnection.findMany({
-      where: { guildId: { in: guilds.map((g) => g.id) } },
-      select: { guildId: true, organizationId: true },
-    });
-    const byGuild = new Map(anyConnected.map((c) => [c.guildId, c.organizationId]));
-
-    const list = guilds.map((g) => ({
-      id: g.id,
-      name: g.name,
-      icon: guildIconUrl(g),
-      owner: g.owner,
-      connectedHere: byGuild.get(g.id) === org.id,
-      connectedElsewhere: byGuild.has(g.id) && byGuild.get(g.id) !== org.id,
-    }));
 
     // The org's current connections (may include servers this user doesn't manage).
     const conns = await prisma.guildConnection.findMany({
@@ -70,7 +92,11 @@ export async function GET(_req: Request, { params }: { params: { org: string } }
         nameMap.get(c.guildId)?.defaultPointsChannelId ?? null,
     }));
 
-    return NextResponse.json({ guilds: list, connected, inviteBase: botInviteUrl() });
+    return NextResponse.json({
+      guilds: list,
+      connected,
+      inviteBase: botInviteUrl(),
+    });
   } catch (err) {
     if (err instanceof AccessError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
