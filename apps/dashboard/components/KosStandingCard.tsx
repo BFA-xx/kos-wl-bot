@@ -2,23 +2,26 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import { Card, Empty, SectionTitle } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { KosLevel } from "@/components/KosPointsSection";
+import { CopyText } from "@/components/live/CopyText";
+import { Empty, Said, SectionTitle, StatusBadge } from "@/components/ui";
 import {
   KOS_NOTIFICATION_KEYS,
   KOS_NOTIFICATION_LABELS,
   type KosNotificationKey,
 } from "@/lib/kos/notifications";
 import type { KosMemberResponse } from "@/lib/kos/types";
+import { Toggle } from "@/components/live/Toggle";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
-const APPROVAL_TONE: Record<string, string> = {
-  APPROVED: "border-emerald-400/30 text-emerald-500 dark:text-emerald-300/90",
-  PENDING: "border-amber-400/30 text-amber-500 dark:text-amber-300/90",
-  REJECTED: "border-rose-400/30 text-rose-500 dark:text-rose-300/90",
+const ACCESS_WORDS: Record<string, string> = {
+  APPROVED: "You’re in",
+  PENDING: "Waiting for the team",
+  REJECTED: "Not accepted",
 };
 
+/** A member's KOS level, invite code, community access and messages. */
 export function KosStandingCard() {
   const { data, mutate } = useSWR<KosMemberResponse>("/api/me/kos", fetcher);
   const [saving, setSaving] = useState<KosNotificationKey | null>(null);
@@ -28,14 +31,13 @@ export function KosStandingCard() {
 
   if (!data.linked) {
     return (
-      <>
-        <SectionTitle>KOS standing</SectionTitle>
+      <section className="min-w-0">
+        <SectionTitle>KOS level</SectionTitle>
         <Empty>
-          Connect Telegram above to start earning KOS points, invite friends,
-          and request community access. Your points follow your KOS identity, so
-          they show up here too.
+          Connect Telegram to start earning KOS points and invite friends. They
+          follow you, so they show up here too.
         </Empty>
-      </>
+      </section>
     );
   }
 
@@ -53,7 +55,7 @@ export function KosStandingCard() {
         });
         const body = await res.json();
         if (!res.ok) {
-          setError(body.error ?? "Could not save that preference.");
+          setError(body.error ?? "Couldn’t save that. Try again.");
           return current;
         }
         return current && current.linked
@@ -71,127 +73,92 @@ export function KosStandingCard() {
         revalidate: false,
         rollbackOnError: true,
       },
-    ).catch(() => setError("Could not save that preference."));
+    ).catch(() => setError("Couldn’t save that. Try again."));
     setSaving(null);
   }
 
   const { points, referral, communities, notifications } = data;
-  const toNext = points.nextLevel
-    ? Math.max(0, points.nextLevel.minPoints - points.points)
-    : 0;
 
   return (
     <>
-      <SectionTitle>KOS standing</SectionTitle>
-      <div className="space-y-3">
-        <Card>
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <div className="text-xs uppercase tracking-[0.18em] text-kos-muted">
-                KOS points
-              </div>
-              <div className="mt-1 text-3xl font-semibold tracking-tight">
-                {points.points}
-              </div>
-            </div>
-            <div className="text-right text-sm">
-              <div className="font-semibold">
-                {points.level ? points.level.name : "Unranked"}
-              </div>
-              <div className="text-kos-muted">
-                {points.nextLevel
-                  ? `${toNext} to ${points.nextLevel.name}`
-                  : "Top level reached"}
-              </div>
-            </div>
-          </div>
-          <p className="mt-3 text-xs leading-5 text-kos-muted">
-            KOS points are earned across every KOS surface and follow your
-            identity, not a single community. They are separate from the
-            per-community points below.
-          </p>
-        </Card>
-
-        <Card>
-          <div className="text-sm font-semibold">Invite friends</div>
-          {referral.code ? (
-            <>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <code className="rounded-lg border border-white/[0.08] bg-black/20 px-2.5 py-1.5 text-sm">
-                  {referral.code}
-                </code>
-                <span className="text-xs text-kos-muted">
-                  {referral.completed} joined · {referral.pending} pending
-                </span>
-              </div>
-              <p className="mt-2 text-xs leading-5 text-kos-muted">
-                Share this code. It pays out once your invite finishes
-                onboarding and a team approves their access.
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-xs leading-5 text-kos-muted">
-              Your invite code is issued when you start KOS onboarding.
+      <section className="min-w-0">
+        <SectionTitle>KOS level</SectionTitle>
+        <KosLevel points={points} />
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-kos-border pt-5">
+          <div className="min-w-0 flex-1 basis-52">
+            <h3 className="font-semibold">Invite friends</h3>
+            <p className="mt-0.5 text-[15px] text-kos-muted">
+              {referral.code
+                ? "You earn points once they finish signing up and a team lets them in."
+                : "You get a code when you sign up in the KOS bot."}
             </p>
-          )}
-        </Card>
+            {referral.code ? (
+              <p className="mt-1 text-sm text-kos-muted">
+                {referral.completed} joined, {referral.pending} on the way
+              </p>
+            ) : null}
+          </div>
+          {referral.code ? (
+            <CopyText
+              text={referral.code}
+              label="Copy your invite code"
+              className="min-h-12 text-2xl font-semibold tracking-[0.02em] underline decoration-kos-border decoration-2 underline-offset-8 hover:decoration-kos-primary"
+            >
+              {referral.code}
+            </CopyText>
+          ) : null}
+        </div>
+      </section>
 
-        {communities.length > 0 ? (
-          <Card>
-            <div className="text-sm font-semibold">Community access</div>
-            <ul className="mt-3 space-y-2">
-              {communities.map((community) => (
-                <li
-                  key={community.communityId}
-                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                >
-                  <span className="min-w-0 break-words">
-                    {community.communityName}
-                    {community.status !== "ACTIVE" ? (
-                      <span className="ml-2 text-xs text-kos-muted">
-                        not in the group
-                      </span>
-                    ) : null}
-                  </span>
-                  <span
-                    className={`kos-badge ${
-                      APPROVAL_TONE[community.approvalStatus] ?? ""
-                    }`}
-                    title={`Requested ${fmtDate(community.requestedAt)}`}
-                  >
-                    {community.approvalStatus.toLowerCase()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ) : null}
-
-        <Card>
-          <div className="text-sm font-semibold">KOS notifications</div>
-          <p className="mt-1 text-xs leading-5 text-kos-muted">
-            These are the same switches as KOS Bot&apos;s /notifications.
-          </p>
-          <div className="mt-3 space-y-2">
-            {KOS_NOTIFICATION_KEYS.map((key) => (
-              <label
-                key={key}
-                className="flex items-center justify-between gap-3 text-sm"
+      {communities.length > 0 ? (
+        <section className="min-w-0">
+          <SectionTitle>Telegram groups</SectionTitle>
+          <ul className="divide-y divide-kos-border border-t border-kos-border">
+            {communities.map((community) => (
+              <li
+                key={community.communityId}
+                className="flex min-h-14 items-center justify-between gap-4 py-2.5"
               >
+                <span className="min-w-0 break-words font-medium">
+                  {community.communityName}
+                  {community.status !== "ACTIVE" ? (
+                    <span className="block text-sm font-normal text-kos-muted">
+                      You’ve left the group
+                    </span>
+                  ) : null}
+                </span>
+                <StatusBadge
+                  status={community.approvalStatus}
+                  word={ACCESS_WORDS[community.approvalStatus]}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="min-w-0">
+        <SectionTitle>Messages from the KOS bot</SectionTitle>
+        <ul className="divide-y divide-kos-border border-t border-kos-border">
+          {KOS_NOTIFICATION_KEYS.map((key) => (
+            <li key={key}>
+              <label className="flex min-h-14 cursor-pointer items-center justify-between gap-3 font-medium">
                 <span>{KOS_NOTIFICATION_LABELS[key]}</span>
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-blue-500"
+                <Toggle
                   checked={notifications[key]}
                   disabled={saving === key}
-                  onChange={(event) => toggle(key, event.target.checked)}
+                  onChange={(checked) => toggle(key, checked)}
                 />
               </label>
-            ))}
-          </div>
-          {error ? <p className="mt-2 text-xs text-rose-400">{error}</p> : null}
-        </Card>
-      </div>
+            </li>
+          ))}
+        </ul>
+        {error ? (
+          <p className="mt-2">
+            <Said bad>{error}</Said>
+          </p>
+        ) : null}
+      </section>
     </>
   );
 }

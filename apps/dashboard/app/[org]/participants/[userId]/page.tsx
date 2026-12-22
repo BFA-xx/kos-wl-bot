@@ -2,17 +2,15 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AccessError, requireOrgAccess } from "@/lib/access";
 import { prisma } from "@/lib/db";
-import { fmtDate } from "@/lib/format";
+import { plural, signed, statusWord } from "@/lib/format";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
-import {
-  Card,
-  Empty,
-  PageTitle,
-  SectionTitle,
-  StatCard,
-  StatusBadge,
-  TableShell,
-} from "@/components/ui";
+import { walletChainLabel } from "@/lib/wallet-validation";
+import { Face } from "@/components/Face";
+import { LocalTime } from "@/components/LocalTime";
+import { CopyText } from "@/components/live/CopyText";
+import { MoreList } from "@/components/live/MoreList";
+import { RaffleArt } from "@/components/member/RaffleArt";
+import { Empty, Figures, SectionTitle, StatusBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -97,6 +95,7 @@ export default async function ParticipantDetailPage({
             projectName: true,
             title: true,
             status: true,
+            bannerUrl: true,
           },
         },
       },
@@ -115,7 +114,12 @@ export default async function ParticipantDetailPage({
         fromReroll: true,
         replaced: true,
         raffle: {
-          select: { id: true, projectName: true, title: true },
+          select: {
+            id: true,
+            projectName: true,
+            title: true,
+            bannerUrl: true,
+          },
         },
       },
     }),
@@ -218,296 +222,297 @@ export default async function ParticipantDetailPage({
   const pointsBalance = pointsBalanceAggregate._sum.delta ?? 0;
   const pointsEarned = pointsEarnedAggregate._sum.delta ?? 0;
 
+  const spent = redemptions.map((redemption) => ({
+    id: redemption.id,
+    title: redemption.reward.title,
+    detail: `Reward, ${statusWord(redemption.status).toLowerCase()}`,
+    delta: -redemption.cost,
+    date: redemption.createdAt,
+  }));
+  const earned = pointEvents
+    // Claiming a reward also writes a ledger line; the claim itself says more.
+    .filter((event) => event.sourceType !== "REWARD_REDEEM")
+    .map((event) => ({
+      id: event.id,
+      title: event.reason,
+      detail: statusWord(event.sourceType),
+      delta: event.delta,
+      date: event.createdAt,
+    }));
+  const pointLines = [...earned, ...spent].sort(
+    (a, b) => b.date.getTime() - a.date.getTime(),
+  );
+
   return (
     <>
-      <div className="mb-2">
-        <Link
-          href={`/${params.org}/participants`}
-          className="text-sm text-kos-muted hover:text-kos-fg"
-        >
-          ← All participants
-        </Link>
-      </div>
+      <Link
+        href={`/${params.org}/participants`}
+        className="kos-focus -ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[15px] font-medium text-kos-muted hover:text-kos-fg"
+      >
+        ← All participants
+      </Link>
 
-      <PageTitle
-        eyebrow="Member activity"
-        title={displayName}
-        subtitle={`Discord ID ${user.id} · Activity inside ${org.name}`}
-        action={
-          <div className="flex flex-wrap items-center gap-3">
-            <MemberAvatar name={displayName} src={user.avatarUrl} />
-            <a
-              href={`https://discord.com/users/${user.id}`}
-              target="_blank"
-              rel="noreferrer"
-              className="kos-btn"
+      <header className="mb-8 mt-2 flex flex-wrap items-center gap-x-6 gap-y-5">
+        <Face
+          name={displayName}
+          src={user.avatarUrl}
+          className="h-20 w-20 sm:h-28 sm:w-28"
+        />
+        <div className="min-w-0 flex-1 basis-60">
+          <h1 className="break-words text-3xl font-semibold leading-none tracking-[-0.045em] sm:text-5xl">
+            {displayName}
+          </h1>
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-4 text-[15px] text-kos-muted">
+            <span>@{user.username}</span>
+            <CopyText
+              text={user.id}
+              label={`Copy the Discord ID ${user.id}`}
+              className="min-h-8 tabular-nums underline-offset-4 hover:text-kos-fg hover:underline"
             >
-              Open Discord ↗
-            </a>
-          </div>
-        }
+              {user.id}
+            </CopyText>
+          </p>
+        </div>
+        <a
+          href={`https://discord.com/users/${user.id}`}
+          target="_blank"
+          rel="noreferrer"
+          className="kos-btn kos-focus min-h-11"
+        >
+          Open in Discord
+        </a>
+      </header>
+
+      <Figures
+        items={[
+          {
+            label: "Points",
+            value: pointsBalance,
+            hint: `${pointsEarned.toLocaleString("en-US")} earned in all`,
+          },
+          { label: "Raffles entered", value: entryStats._count },
+          { label: "Won", value: activeWinCount },
+          { label: "Tasks done", value: verifiedTaskCount },
+          { label: "Rewards claimed", value: redemptionCount },
+        ]}
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard accent label="Points balance" value={pointsBalance} />
-        <StatCard label="Raffle entries" value={entryStats._count} />
-        <StatCard label="Active wins" value={activeWinCount} />
-        <StatCard label="Verified tasks" value={verifiedTaskCount} />
-        <StatCard label="Reward claims" value={redemptionCount} />
-      </div>
-
-      <div className="mb-6 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
-        <Card>
-          <SectionTitle>Member overview</SectionTitle>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <Detail label="Discord username" value={user.username} />
-            <Detail label="Discord ID" value={user.id} mono />
-            <Detail
-              label="Discord account created"
-              value={fmtDate(snapshot?.accountCreatedAt ?? null)}
-            />
-            <Detail
-              label="Joined server"
-              value={fmtDate(snapshot?.joinedGuildAt ?? null)}
-            />
-            <Detail
-              label="Points earned"
-              value={pointsEarned.toLocaleString()}
-            />
-            <Detail
-              label="Entry weight total"
-              value={(entryStats._sum.weight ?? 0).toLocaleString()}
-            />
-          </dl>
-
-          <div className="mt-5 border-t border-kos-border pt-4">
-            <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-kos-muted">
-              Registered wallet chains
-            </div>
-            {!canViewWallets ? (
-              <p className="text-sm text-kos-muted">
-                Wallet status requires the Wallet view permission.
-              </p>
-            ) : walletProfiles.length ? (
-              <div className="flex flex-wrap gap-2">
-                {walletProfiles.map((wallet) => (
-                  <span
-                    key={wallet.chain}
-                    className="kos-badge border-emerald-400/25 text-emerald-300"
-                    title={`Updated ${fmtDate(wallet.updatedAt)}`}
-                  >
-                    {wallet.chain}
-                  </span>
+      <div className="grid gap-x-14 gap-y-12 xl:grid-cols-[1.35fr_1fr]">
+        <div className="min-w-0 space-y-12">
+          {wins.length > 0 ? (
+            <section>
+              <SectionTitle>Won</SectionTitle>
+              <ul className="grid grid-cols-2 gap-x-5 gap-y-7 pt-1 sm:grid-cols-3">
+                {wins.map((winner) => (
+                  <li key={winner.id} className="min-w-0">
+                    <Link
+                      href={`/${params.org}/raffles/${winner.raffle.id}`}
+                      className="kos-focus group block rounded-xl"
+                    >
+                      <RaffleArt
+                        lively
+                        src={winner.raffle.bannerUrl}
+                        name={winner.raffle.projectName}
+                        className={`kos-cut aspect-[4/3] w-full transition-transform duration-300 [--cut:18px] group-hover:-translate-y-1 ${winner.replaced ? "opacity-50 grayscale" : ""}`}
+                      />
+                      <span className="mt-2.5 block truncate font-semibold underline-offset-4 group-hover:underline">
+                        {winner.raffle.projectName}
+                      </span>
+                      <span className="block text-sm text-kos-muted">
+                        {winner.replaced
+                          ? "Swapped out later"
+                          : `Winner ${winner.position}${winner.fromReroll ? ", from a reroll" : ""}`}
+                      </span>
+                    </Link>
+                  </li>
                 ))}
-              </div>
+              </ul>
+            </section>
+          ) : null}
+
+          <section>
+            <SectionTitle>Raffles entered</SectionTitle>
+            {entries.length === 0 ? (
+              <Empty>They haven’t entered a raffle here.</Empty>
             ) : (
-              <p className="text-sm text-kos-muted">No wallet registered.</p>
+              <MoreList step={10}>
+                {entries.map((entry) => (
+                  <li key={entry.id}>
+                    <Link
+                      href={`/${params.org}/raffles/${entry.raffle.id}`}
+                      className="kos-focus group flex min-h-16 items-center gap-3.5 rounded-xl py-2.5"
+                    >
+                      <RaffleArt
+                        src={entry.raffle.bannerUrl}
+                        name={entry.raffle.projectName}
+                        className="kos-cut h-12 w-12 shrink-0 [--cut:9px]"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold underline-offset-4 group-hover:underline">
+                          {entry.raffle.projectName}
+                        </span>
+                        <span className="block truncate text-sm text-kos-muted">
+                          {entry.raffle.title}, entered{" "}
+                          <LocalTime
+                            inline
+                            value={entry.enteredAt.toISOString()}
+                          />
+                        </span>
+                        {entry.flagged ? (
+                          <span className="block text-sm text-kos-warn">
+                            {entry.flagReason ?? "Flagged"}
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <StatusBadge status={entry.raffle.status} />
+                        {entry.weight !== 1 ? (
+                          <span className="block text-sm text-kos-muted">
+                            Weight {entry.weight}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </MoreList>
             )}
-            {canViewWallets ? (
-              <p className="mt-2 text-xs leading-5 text-kos-muted">
-                Addresses stay hidden here. Use the Wallets area for the full
-                wallet record.
+          </section>
+        </div>
+
+        <div className="min-w-0 space-y-12">
+          <section>
+            <SectionTitle>Points</SectionTitle>
+            {pointLines.length === 0 ? (
+              <Empty>No points yet.</Empty>
+            ) : (
+              <MoreList>
+                {pointLines.map((line) => (
+                  <Line
+                    key={line.id}
+                    title={line.title}
+                    detail={line.detail}
+                    date={line.date}
+                    end={
+                      <span
+                        className={`text-lg font-semibold tabular-nums tracking-[-0.02em] ${line.delta < 0 ? "text-kos-muted" : "text-kos-ok"}`}
+                      >
+                        {signed(line.delta)}
+                      </span>
+                    }
+                  />
+                ))}
+              </MoreList>
+            )}
+          </section>
+
+          <section>
+            <SectionTitle>Tasks</SectionTitle>
+            {taskCompletions.length === 0 ? (
+              <Empty>They haven’t tried a task yet.</Empty>
+            ) : (
+              <MoreList>
+                {taskCompletions.map((completion) => (
+                  <Line
+                    key={completion.id}
+                    title={completion.task.title}
+                    detail={`${statusWord(completion.task.type)}, ${plural(completion.task.points, "point")}`}
+                    date={completion.verifiedAt ?? completion.updatedAt}
+                    end={<StatusBadge status={completion.status} />}
+                  />
+                ))}
+              </MoreList>
+            )}
+          </section>
+
+          <section>
+            <SectionTitle>About them</SectionTitle>
+            <dl className="divide-y divide-kos-border border-t border-kos-border text-[15px]">
+              <Fact label="Discord account made">
+                {snapshot?.accountCreatedAt
+                  ? day(snapshot.accountCreatedAt)
+                  : "Not known"}
+              </Fact>
+              <Fact label="Joined your server">
+                {snapshot?.joinedGuildAt
+                  ? day(snapshot.joinedGuildAt)
+                  : "Not known"}
+              </Fact>
+              <Fact label="Weight of all entries">
+                {(entryStats._sum.weight ?? 0).toLocaleString("en-US")}
+              </Fact>
+              <Fact label="Wallets saved for">
+                {!canViewWallets
+                  ? "You need the wallet permission"
+                  : walletProfiles.length
+                    ? walletProfiles
+                        .map((wallet) => walletChainLabel(wallet.chain))
+                        .join(", ")
+                    : "None yet"}
+              </Fact>
+            </dl>
+            {canViewWallets && walletProfiles.length ? (
+              <p className="mt-3 text-sm text-kos-muted">
+                The addresses themselves are on the{" "}
+                <Link
+                  href={`/${params.org}/wallets`}
+                  className="font-medium underline underline-offset-4 hover:text-kos-fg"
+                >
+                  Wallets page
+                </Link>
+                .
               </p>
             ) : null}
-          </div>
-        </Card>
-
-        <div>
-          <SectionTitle>Recent raffle activity</SectionTitle>
-          {entries.length === 0 ? (
-            <Empty>No raffle activity in this organization.</Empty>
-          ) : (
-            <TableShell>
-              <table className="kos-table">
-                <thead>
-                  <tr>
-                    <th>Raffle</th>
-                    <th>Status</th>
-                    <th className="text-right">Weight</th>
-                    <th className="hidden md:table-cell">Entered</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((entry) => (
-                    <tr key={entry.id}>
-                      <td>
-                        <Link
-                          href={`/${params.org}/raffles/${entry.raffle.id}`}
-                          className="font-medium hover:text-blue-300"
-                        >
-                          {entry.raffle.projectName}
-                        </Link>
-                        <div className="text-xs text-kos-muted">
-                          #{entry.raffle.id} · {entry.raffle.title}
-                          {entry.flagged
-                            ? ` · Flagged${entry.flagReason ? `: ${entry.flagReason}` : ""}`
-                            : ""}
-                        </div>
-                      </td>
-                      <td>
-                        <StatusBadge status={entry.raffle.status} />
-                      </td>
-                      <td className="text-right font-medium">{entry.weight}</td>
-                      <td className="hidden text-kos-muted md:table-cell">
-                        {fmtDate(entry.enteredAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </TableShell>
-          )}
+          </section>
         </div>
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-3">
-        <ActivityCard title="Wins" empty="No raffle wins yet.">
-          {wins.map((winner) => (
-            <ActivityRow
-              key={winner.id}
-              title={`${winner.raffle.projectName} · #${winner.position}`}
-              detail={`${winner.fromReroll ? "Reroll winner" : "Draw winner"}${winner.replaced ? " · Replaced" : ""}`}
-              date={winner.selectedAt}
-              tone={winner.replaced ? "muted" : "success"}
-              href={`/${params.org}/raffles/${winner.raffle.id}`}
-            />
-          ))}
-        </ActivityCard>
-
-        <ActivityCard title="Task verification" empty="No task attempts yet.">
-          {taskCompletions.map((completion) => (
-            <ActivityRow
-              key={completion.id}
-              title={completion.task.title}
-              detail={`${completion.status} · ${completion.task.type} · ${completion.task.points} pts`}
-              date={completion.verifiedAt ?? completion.updatedAt}
-              tone={completion.status === "VERIFIED" ? "success" : "muted"}
-            />
-          ))}
-        </ActivityCard>
-
-        <ActivityCard title="Points & rewards" empty="No points activity yet.">
-          {pointEvents.slice(0, 8).map((event) => (
-            <ActivityRow
-              key={event.id}
-              title={`${event.delta > 0 ? "+" : ""}${event.delta} points`}
-              detail={`${event.reason} · ${event.sourceType}`}
-              date={event.createdAt}
-              tone={event.delta > 0 ? "success" : "muted"}
-            />
-          ))}
-          {redemptions.slice(0, 5).map((redemption) => (
-            <ActivityRow
-              key={redemption.id}
-              title={redemption.reward.title}
-              detail={`${redemption.status} · ${redemption.cost} pts`}
-              date={redemption.createdAt}
-              tone={redemption.status === "FULFILLED" ? "success" : "muted"}
-            />
-          ))}
-        </ActivityCard>
       </div>
     </>
   );
 }
 
-function MemberAvatar({ name, src }: { name: string; src: string | null }) {
-  return (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.06] text-sm font-bold">
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="h-full w-full object-cover" />
-      ) : (
-        name.slice(0, 2).toUpperCase()
-      )}
-    </span>
-  );
-}
+const day = (date: Date) =>
+  date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
-function Detail({
+function Fact({
   label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
-      <dt className="text-[11px] uppercase tracking-[0.14em] text-kos-muted">
-        {label}
-      </dt>
-      <dd
-        className={`mt-1 break-all font-medium ${mono ? "font-mono text-xs" : ""}`}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function ActivityCard({
-  title,
-  empty,
   children,
 }: {
-  title: string;
-  empty: string;
+  label: string;
   children: React.ReactNode;
 }) {
-  const items = Array.isArray(children)
-    ? children.flat().filter(Boolean)
-    : [children];
   return (
-    <div>
-      <SectionTitle>{title}</SectionTitle>
-      <Card className="space-y-2">
-        {items.length ? (
-          items
-        ) : (
-          <p className="text-sm text-kos-muted">{empty}</p>
-        )}
-      </Card>
+    <div className="flex items-baseline justify-between gap-6 py-3">
+      <dt className="text-kos-muted">{label}</dt>
+      <dd className="min-w-0 text-right font-medium">{children}</dd>
     </div>
   );
 }
 
-function ActivityRow({
+function Line({
   title,
   detail,
   date,
-  tone,
-  href,
+  end,
 }: {
   title: string;
   detail: string;
   date: Date;
-  tone: "success" | "muted";
-  href?: string;
+  end: React.ReactNode;
 }) {
-  const body = (
-    <div className="min-w-0 flex-1">
-      <div className="truncate text-sm font-medium">{title}</div>
-      <div className="truncate text-xs text-kos-muted">{detail}</div>
-    </div>
-  );
-
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3">
-      <span
-        className={`h-2 w-2 shrink-0 rounded-full ${tone === "success" ? "bg-emerald-400" : "bg-white/25"}`}
-      />
-      {href ? (
-        <Link href={href} className="min-w-0 flex-1 hover:text-blue-300">
-          {body}
-        </Link>
-      ) : (
-        body
-      )}
-      <span className="shrink-0 text-[10px] text-kos-muted">
-        {fmtDate(date)}
+    <li className="flex min-h-16 items-center gap-4 py-2.5">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{title}</span>
+        <span className="block truncate text-sm text-kos-muted">
+          {detail}, <LocalTime inline value={date.toISOString()} />
+        </span>
       </span>
-    </div>
+      <span className="shrink-0">{end}</span>
+    </li>
   );
 }

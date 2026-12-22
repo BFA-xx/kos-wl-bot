@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useOrg, useCan } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
 import { ImageDrop } from "./ImageDrop";
+import { Said } from "@/components/ui";
+import { WorkButton } from "@/components/live/WorkButton";
+import { Field } from "@/components/team/BuilderFields";
+import { Crest } from "./Face";
 
 export function BrandingForm({
   initial,
@@ -27,6 +31,7 @@ export function BrandingForm({
   const [xHandle, setXHandle] = useState(initial.xHandle ?? "");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<boolean | undefined>();
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -37,106 +42,110 @@ export function BrandingForm({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name, logoUrl, bannerUrl, description, xHandle }),
     });
+    setFailed(!res.ok);
     setBusy(false);
     if (res.ok) {
       setMsg("Saved.");
       router.refresh();
     } else {
       const b = await res.json().catch(() => ({}));
-      setMsg(b.error ?? "Couldn't save.");
+      setMsg(b.error ?? "Couldn’t save.");
     }
   }
 
   return (
-    <form data-testid="branding-form" onSubmit={save} className="space-y-4">
-      <Field label="Organization name">
-        <input
-          className="kos-input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          disabled={!canEdit}
-        />
-      </Field>
-      <Field label="Handle">
-        <input
-          className="kos-input opacity-60"
-          value={slug}
-          disabled
-          readOnly
-        />
-      </Field>
-      {canEdit ? (
-        <>
-          <ImageDrop label="Logo" value={logoUrl} onChange={setLogoUrl} />
-          <ImageDrop label="Banner" value={bannerUrl} onChange={setBannerUrl} />
-        </>
-      ) : (
-        <>
-          <Field label="Logo URL">
-            <input className="kos-input" value={logoUrl} disabled readOnly />
-          </Field>
-          <Field label="Banner URL">
-            <input className="kos-input" value={bannerUrl} disabled readOnly />
-          </Field>
-        </>
-      )}
-      <Field label="Description">
-        <textarea
-          className="kos-input min-h-[80px]"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          disabled={!canEdit}
-          placeholder="What is your community about?"
-        />
-      </Field>
-      <Field label="Community X profile">
-        <div className="relative">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-kos-muted">
-            @
-          </span>
+    <form
+      data-testid="branding-form"
+      onSubmit={save}
+      className="max-w-3xl space-y-7"
+    >
+      <Field label="Name">
+        {(id) => (
           <input
-            aria-label="Community X profile"
-            className="kos-input pl-8"
-            value={xHandle}
-            onChange={(e) => setXHandle(e.target.value)}
+            id={id}
+            className="kos-input min-h-12 text-lg font-semibold"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             disabled={!canEdit}
-            placeholder="KOSLabs or https://x.com/KOSLabs"
-            autoComplete="off"
           />
-        </div>
-        <p className="mt-1.5 text-[11px] leading-5 text-kos-muted/75">
-          Shown on the member directory, community page, and raffle pages.
-        </p>
+        )}
       </Field>
       {canEdit ? (
-        <div className="flex items-center gap-3">
-          <button type="submit" className="kos-btn-primary" disabled={busy}>
-            {busy ? "Saving…" : "Save changes"}
-          </button>
-          {msg ? <span className="text-sm text-kos-muted">{msg}</span> : null}
+        <div className="flex flex-wrap gap-x-8 gap-y-5">
+          <ImageDrop
+            square
+            label="Logo"
+            value={logoUrl}
+            onChange={setLogoUrl}
+          />
+          <div className="min-w-0 flex-1 basis-72">
+            <ImageDrop
+              label="Banner"
+              value={bannerUrl}
+              onChange={setBannerUrl}
+            />
+          </div>
         </div>
       ) : (
-        <p className="text-sm text-kos-muted">
-          You don't have permission to edit branding.
+        <Crest name={name} src={logoUrl} className="h-28 w-28 [--cut:20px]" />
+      )}
+      <Field label="About">
+        {(id) => (
+          <textarea
+            id={id}
+            className="kos-input min-h-24"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={!canEdit}
+            placeholder="What is your community about?"
+          />
+        )}
+      </Field>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Field
+          label="Community X profile"
+          hint="Members see it in the community list, on your page and on raffles."
+        >
+          {(id) => (
+            <input
+              id={id}
+              className="kos-input min-h-11"
+              value={xHandle}
+              onChange={(e) => setXHandle(e.target.value)}
+              disabled={!canEdit}
+              placeholder="KOSLabs or a link to it"
+              autoComplete="off"
+            />
+          )}
+        </Field>
+        <div>
+          <p className="mb-1.5 text-[15px] font-semibold">Your web address</p>
+          <p className="flex min-h-11 items-center break-all text-[15px]">
+            /c/{slug}
+          </p>
+          <p className="mt-1.5 text-sm text-kos-muted">
+            This one can’t be changed.
+          </p>
+        </div>
+      </div>
+      {canEdit ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <WorkButton
+            busy={busy}
+            failed={failed}
+            busyLabel="Saving…"
+            type="submit"
+            className="kos-btn-primary min-h-11"
+          >
+            Save
+          </WorkButton>
+          {msg ? <Said bad={failed}>{msg}</Said> : null}
+        </div>
+      ) : (
+        <p className="text-[15px] text-kos-muted">
+          Only teammates who may edit the branding can change this.
         </p>
       )}
     </form>
-  );
-}
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div>
-      <label className="mb-1.5 block text-xs font-medium text-kos-muted">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }

@@ -4,21 +4,31 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { useOrg, useCan } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
+import { Crest } from "@/components/Face";
+import { IconPlus } from "@/components/icons";
+import { Empty, Said } from "@/components/ui";
+import { plural } from "@/lib/format";
+import { Loading } from "@/components/live/Handoff";
+import { Reveal } from "@/components/live/Reveal";
+import { Toggle } from "@/components/live/Toggle";
+import { WorkButton } from "@/components/live/WorkButton";
+import { Choices, Field } from "@/components/team/BuilderFields";
 
 const fetcher = (url: string) => fetch(url).then((response) => response.json());
 const FLAGS = [
-  ["GREETINGS", "Greeting replies"],
+  ["GREETINGS", "Say hello back"],
   ["QUICK_RAFFLES", "Quick raffles"],
-  ["ONBOARDING", "Onboarding"],
-  ["DISCORD_LINK", "Discord link replies"],
+  ["ONBOARDING", "Welcome new members"],
+  ["DISCORD_LINK", "Share the Discord link"],
   ["RAFFLES", "Raffles"],
   ["POINTS", "Points"],
   ["REFERRALS", "Referrals"],
   ["MODERATION", "Moderation"],
   ["ANNOUNCEMENTS", "Announcements"],
-  ["AUTO_ANNOUNCEMENTS", "Auto announcements"],
-  ["MEMBERSHIP_CHECKS", "Membership checks"],
+  ["AUTO_ANNOUNCEMENTS", "Automatic reminders"],
+  ["MEMBERSHIP_CHECKS", "Check who is a member"],
 ] as const;
+const OPTIONS = FLAGS.map(([value, label]) => ({ value, label }));
 
 interface Community {
   id: string;
@@ -57,6 +67,9 @@ export function TelegramCommunityManager() {
   ]);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     if (!guildId && data?.guilds[0]) setGuildId(data.guilds[0].id);
@@ -89,14 +102,16 @@ export function TelegramCommunityManager() {
     );
     const body = await response.json().catch(() => ({}));
     setBusy("");
+    setFailed(!response.ok);
     setMessage(
       response.ok
-        ? "Telegram community connected."
-        : (body.error ?? "Community could not be connected."),
+        ? "Your Telegram group is connected."
+        : (body.error ?? "That group couldn’t be connected."),
     );
     if (response.ok) {
       setChatId("");
       setName("");
+      setAdding(false);
       await mutate();
     }
   }
@@ -120,10 +135,9 @@ export function TelegramCommunityManager() {
     );
     const body = await response.json().catch(() => ({}));
     setBusy("");
+    setFailed(!response.ok);
     setMessage(
-      response.ok
-        ? "Community settings updated."
-        : (body.error ?? "Update failed."),
+      response.ok ? "Saved." : (body.error ?? "That didn’t save. Try again."),
     );
     if (response.ok) await mutate();
   }
@@ -143,147 +157,157 @@ export function TelegramCommunityManager() {
   }
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="space-y-3">
-        {!data ? (
-          <p className="text-sm text-kos-muted">
-            Loading Telegram communities...
-          </p>
-        ) : data.communities.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-kos-border p-4 text-sm text-kos-muted">
-            No Telegram communities connected.
-          </div>
-        ) : (
-          data.communities.map((community) => (
-            <div
-              key={community.id}
-              className="flex flex-col gap-3 border-b border-kos-border pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-center"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">
-                  {community.communityName}
+    <div className="max-w-3xl">
+      {!data ? (
+        <Loading label="Loading Telegram groups" rows={2} />
+      ) : (data.communities ?? []).length === 0 ? (
+        <Empty>No Telegram group is connected yet.</Empty>
+      ) : (
+        <ul className="divide-y divide-kos-border border-y border-kos-border">
+          {data.communities.map((community) => (
+            <li key={community.id}>
+              <div className="flex min-h-[4.5rem] items-center gap-3.5 py-2.5">
+                <Crest name={community.communityName} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">
+                    {community.communityName}
+                  </p>
+                  <p className="text-sm text-kos-muted">
+                    {community.status === "ACTIVE" ? "" : "Switched off, "}
+                    {plural(community._count.publications, "raffle post")}
+                  </p>
                 </div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-kos-muted">
-                  <span>{community.telegramChatId}</span>
-                  <span>{community._count.publications} publications</span>
-                  <span>{community.featureFlags.length} features</span>
-                </div>
-                {canEdit ? (
-                  <div className="mt-2 grid gap-1.5 min-[440px]:grid-cols-2">
-                    {FLAGS.map(([flag, label]) => (
-                      <label
-                        key={flag}
-                        className="flex items-center gap-2 text-xs text-kos-muted"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={community.featureFlags.includes(flag)}
-                          disabled={Boolean(busy)}
-                          onChange={() =>
-                            void toggleCommunityFlag(community, flag)
-                          }
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-              <span
-                className={`kos-badge ${
-                  community.status === "ACTIVE"
-                    ? "border-emerald-400/30 text-emerald-300"
-                    : "text-kos-muted"
-                }`}
-              >
-                {community.status.toLowerCase()}
-              </span>
-              {canEdit ? (
                 <button
-                  className="kos-btn text-xs"
-                  disabled={Boolean(busy)}
-                  onClick={() => setStatus(community)}
+                  type="button"
+                  aria-expanded={open === community.id}
+                  className="kos-focus min-h-11 rounded-xl px-2 text-[15px] font-medium text-kos-muted hover:text-kos-fg"
+                  onClick={() =>
+                    setOpen(open === community.id ? null : community.id)
+                  }
                 >
-                  {busy === community.id
-                    ? "Working..."
-                    : community.status === "ACTIVE"
-                      ? "Disable"
-                      : "Enable"}
+                  {open === community.id ? "Close" : "What it does"}
                 </button>
-              ) : null}
-            </div>
-          ))
-        )}
-        {message ? (
-          <p
-            className={`text-sm ${message.includes("connected") || message.includes("updated") ? "text-emerald-400" : "text-red-400"}`}
-          >
-            {message}
-          </p>
-        ) : null}
-      </div>
-
-      {canEdit ? (
-        <form
-          onSubmit={connect}
-          className="space-y-3 border-t border-kos-border pt-4 xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0"
-        >
-          <label className="block text-xs text-kos-muted">
-            Telegram chat ID
-            <input
-              className="kos-input mt-1"
-              value={chatId}
-              onChange={(event) => setChatId(event.target.value)}
-              placeholder="-1001234567890"
-              required
-            />
-          </label>
-          <label className="block text-xs text-kos-muted">
-            Display name
-            <input
-              className="kos-input mt-1"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="KOS Labs"
-            />
-          </label>
-          <label className="block text-xs text-kos-muted">
-            Backing Discord server
-            <select
-              className="kos-input mt-1"
-              value={guildId}
-              onChange={(event) => setGuildId(event.target.value)}
-              required
-            >
-              {(data?.guilds ?? []).map((guild) => (
-                <option key={guild.id} value={guild.id}>
-                  {guild.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="grid grid-cols-2 gap-2">
-            {FLAGS.map(([flag, label]) => (
-              <label
-                key={flag}
-                className="flex items-center gap-2 text-xs text-kos-muted"
-              >
-                <input
-                  type="checkbox"
-                  checked={flags.includes(flag)}
-                  onChange={() => toggleFlag(flag)}
+                <Toggle
+                  label={`${community.communityName} is on`}
+                  checked={community.status === "ACTIVE"}
+                  disabled={!canEdit || Boolean(busy)}
+                  onChange={() => void setStatus(community)}
                 />
-                {label}
-              </label>
-            ))}
-          </div>
+              </div>
+              <Reveal open={open === community.id}>
+                <div className="pb-5 pt-1">
+                  <Choices
+                    label={`What the bot does in ${community.communityName}`}
+                    options={OPTIONS}
+                    selected={community.featureFlags}
+                    disabled={!canEdit || Boolean(busy)}
+                    onToggle={(flag) =>
+                      void toggleCommunityFlag(community, flag)
+                    }
+                  />
+                  <p className="mt-3 text-sm text-kos-muted">
+                    Chat ID {community.telegramChatId}
+                  </p>
+                </div>
+              </Reveal>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {message ? (
+        <p className="mt-4">
+          <Said bad={failed}>{message}</Said>
+        </p>
+      ) : null}
+
+      {canEdit && data ? (
+        <div className="mt-6">
           <button
-            className="kos-btn-primary w-full"
-            disabled={busy === "connect" || !guildId}
+            type="button"
+            aria-expanded={adding}
+            onClick={() => setAdding(!adding)}
+            className={`kos-focus min-h-11 ${adding ? "kos-btn" : "kos-btn-primary"}`}
           >
-            {busy === "connect" ? "Verifying..." : "Connect community"}
+            {adding ? (
+              "Close"
+            ) : (
+              <>
+                <IconPlus strokeWidth={2.25} /> Connect a group
+              </>
+            )}
           </button>
-        </form>
+          <Reveal open={adding} focus>
+            <form onSubmit={connect} className="space-y-6 pb-2 pt-6">
+              <div className="grid gap-6 sm:grid-cols-2">
+                <Field
+                  label="Chat ID"
+                  hint="Add the KOS bot to the group as an admin first."
+                >
+                  {(id) => (
+                    <input
+                      id={id}
+                      className="kos-input min-h-11"
+                      value={chatId}
+                      onChange={(event) => setChatId(event.target.value)}
+                      placeholder="-1001234567890"
+                      required
+                    />
+                  )}
+                </Field>
+                <Field label="Name" hint="Optional.">
+                  {(id) => (
+                    <input
+                      id={id}
+                      className="kos-input min-h-11"
+                      value={name}
+                      onChange={(event) => setName(event.target.value)}
+                      placeholder="KOS Labs"
+                    />
+                  )}
+                </Field>
+              </div>
+              <Field label="Discord server it belongs to" className="max-w-md">
+                {(id) => (
+                  <select
+                    id={id}
+                    className="kos-input min-h-11"
+                    value={guildId}
+                    onChange={(event) => setGuildId(event.target.value)}
+                    required
+                  >
+                    {(data.guilds ?? []).map((guild) => (
+                      <option key={guild.id} value={guild.id}>
+                        {guild.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <div>
+                <p className="mb-2 text-[15px] font-semibold">
+                  What should the bot do there?
+                </p>
+                <Choices
+                  label="What the bot does"
+                  options={OPTIONS}
+                  selected={flags}
+                  onToggle={toggleFlag}
+                />
+              </div>
+              <WorkButton
+                type="submit"
+                busy={busy === "connect"}
+                failed={failed}
+                busyLabel="Checking…"
+                className="kos-btn-primary min-h-11"
+                disabled={!guildId}
+              >
+                Connect
+              </WorkButton>
+            </form>
+          </Reveal>
+        </div>
       ) : null}
     </div>
   );

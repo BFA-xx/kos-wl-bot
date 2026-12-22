@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { PageTitle, Card } from "@/components/ui";
+import { PageTitle } from "@/components/ui";
 import { FlagsManager } from "@/components/admin/FlagsManager";
 
 export const dynamic = "force-dynamic";
@@ -12,12 +12,10 @@ export default async function AdminFlagsPage() {
 
   return (
     <>
-      <PageTitle title="Feature Flags" subtitle="Toggle platform features globally." />
-      <Card>
+      <PageTitle title="Feature flags" subtitle="Switch parts of KOS on or off for everyone." />
         <FlagsManager
           initial={flags.map((f) => ({ key: f.key, enabled: f.enabled, description: f.description }))}
         />
-      </Card>
     </>
   );
 }

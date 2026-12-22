@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { PageTitle, StatCard, TableShell } from "@/components/ui";
+import { Crest } from "@/components/Face";
+import { LocalDay } from "@/components/LocalDay";
+import { Empty, Figures, PageTitle, TableShell } from "@/components/ui";
 import { OrgAdminActions } from "@/components/admin/OrgAdminActions";
-import { fmtDate } from "@/lib/format";
+import { statusWord } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -30,90 +32,91 @@ export default async function AdminOrgsPage() {
 
   return (
     <>
-      <PageTitle
-        title="Organizations"
-        subtitle="Every community on the platform."
+      <PageTitle title="Communities" subtitle="Every team on KOS." />
+
+      <Figures
+        items={[
+          { label: "Communities", value: orgCount },
+          { label: "Discord servers", value: guildCount },
+          { label: "Raffles", value: raffleCount },
+          {
+            label: "Teammates",
+            value: orgs.reduce((sum, org) => sum + org._count.members, 0),
+          },
+        ]}
       />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard accent label="Organizations" value={orgCount} />
-        <StatCard label="Connected servers" value={guildCount} />
-        <StatCard label="Total raffles" value={raffleCount} />
-        <StatCard
-          label="Members"
-          value={orgs.reduce((a, o) => a + o._count.members, 0)}
-        />
-      </div>
-
-      <TableShell>
-        <table className="kos-table">
-          <thead>
-            <tr>
-              <th className="px-4 py-3">Organization</th>
-              <th className="px-4 py-3">Owner</th>
-              <th className="px-4 py-3">Plan</th>
-              <th className="px-4 py-3 text-right">Members</th>
-              <th className="px-4 py-3 text-right">Servers</th>
-              <th className="hidden px-4 py-3 md:table-cell">Created</th>
-              <th className="px-4 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orgs.map((o) => (
-              <tr key={o.id}>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{o.name}</span>
-                    {o.suspendedAt ? (
-                      <span className="kos-badge border-amber-400/30 text-amber-400">
-                        paused
-                      </span>
-                    ) : null}
-                  </div>
-                  <Link
-                    href={`/${o.slug}/dashboard`}
-                    className="text-xs text-kos-muted hover:text-kos-fg"
-                  >
-                    /{o.slug}
-                  </Link>
-                </td>
-                <td className="px-4 py-3 text-kos-muted">
-                  {o.owner.globalName ?? o.owner.username}
-                </td>
-                <td className="px-4 py-3">
-                  <span className="kos-badge border-kos-border text-kos-muted">
-                    {o.subscription?.plan ?? "FREE"}
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right">{o._count.members}</td>
-                <td className="px-4 py-3 text-right">
-                  {o._count.guildConnections}
-                </td>
-                <td className="hidden px-4 py-3 text-kos-muted md:table-cell">
-                  {fmtDate(o.createdAt)}
-                </td>
-                <td className="px-4 py-3">
-                  <OrgAdminActions
-                    id={o.id}
-                    name={o.name}
-                    suspended={Boolean(o.suspendedAt)}
-                  />
-                </td>
-              </tr>
-            ))}
-            {orgs.length === 0 ? (
+      {orgs.length === 0 ? (
+        <Empty>No communities yet.</Empty>
+      ) : (
+        <TableShell>
+          <table className="kos-table">
+            <thead>
               <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-8 text-center text-kos-muted"
-                >
-                  No organizations yet.
-                </td>
+                <th>Community</th>
+                <th>Owner</th>
+                <th>Plan</th>
+                <th className="text-right">Teammates</th>
+                <th className="text-right">Servers</th>
+                <th>Since</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </TableShell>
+            </thead>
+            <tbody>
+              {orgs.map((org) => (
+                <tr key={org.id}>
+                  <td>
+                    <Link
+                      href={`/${org.slug}/dashboard`}
+                      className="kos-focus group flex min-h-11 items-center gap-3 rounded-lg"
+                    >
+                      <Crest
+                        name={org.name}
+                        src={org.logoUrl}
+                        className="h-10 w-10 [--cut:8px]"
+                      />
+                      <span>
+                        <span className="block font-semibold underline-offset-4 group-hover:underline">
+                          {org.name}
+                        </span>
+                        <span className="block text-sm text-kos-muted">
+                          {org.suspendedAt ? (
+                            <span className="text-kos-warn">Paused</span>
+                          ) : (
+                            `/${org.slug}`
+                          )}
+                        </span>
+                      </span>
+                    </Link>
+                  </td>
+                  <td className="text-kos-muted">
+                    {org.owner.globalName ?? org.owner.username}
+                  </td>
+                  <td>{statusWord(org.subscription?.plan ?? "FREE")}</td>
+                  <td className="text-right tabular-nums">
+                    {org._count.members}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {org._count.guildConnections}
+                  </td>
+                  <td className="whitespace-nowrap text-kos-muted">
+                    <LocalDay value={org.createdAt.toISOString()} />
+                  </td>
+                  <td className="text-right">
+                    <OrgAdminActions
+                      id={org.id}
+                      name={org.name}
+                      suspended={Boolean(org.suspendedAt)}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableShell>
+      )}
     </>
   );
 }

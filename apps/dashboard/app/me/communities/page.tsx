@@ -5,7 +5,11 @@ import { guildIconUrl } from "@/lib/discord-oauth";
 import { fetchMemberGuilds } from "@/lib/member-guilds";
 import { xProfileUrl } from "@/lib/organization-social";
 import { communityHasGuildMembership } from "@/lib/communities";
-import { PageTitle, Empty } from "@/components/ui";
+import { Crest } from "@/components/Face";
+import { LinkTabs } from "@/components/live/LinkTabs";
+import { RaffleArt } from "@/components/member/RaffleArt";
+import { Empty, PageTitle } from "@/components/ui";
+import { plural } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -90,75 +94,85 @@ export default async function CommunitiesPage({
     return null;
   };
 
+  const totalLive = liveCounts.reduce((sum, row) => sum + row._count, 0);
+  // What is on right now comes first.
+  const ordered = [...visible].sort((a, b) => liveFor(b) - liveFor(a));
+
   return (
     <div data-testid="communities-directory">
       <PageTitle
         title="Communities"
-        subtitle="Keep up with communities you belong to, or discover every community building with KOS."
+        subtitle="The ones you’re in, and everyone else running raffles on KOS."
         action={
-          <Link href="/onboarding" className="kos-btn">
+          <Link href="/onboarding" className="kos-btn min-h-11">
             Create your own
           </Link>
         }
       />
 
-      <div
-        data-testid="communities-metrics"
-        className="mb-6 grid gap-3 sm:grid-cols-3"
-      >
-        <Metric
-          label="Your communities"
-          value={discordResult.ok ? myCommunities.length : "—"}
+      <div className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <LinkTabs
+          label="Which communities"
+          current={view}
+          tabs={[
+            {
+              key: "mine",
+              label: "Your communities",
+              count: discordResult.ok ? myCommunities.length : undefined,
+              href: "/me/communities?view=mine",
+            },
+            {
+              key: "all",
+              label: "Discover all",
+              count: orgs.length,
+              href: "/me/communities?view=all",
+            },
+          ]}
         />
-        <Metric label="All communities" value={orgs.length} />
-        <Metric
-          label="Live raffles"
-          value={liveCounts.reduce((sum, row) => sum + row._count, 0)}
-          accent
-        />
-      </div>
-
-      <div className="mb-6 flex max-w-xl rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1">
-        <DirectoryTab
-          href="/me/communities?view=mine"
-          active={view === "mine"}
-          label="Your communities"
-          count={discordResult.ok ? myCommunities.length : undefined}
-        />
-        <DirectoryTab
-          href="/me/communities?view=all"
-          active={view === "all"}
-          label="Discover all"
-          count={orgs.length}
-        />
+        <p
+          data-testid="communities-metrics"
+          className="text-[15px] text-kos-muted"
+        >
+          {totalLive === 0
+            ? "No raffles are open right now"
+            : `${plural(totalLive, "raffle")} open right now`}
+        </p>
       </div>
 
       {view === "mine" && !discordResult.ok ? (
-        <div className="rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-4 text-sm text-amber-100">
-          <div className="font-medium">
+        <Empty
+          action={
+            <a
+              href="/api/auth/discord/login?next=%2Fme%2Fcommunities"
+              className="kos-btn-primary"
+            >
+              Reconnect Discord
+            </a>
+          }
+        >
+          <span className="block font-semibold text-kos-fg">
             Reconnect Discord to load your communities
-          </div>
-          <p className="mt-1 text-xs leading-5 text-amber-100/70">
-            Your community list uses Discord membership and never exposes your
-            servers publicly.
-          </p>
-          <Link
-            href="/api/auth/discord/login?next=%2Fme%2Fcommunities"
-            className="kos-btn mt-3"
-          >
-            Reconnect Discord
-          </Link>
-        </div>
-      ) : visible.length === 0 ? (
-        <Empty>
+          </span>
+          We match them to the servers you’re in. Nobody else sees that list.
+        </Empty>
+      ) : ordered.length === 0 ? (
+        <Empty
+          action={
+            view === "mine" ? (
+              <Link href="/me/communities?view=all" className="kos-btn">
+                See every community
+              </Link>
+            ) : null
+          }
+        >
           {view === "mine"
-            ? "None of your Discord communities are using KOS yet. Explore the directory to find more."
+            ? "None of your Discord servers use KOS yet."
             : "No communities yet."}
         </Empty>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map((org) => (
-            <CommunityCard
+        <ul className="grid gap-x-7 gap-y-11 sm:grid-cols-2 xl:grid-cols-3">
+          {ordered.map((org) => (
+            <CommunityTile
               key={org.id}
               community={org}
               logoUrl={logoFor(org)}
@@ -168,42 +182,13 @@ export default async function CommunitiesPage({
               )}
             />
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
 }
 
-function DirectoryTab({
-  href,
-  active,
-  label,
-  count,
-}: {
-  href: string;
-  active: boolean;
-  label: string;
-  count?: number;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`kos-focus flex flex-1 items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-        active ? "bg-white text-black" : "text-kos-muted hover:text-white"
-      }`}
-    >
-      {label}
-      {count !== undefined ? (
-        <span className={active ? "text-black/55" : "text-kos-muted/70"}>
-          {count}
-        </span>
-      ) : null}
-    </Link>
-  );
-}
-
-function CommunityCard({
+function CommunityTile({
   community,
   logoUrl,
   live,
@@ -215,111 +200,60 @@ function CommunityCard({
   joined: boolean;
 }) {
   return (
-    <article
-      data-testid="community-card"
-      className="kos-card kos-card-hover group overflow-hidden"
-    >
-      <Link href={`/c/${community.slug}`} className="block">
-        <div className="relative flex min-h-28 items-end overflow-hidden border-b border-white/[0.08] bg-[radial-gradient(circle_at_20%_0%,rgba(59,130,246,0.18),transparent_55%),linear-gradient(135deg,rgba(255,255,255,0.04),transparent)] p-4">
-          {community.bannerUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={community.bannerUrl}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover opacity-65 transition-transform duration-500 group-hover:scale-[1.02]"
-            />
-          ) : null}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#111] via-[#111]/25 to-transparent" />
-          <div className="relative flex w-full items-end justify-between gap-3">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.12] bg-[#111] text-xs font-black shadow-xl">
-              {logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={logoUrl}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                community.name.slice(0, 2).toUpperCase()
-              )}
-            </div>
-            <div className="flex flex-wrap justify-end gap-1.5">
-              {joined ? (
-                <span className="kos-badge border-blue-400/25 bg-blue-500/10 text-blue-200">
-                  Joined
-                </span>
-              ) : null}
-              <span
-                data-testid="community-live-status"
-                className={`kos-badge ${
-                  live
-                    ? "border-emerald-400/25 bg-emerald-500/10 text-emerald-200"
-                    : "text-kos-muted"
-                }`}
-              >
-                {live ? `${live} live` : "No live raffles"}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="truncate font-semibold text-white">
-                {community.name}
-              </h2>
-              <p className="mt-0.5 truncate text-xs text-kos-muted">
-                /{community.slug}
-              </p>
-            </div>
-            <span className="text-kos-muted transition-transform group-hover:translate-x-0.5">
-              →
+    <li data-testid="community-card" className="min-w-0">
+      <Link
+        href={`/c/${community.slug}`}
+        className="kos-focus group block rounded-xl"
+      >
+        <span className="relative block">
+          <RaffleArt
+            src={community.bannerUrl}
+            name={community.name}
+            lively
+            className="kos-cut aspect-[2/1] w-full transition-transform duration-300 [--cut:22px] group-hover:-translate-y-1"
+          />
+          {logoUrl ? (
+            <span className="absolute -bottom-4 left-4 block bg-kos-bg p-1 [clip-path:polygon(0_0,calc(100%-13px)_0,100%_13px,100%_100%,13px_100%,0_calc(100%-13px))]">
+              <Crest
+                name={community.name}
+                src={logoUrl}
+                className="h-14 w-14 [--cut:11px]"
+              />
             </span>
-          </div>
-          <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-5 text-kos-muted/85">
-            {community.description ||
-              "Raffles, rewards, and community activity on KOS."}
+          ) : null}
+        </span>
+        <div className={`${logoUrl ? "pt-7" : "pt-3.5"}`}>
+          <h2 className="truncate text-xl font-semibold leading-tight tracking-[-0.025em] underline-offset-4 group-hover:underline">
+            {community.name}
+          </h2>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[15px]">
+            <span
+              data-testid="community-live-status"
+              className={
+                live ? "font-medium text-kos-primary" : "text-kos-muted"
+              }
+            >
+              {live ? `${plural(live, "raffle")} open` : "Nothing open"}
+            </span>
+            {joined ? <span className="text-kos-muted">Joined</span> : null}
           </p>
+          {community.description ? (
+            <p className="mt-1.5 line-clamp-2 text-[15px] text-kos-muted">
+              {community.description}
+            </p>
+          ) : null}
         </div>
       </Link>
-
       {community.xHandle ? (
-        <div className="border-t border-white/[0.08] px-4 py-3">
-          <a
-            href={xProfileUrl(community.xHandle)}
-            target="_blank"
-            rel="noreferrer"
-            className="kos-focus inline-flex items-center gap-2 rounded-lg text-xs text-kos-muted transition-colors hover:text-white"
-          >
-            <span className="font-semibold text-white">𝕏</span>@
-            {community.xHandle}
-          </a>
-        </div>
+        <a
+          href={xProfileUrl(community.xHandle)}
+          target="_blank"
+          rel="noreferrer"
+          className="kos-focus -ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-sm font-medium text-kos-muted underline-offset-4 hover:text-kos-fg hover:underline"
+        >
+          @{community.xHandle} on X
+        </a>
       ) : null}
-    </article>
-  );
-}
-
-function Metric({
-  label,
-  value,
-  accent = false,
-}: {
-  label: string;
-  value: React.ReactNode;
-  accent?: boolean;
-}) {
-  return (
-    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
-      <div
-        className={`text-2xl font-semibold ${accent ? "text-emerald-300" : "text-white"}`}
-      >
-        {value}
-      </div>
-      <div className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-kos-muted">
-        {label}
-      </div>
-    </div>
+    </li>
   );
 }

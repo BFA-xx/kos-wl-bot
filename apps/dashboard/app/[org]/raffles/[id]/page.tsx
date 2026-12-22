@@ -1,16 +1,22 @@
 import { legacyTaskDisplayLabel } from "@/lib/legacy-raffle-tasks";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { prisma } from "@/lib/db";
 import { AccessError, requireOrgAccess } from "@/lib/access";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
-import { PageTitle, StatusBadge, StatCard } from "@/components/ui";
+import { IconBack } from "@/components/icons";
+import { LocalTime } from "@/components/LocalTime";
+import { LiveColour } from "@/components/live/LiveColour";
+import { RaffleArt } from "@/components/member/RaffleArt";
+import { RaffleCountdown } from "@/components/RaffleCountdown";
 import { RaffleActions } from "@/components/RaffleActions";
 import { RaffleEditButton } from "@/components/RaffleEditButton";
 import { RaffleQuickActions } from "@/components/RaffleQuickActions";
 import { ParticipantsLive } from "@/components/ParticipantsLive";
 import { TelegramPublicationManager } from "@/components/TelegramPublicationManager";
-import { fmtDate } from "@/lib/format";
+import { TASK_TYPE_LABELS } from "@/lib/verify";
+import { walletChainLabel } from "@/lib/wallet-validation";
 import { winnerSheetState } from "@/lib/winner-sheet-sync";
 
 export const dynamic = "force-dynamic";
@@ -136,376 +142,457 @@ export default async function RaffleDetailPage({
       ].includes(key),
   );
 
+  const ended = raffle.status === "ENDED";
+  const held = ended && raffle.holdResults && !raffle.resultsPublishedAt;
+  const failed =
+    raffle.status === "CANCELLED" && raffle.logs[0]?.action === "PUBLISH_FAILED"
+      ? raffle.logs[0].message.replace(
+          "Dashboard raffle could not be posted: ",
+          "",
+        )
+      : null;
+  const noWallet = raffle.collectWallets
+    ? raffle.winners.filter((winner) => !winner.wallet).length
+    : 0;
+  const rules: Requirement[] = [
+    {
+      key: "roles",
+      title: raffle.eligibleRoles.length
+        ? raffle.eligibleRoles.map((role) => role.roleName).join(", ")
+        : "Everyone in the server",
+      body: raffle.eligibleRoles.length
+        ? raffle.eligibleRoles.length === 1
+          ? "Must hold this role"
+          : raffle.roleMatchMode === "ALL"
+            ? "Must hold every role"
+            : "Any of these roles"
+        : "No role needed",
+    },
+    ...(raffle.requireWallet
+      ? [
+          {
+            key: "wallet",
+            title: "A saved wallet",
+            body:
+              raffle.walletChains.map(walletChainLabel).join(", ") ||
+              "Any chain",
+          },
+        ]
+      : []),
+    ...(minAccountAgeDays
+      ? [
+          {
+            key: "account-age",
+            title: `Discord account ${days(minAccountAgeDays)} old`,
+          },
+        ]
+      : []),
+    ...(minServerAgeDays
+      ? [
+          {
+            key: "server-age",
+            title: `In the server for ${days(minServerAgeDays)}`,
+          },
+        ]
+      : []),
+    ...(requiredRoleIds.length
+      ? [
+          {
+            key: "extra-roles",
+            title: `${requiredRoleIds.length} more required ${requiredRoleIds.length === 1 ? "role" : "roles"}`,
+            body: "Set by ID on an older raffle",
+          },
+        ]
+      : []),
+    ...(hasReactionRequirement
+      ? [
+          {
+            key: "reaction",
+            title: "A reaction in Discord",
+            body: "Members have to enter this one from Discord",
+          },
+        ]
+      : []),
+    ...raffle.RaffleTask.map((item) => ({
+      key: item.taskId,
+      title: item.task.title,
+      body: [
+        TASK_TYPE_LABELS[item.task.type],
+        item.required ? null : "optional",
+        item.task.points > 0 ? `+${item.task.points} points` : null,
+      ]
+        .filter(Boolean)
+        .join(", "),
+    })),
+    ...socialTasks.map((task, index) => ({
+      key: `${task.label}-${index}`,
+      title: task.label,
+      body: "Members confirm this themselves",
+      href: task.url,
+    })),
+    ...(extraRequirementKeys.length
+      ? [
+          {
+            key: "legacy",
+            title: `${extraRequirementKeys.length} older ${extraRequirementKeys.length === 1 ? "setting" : "settings"}`,
+            body: "Still checked, but no longer editable here",
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
-      <div className="mb-2">
-        <Link
-          href={`/${params.org}/raffles`}
-          className="text-sm text-kos-muted hover:text-kos-fg"
-        >
-          ← All raffles
-        </Link>
-      </div>
-      <PageTitle
-        title={raffle.title}
-        subtitle={`${raffle.projectName} · Raffle #${raffle.id}`}
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <RaffleEditButton
-              initialOpen={searchParams?.edit === "1"}
-              raffle={{
-                id: raffle.id,
-                guildId: raffle.guildId,
-                status: raffle.status,
-                projectName: raffle.projectName,
-                title: raffle.title,
-                description: raffle.description,
-                spots: raffle.spots,
-                startAt: raffle.startAt.toISOString(),
-                endAt: raffle.endAt.toISOString(),
-                bannerUrl: raffle.bannerUrl,
-                externalUrl: raffle.externalUrl,
-                hideEntries: raffle.hideEntries,
-                requireWallet: raffle.requireWallet,
-                useRoleWeights: raffle.useRoleWeights,
-                holdResults: raffle.holdResults,
-                startPing: raffle.startPing,
-                roleMatchMode: raffle.roleMatchMode,
-                walletChains: raffle.walletChains,
-                collectWallets: raffle.collectWallets,
-                announceChannelId: raffle.announceChannelId,
-                proofChannelId: raffle.proofChannelId,
-                tasks:
-                  (
-                    raffle.requirements as {
-                      tasks?: { label: string; url?: string }[];
-                    } | null
-                  )?.tasks ?? [],
-                verificationTasks,
-                verificationTaskIds: raffle.RaffleTask.map((rt) => rt.taskId),
-                roles: raffle.eligibleRoles.map((r) => ({
-                  roleId: r.roleId,
-                  roleName: r.roleName,
-                })),
-              }}
-            />
-            <RaffleQuickActions
-              raffleId={raffle.id}
-              projectName={raffle.projectName}
-              canDuplicate={canCreate}
-              canDelete={canDelete}
-              orgSlug={params.org}
-              raffleStatus={raffle.status}
-              deleteRedirectHref={`/${params.org}/raffles`}
-              editHref={
-                canEdit &&
-                raffle.status !== "ENDED" &&
-                raffle.status !== "CANCELLED"
-                  ? `/${params.org}/raffles/${raffle.id}?edit=1`
-                  : undefined
-              }
-              initialToast={
-                searchParams?.duplicated === "1"
-                  ? "Raffle duplicated successfully."
-                  : undefined
-              }
-            />
-            <StatusBadge status={raffle.status} />
-          </div>
-        }
-      />
+      <Link
+        href={`/${params.org}/raffles`}
+        className="kos-focus -ml-1 inline-flex min-h-11 items-center gap-1 pr-2 text-[15px] font-medium text-kos-muted hover:text-kos-fg"
+      >
+        <IconBack width={20} height={20} strokeWidth={2.25} />
+        All raffles
+      </Link>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="WL Spots" value={raffle.spots} />
-        <StatCard label="Entries" value={raffle._count.participants} />
-        <StatCard label="Winners" value={raffle.winners.length} />
-        <StatCard
-          label="Role Mode"
-          value={<span className="text-base">{raffle.roleMatchMode}</span>}
+      <header className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-5">
+        <LiveColour src={raffle.bannerUrl} name={raffle.projectName} />
+        <RaffleArt
+          lively
+          src={raffle.bannerUrl}
+          name={raffle.projectName}
+          className="kos-cut h-20 w-20 shrink-0 sm:h-28 sm:w-28 [--cut:14px] sm:[--cut:20px]"
         />
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="kos-card p-4">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-kos-muted">
-            Details
-          </h3>
-          <dl className="space-y-2 text-sm">
-            <Row
-              label="Hosted by"
-              value={raffle.createdByName ?? raffle.createdById}
-            />
-            <Row label="Start" value={fmtDate(raffle.startAt)} />
-            <Row label="End" value={fmtDate(raffle.endAt)} />
-            <Row label="Drawn" value={fmtDate(raffle.drawnAt)} />
-            <Row
-              label="Eligible Roles"
-              value={
-                raffle.eligibleRoles.length
-                  ? raffle.eligibleRoles.map((r) => r.roleName).join(", ")
-                  : "Everyone"
-              }
-            />
-            <Row
-              label="Collect Wallets"
-              value={raffle.collectWallets ? "Yes" : "No"}
-            />
-            <Row
-              label="Weighted Draw"
-              value={raffle.useRoleWeights ? "Yes" : "No"}
-            />
-            <Row
-              label="Wallet Chains"
-              value={raffle.walletChains.join(", ") || "—"}
-            />
-            {raffle.drawSeedHash ? (
-              <Row
-                label="Draw Commitment"
-                value={
-                  <code className="text-xs">
-                    {raffle.drawSeedHash.slice(0, 28)}…
-                  </code>
-                }
-              />
-            ) : null}
-          </dl>
-
-          <div className="mt-4 border-t border-kos-border pt-3">
-            <div className="mb-3 text-xs uppercase tracking-wide text-kos-muted">
-              Entry Requirements
-            </div>
-            <div className="space-y-2">
-              {raffle.requireWallet ? (
-                <RequirementRow
-                  tone="green"
-                  title="Wallet required"
-                  body={`Member must register one of: ${raffle.walletChains.join(", ") || "configured chains"}.`}
-                />
-              ) : null}
-              {minAccountAgeDays ? (
-                <RequirementRow
-                  title="Discord account age"
-                  body={`Account must be at least ${minAccountAgeDays} day${minAccountAgeDays === 1 ? "" : "s"} old.`}
-                />
-              ) : null}
-              {minServerAgeDays ? (
-                <RequirementRow
-                  title="Server age"
-                  body={`Member must be in the server for ${minServerAgeDays}+ day${minServerAgeDays === 1 ? "" : "s"}.`}
-                />
-              ) : null}
-              {requiredRoleIds.length > 0 ? (
-                <RequirementRow
-                  title="Additional role gate"
-                  body={`${requiredRoleIds.length} legacy role id${requiredRoleIds.length === 1 ? "" : "s"} required.`}
-                />
-              ) : null}
-              {hasReactionRequirement ? (
-                <RequirementRow
-                  tone="amber"
-                  title="Discord reaction required"
-                  body="This gate is Discord-native, so members enter from Discord."
-                />
-              ) : null}
-              {raffle.RaffleTask.map((rt) => (
-                <RequirementRow
-                  key={rt.taskId}
-                  tone="green"
-                  title={rt.task.title}
-                  body={`${formatTaskType(rt.task.type)}${rt.required ? " · required" : ""}${rt.task.points > 0 ? ` · +${rt.task.points} pts` : ""}`}
-                />
-              ))}
-              {socialTasks.map((task, i) => (
-                <RequirementRow
-                  key={`${task.label}-${i}`}
-                  title={task.label}
-                  body={
-                    task.url
-                      ? "Social/off-platform step with external link."
-                      : "Social/off-platform step."
-                  }
-                  href={task.url}
-                />
-              ))}
-              {extraRequirementKeys.length > 0 ? (
-                <RequirementRow
-                  tone="amber"
-                  title="Additional legacy gates"
-                  body={`${extraRequirementKeys.length} older requirement field${extraRequirementKeys.length === 1 ? "" : "s"} configured.`}
-                />
-              ) : null}
-              {!raffle.requireWallet &&
-              !minAccountAgeDays &&
-              !minServerAgeDays &&
-              requiredRoleIds.length === 0 &&
-              !hasReactionRequirement &&
-              raffle.RaffleTask.length === 0 &&
-              socialTasks.length === 0 &&
-              extraRequirementKeys.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-kos-border bg-kos-panel/50 p-3 text-sm text-kos-muted">
-                  No extra entry requirements beyond the raffle's role and
-                  timing settings.
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        <div className="kos-card p-4">
-          <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-kos-muted">
-            Winners
-          </h3>
-          {raffle.winners.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-kos-border bg-kos-panel/50 p-4 text-sm text-kos-muted">
-              <div className="font-medium text-kos-fg">Winners pending</div>
-              <p className="mt-1">
-                The draw has not run yet. Winners and wallet status will appear
-                here after the raffle ends.
-              </p>
-            </div>
-          ) : (
-            <ol className="space-y-1 text-sm">
-              {raffle.winners.map((w) => (
-                <li key={w.id} className="flex items-center justify-between">
-                  <span>
-                    <span className="text-kos-muted">{w.position}.</span>{" "}
-                    {w.username}
-                    {w.fromReroll ? (
-                      <span className="ml-2 text-xs text-kos-muted">
-                        {w.manuallySelected ? "(team-selected)" : "(reroll)"}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="text-xs text-kos-muted">
-                    {w.wallet ? `${w.wallet.chain} ✓` : "no wallet"}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      </div>
-
-      <TelegramPublicationManager
-        orgSlug={params.org}
-        raffleId={raffle.id}
-        canPublish={canEdit}
-      />
-
-      <div className="mt-4">
-        <ParticipantsLive raffleId={raffle.id} />
-      </div>
-
-      {raffle.status === "CANCELLED" &&
-      raffle.logs[0]?.action === "PUBLISH_FAILED" ? (
-        <div className="mt-4 rounded-3xl border border-amber-400/20 bg-amber-500/[0.07] p-4 text-sm">
-          <div className="font-semibold text-amber-200">
-            Discord post failed
-          </div>
-          <p className="mt-1 leading-6 text-amber-100/70">
-            {raffle.logs[0].message.replace(
-              "Dashboard raffle could not be posted: ",
-              "",
-            )}
-          </p>
-          <p className="mt-2 text-xs text-kos-muted">
-            Fix the invalid field or channel permissions, then use Repost raffle
-            below. Existing entries and settings are preserved.
+        <div className="min-w-0 flex-1 basis-56">
+          <h1 className="break-words text-3xl font-semibold leading-none tracking-[-0.035em] sm:text-5xl">
+            {raffle.projectName}
+          </h1>
+          <p className="mt-2.5 text-[15px] text-kos-muted">
+            {raffle.title}, raffle #{raffle.id}, hosted by{" "}
+            {raffle.createdByName ?? raffle.createdById}
           </p>
         </div>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <RaffleEditButton
+            initialOpen={searchParams?.edit === "1"}
+            copied={searchParams?.duplicated === "1"}
+            raffle={{
+              id: raffle.id,
+              guildId: raffle.guildId,
+              status: raffle.status,
+              projectName: raffle.projectName,
+              title: raffle.title,
+              description: raffle.description,
+              spots: raffle.spots,
+              startAt: raffle.startAt.toISOString(),
+              endAt: raffle.endAt.toISOString(),
+              bannerUrl: raffle.bannerUrl,
+              externalUrl: raffle.externalUrl,
+              hideEntries: raffle.hideEntries,
+              requireWallet: raffle.requireWallet,
+              useRoleWeights: raffle.useRoleWeights,
+              holdResults: raffle.holdResults,
+              startPing: raffle.startPing,
+              roleMatchMode: raffle.roleMatchMode,
+              walletChains: raffle.walletChains,
+              collectWallets: raffle.collectWallets,
+              announceChannelId: raffle.announceChannelId,
+              proofChannelId: raffle.proofChannelId,
+              tasks:
+                (
+                  raffle.requirements as {
+                    tasks?: { label: string; url?: string }[];
+                  } | null
+                )?.tasks ?? [],
+              verificationTasks,
+              verificationTaskIds: raffle.RaffleTask.map((rt) => rt.taskId),
+              roles: raffle.eligibleRoles.map((r) => ({
+                roleId: r.roleId,
+                roleName: r.roleName,
+              })),
+            }}
+          />
+          <RaffleQuickActions
+            raffleId={raffle.id}
+            projectName={raffle.projectName}
+            canDuplicate={canCreate}
+            canDelete={canDelete}
+            orgSlug={params.org}
+            raffleStatus={raffle.status}
+            deleteRedirectHref={`/${params.org}/raffles`}
+            initialToast={
+              // With edit rights the edit sheet opens and says so itself.
+              searchParams?.duplicated === "1" && !canEdit
+                ? "Copied and published."
+                : undefined
+            }
+          />
+        </div>
+      </header>
+
+      {failed ? (
+        <Notice title="Discord didn’t take the post">
+          {failed}. Fix that, then post it again. Entries and settings are kept.
+        </Notice>
+      ) : held ? (
+        <Notice title="Results are hidden from members">
+          Check the winners and swap anyone you need to, then publish.
+        </Notice>
       ) : null}
 
-      <div className="mt-4">
-        {raffle.status === "ENDED" &&
-        raffle.holdResults &&
-        !raffle.resultsPublishedAt ? (
-          <div className="mb-4 rounded-2xl border border-amber-400/20 bg-amber-500/[0.08] px-4 py-3 text-sm text-amber-100">
-            Results are held for team review. You can reroll or choose
-            replacements privately, then publish the final results.
+      <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5 border-y border-kos-border py-5 lg:grid-cols-4">
+        <Fact label="Status">
+          <span className={raffle.status === "LIVE" ? "text-kos-ok" : ""}>
+            {held
+              ? "In review"
+              : raffle.status[0] + raffle.status.slice(1).toLowerCase()}
+          </span>
+        </Fact>
+        <Fact label="Entries">
+          {raffle._count.participants.toLocaleString("en-US")}
+        </Fact>
+        <Fact label="Spots">{raffle.spots.toLocaleString("en-US")}</Fact>
+        {ended ? (
+          <Fact label="Winners with a wallet">
+            {raffle.collectWallets
+              ? `${raffle.winners.length - noWallet} of ${raffle.winners.length}`
+              : "Not collected"}
+          </Fact>
+        ) : (
+          <Fact
+            label={
+              raffle.status === "CANCELLED"
+                ? "Draw"
+                : raffle.status === "UPCOMING"
+                  ? "Opens in"
+                  : "Closes in"
+            }
+          >
+            <span className="tabular-nums">
+              {raffle.status === "CANCELLED" ? (
+                "Not run"
+              ) : (
+                <RaffleCountdown
+                  status={raffle.status}
+                  startAt={raffle.startAt.toISOString()}
+                  endAt={raffle.endAt.toISOString()}
+                />
+              )}
+            </span>
+          </Fact>
+        )}
+      </dl>
+
+      <div className="mt-8 grid gap-10 xl:grid-cols-[minmax(0,1fr)_340px] xl:grid-rows-[auto_1fr] xl:gap-x-12">
+        <div className="order-2 xl:order-none xl:col-start-2 xl:row-start-1">
+          <RaffleActions
+            raffleId={raffle.id}
+            status={raffle.status}
+            holdResults={raffle.holdResults}
+            resultsPublishedAt={
+              raffle.resultsPublishedAt?.toISOString() ?? null
+            }
+            resultsPublishRequestedAt={
+              raffle.resultsPublishRequestedAt?.toISOString() ?? null
+            }
+            rerollRequestedAt={raffle.rerollRequestedAt?.toISOString() ?? null}
+            rerollError={
+              canReroll && raffle.logs[0]?.action === "RAFFLE_REROLL_REJECTED"
+                ? raffle.logs[0].message
+                : null
+            }
+            currentWinners={
+              canReroll
+                ? raffle.winners.map(({ userId, username, position }) => ({
+                    userId,
+                    username,
+                    position,
+                  }))
+                : []
+            }
+            winnerSheet={winnerSheet}
+            canReleaseTeamWallets={
+              (access.isOwner || access.member?.role.name === "Admin") &&
+              raffle._count.teamWalletUsages > 0
+            }
+          />
+        </div>
+
+        <div className="contents min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block xl:space-y-10">
+          {ended ? (
+            <section className="order-1">
+              <h2 className="text-lg font-semibold tracking-[-0.02em]">
+                {raffle.winners.length === 1
+                  ? "1 winner"
+                  : `${raffle.winners.length} winners`}
+                {noWallet ? (
+                  <span className="font-normal text-kos-warn">
+                    , {noWallet} without a wallet
+                  </span>
+                ) : null}
+              </h2>
+              {raffle.winners.length ? (
+                <ol className="mt-3 border-b border-kos-border">
+                  {raffle.winners.map((winner) => (
+                    <li
+                      key={winner.id}
+                      className="flex min-h-[52px] items-center gap-4 border-t border-kos-border py-2"
+                    >
+                      <span className="w-6 shrink-0 text-kos-muted tabular-nums">
+                        {winner.position}
+                      </span>
+                      <span className="min-w-0 flex-1 break-words">
+                        <span className="font-medium">{winner.username}</span>
+                        {winner.fromReroll ? (
+                          <span className="ml-2 text-sm text-kos-muted">
+                            {winner.manuallySelected
+                              ? "chosen by the team"
+                              : "from a reroll"}
+                          </span>
+                        ) : null}
+                      </span>
+                      {raffle.collectWallets ? (
+                        <span
+                          className={`shrink-0 text-sm ${winner.wallet ? "text-kos-muted" : "text-kos-warn"}`}
+                        >
+                          {winner.wallet
+                            ? walletChainLabel(winner.wallet.chain)
+                            : "No wallet"}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="mt-2 text-[15px] text-kos-muted">
+                  The draw hasn’t finished. Winners show up here when it has.
+                </p>
+              )}
+            </section>
+          ) : null}
+          <div className="order-3 min-w-0">
+            <ParticipantsLive raffleId={raffle.id} />
           </div>
-        ) : null}
-        <RaffleActions
-          raffleId={raffle.id}
-          status={raffle.status}
-          holdResults={raffle.holdResults}
-          resultsPublishedAt={raffle.resultsPublishedAt?.toISOString() ?? null}
-          resultsPublishRequestedAt={
-            raffle.resultsPublishRequestedAt?.toISOString() ?? null
-          }
-          rerollRequestedAt={raffle.rerollRequestedAt?.toISOString() ?? null}
-          rerollError={
-            canReroll && raffle.logs[0]?.action === "RAFFLE_REROLL_REJECTED"
-              ? raffle.logs[0].message
-              : null
-          }
-          currentWinners={
-            canReroll
-              ? raffle.winners.map(({ userId, username, position }) => ({
-                  userId,
-                  username,
-                  position,
-                }))
-              : []
-          }
-          winnerSheet={winnerSheet}
-          canReleaseTeamWallets={
-            (access.isOwner || access.member?.role.name === "Admin") &&
-            raffle._count.teamWalletUsages > 0
-          }
-        />
+          <div className="order-4 min-w-0">
+            <TelegramPublicationManager
+              orgSlug={params.org}
+              raffleId={raffle.id}
+              canPublish={canEdit}
+            />
+          </div>
+        </div>
+
+        <div className="order-5 space-y-10 xl:order-none xl:col-start-2 xl:row-start-2">
+          <section>
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">
+              Who can enter
+            </h2>
+            <ul className="mt-3 border-b border-kos-border">
+              {rules.map((rule) => (
+                <li
+                  key={rule.key}
+                  className="flex items-center gap-3 border-t border-kos-border py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="break-words text-[15px] font-medium leading-snug">
+                      {rule.title}
+                    </div>
+                    {rule.body ? (
+                      <div className="mt-0.5 text-sm text-kos-muted">
+                        {rule.body}
+                      </div>
+                    ) : null}
+                  </div>
+                  {rule.href ? (
+                    <a
+                      href={rule.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="kos-focus inline-flex min-h-11 shrink-0 items-center text-sm font-medium underline underline-offset-4"
+                    >
+                      Open
+                    </a>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">
+              Details
+            </h2>
+            <dl className="mt-3 border-b border-kos-border text-[15px]">
+              <Row label={raffle.status === "UPCOMING" ? "Opens" : "Opened"}>
+                <LocalTime value={raffle.startAt.toISOString()} />
+              </Row>
+              <Row label={ended ? "Closed" : "Closes"}>
+                <LocalTime value={raffle.endAt.toISOString()} />
+              </Row>
+              {raffle.drawnAt ? (
+                <Row label="Drawn">
+                  <LocalTime value={raffle.drawnAt.toISOString()} />
+                </Row>
+              ) : null}
+              <Row label="Winner wallets">
+                {raffle.collectWallets
+                  ? raffle.walletChains.map(walletChainLabel).join(", ") ||
+                    "Any chain"
+                  : "Not collected"}
+              </Row>
+              <Row label="Role weights">
+                {raffle.useRoleWeights ? "On, team only" : "Off"}
+              </Row>
+              <Row label="Entry count">
+                {raffle.hideEntries ? "Hidden from members" : "Public"}
+              </Row>
+              {raffle.drawSeedHash ? (
+                <Row label="Draw commitment">
+                  <span title={raffle.drawSeedHash}>
+                    {raffle.drawSeedHash.slice(0, 18)}…
+                  </span>
+                </Row>
+              ) : null}
+            </dl>
+          </section>
+        </div>
       </div>
     </>
   );
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+interface Requirement {
+  key: string;
+  title: string;
+  body?: string;
+  href?: string;
+}
+
+const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
+
+function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-kos-muted">{label}</dt>
-      <dd className="text-right">{value}</dd>
+    <div className="mt-6 border-l-4 border-kos-warn bg-kos-card px-4 py-3.5">
+      <h2 className="font-semibold">{title}</h2>
+      <p className="mt-0.5 max-w-[70ch] text-[15px] text-kos-muted">
+        {children}
+      </p>
     </div>
   );
 }
 
-function RequirementRow({
-  title,
-  body,
-  href,
-  tone = "neutral",
-}: {
-  title: string;
-  body: string;
-  href?: string;
-  tone?: "neutral" | "green" | "amber";
-}) {
-  const dot =
-    tone === "green"
-      ? "bg-emerald-500/20 text-emerald-400"
-      : tone === "amber"
-        ? "bg-amber-500/20 text-amber-400"
-        : "bg-kos-panel text-kos-muted";
-
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-kos-border bg-kos-panel/50 p-3">
-      <span
-        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${dot}`}
-      >
-        ✓
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium text-kos-fg">{title}</div>
-        <div className="mt-0.5 text-xs text-kos-muted">{body}</div>
-      </div>
-      {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noreferrer"
-          className="shrink-0 text-xs text-kos-muted underline-offset-2 hover:text-kos-fg hover:underline"
-        >
-          Open ↗
-        </a>
-      ) : null}
+    <div className="min-w-0">
+      <dt className="text-sm text-kos-muted">{label}</dt>
+      <dd className="mt-1 text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 border-t border-kos-border py-2.5">
+      <dt className="shrink-0 text-kos-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-right">{children}</dd>
     </div>
   );
 }
@@ -519,7 +606,9 @@ function getSocialTasks(
     const t = task as { label?: unknown; url?: unknown };
     if (typeof t.label !== "string" || !t.label.trim()) return [];
     const url = typeof t.url === "string" ? t.url.trim() || null : null;
-    return [{ label: legacyTaskDisplayLabel(t.label, url), url: url ?? undefined }];
+    return [
+      { label: legacyTaskDisplayLabel(t.label, url), url: url ?? undefined },
+    ];
   });
 }
 
@@ -533,11 +622,4 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((v): v is string => typeof v === "string" && v.length > 0)
     : [];
-}
-
-function formatTaskType(type: string): string {
-  return type
-    .split("_")
-    .map((part) => part.slice(0, 1) + part.slice(1).toLowerCase())
-    .join(" ");
 }

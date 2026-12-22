@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { stat } from "node:fs/promises";
 
 const orgSlug = process.env.KOS_E2E_ORG_SLUG || "kos";
 const bannerUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`
@@ -131,6 +130,13 @@ function collaboration(
     priority,
     submissionStatus: status === "COMPLETED" ? "SUBMITTED" : "NOT_STARTED",
     whitelistAllocation: allocation,
+    fcfsSpots: 0,
+    documentUrl: null,
+    requirements: null,
+    exportedAt: null,
+    completedAt: status === "COMPLETED" ? "2026-07-19T12:00:00.000Z" : null,
+    createdAt: "2026-07-10T12:00:00.000Z",
+    attachments: [],
     ownerId: "team-1",
     assignedToId: "team-1",
     reviewerId: null,
@@ -144,6 +150,9 @@ function collaboration(
       id: `partner-${id}`,
       name: projectName,
       logoUrl: null,
+      bannerUrl: null,
+      bio: null,
+      xVerified: false,
       websiteUrl: `https://example.com/${id}`,
       discordUrl: null,
       xUrl: `https://x.com/${projectName.toLowerCase()}`,
@@ -164,6 +173,10 @@ function collaboration(
           bannerUrl,
           endAt: "2026-07-20T20:00:00.000Z",
           walletChains: ["RH", "EVM"],
+          spots: allocation,
+          entryCount: 40,
+          proof: null,
+          _count: { winners: status === "COMPLETED" ? allocation : 0 },
         },
       },
     ],
@@ -248,7 +261,8 @@ async function keepStickyShellFromCoveringWorkspace(page: Page) {
 test.describe("authenticated member and collaboration workspaces", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript((slug) => {
-      window.localStorage.setItem("kos-theme", "dark");
+      // A fixed theme, so the pictures don't change with the artwork.
+      window.localStorage.setItem("kos-theme", "blackout");
       window.localStorage.setItem(`kos-collab-view:${slug}`, "BOARD");
     }, orgSlug);
     await fulfillJson(page, "**/api/me/notifications", {
@@ -272,15 +286,32 @@ test.describe("authenticated member and collaboration workspaces", () => {
     await expect(
       page.getByText("MukuroNFT", { exact: true }).first(),
     ).toBeVisible();
-    await expect(page.getByText("You're entered ✓")).toBeVisible();
-    await expect(
-      page.getByText("Ended raffles", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText("You’re entered")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ended 1" })).toBeVisible();
     await keepStickyShellFromCoveringWorkspace(page);
 
     await expect(page.getByTestId("member-raffles-workspace")).toHaveScreenshot(
       "member-raffles.png",
     );
+  });
+
+  test("opens an older raffle link on the raffle itself", async ({ page }) => {
+    const { tasks, ...raffle } = memberRaffles.raffles[0]!;
+    await fulfillJson(page, "**/api/me/tasks", memberRaffles);
+    await fulfillJson(page, "**/api/me/tasks?raffle=910001", {
+      raffle,
+      xLinked: true,
+      tasks,
+    });
+    await fulfillJson(page, "**/api/me/raffles/910001", memberEntry);
+
+    await page.goto("/me/raffles?raffle=910001", { waitUntil: "networkidle" });
+
+    await expect(page).toHaveURL(/\/me\/raffles\/910001$/u);
+    await expect(
+      page.getByRole("heading", { name: "MukuroNFT", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("You’re in")).toBeVisible();
   });
 
   test("keeps the Collab Hub usable across desktop and mobile", async ({
@@ -294,51 +325,32 @@ test.describe("authenticated member and collaboration workspaces", () => {
     await expect(
       page.getByRole("heading", { name: "Collab Hub" }),
     ).toBeVisible();
-    await expect(page.getByText("Pipeline workspace")).toBeVisible();
     const workspace = page.getByTestId("collab-hub-workspace");
     await expect(workspace).toContainText("MukuroNFT");
     await expect(workspace).toContainText("Completed");
+    await expect(page.getByTestId("collab-board")).toBeVisible();
     await keepStickyShellFromCoveringWorkspace(page);
 
     await expect(workspace).toHaveScreenshot("collab-hub.png");
 
-    const calendarButton = page.getByRole("button", { name: "Calendar" });
-    await expect(calendarButton).toHaveCount(1);
-    await calendarButton.click();
-
-    await expect(
-      page.getByText("Collaboration calendar", { exact: true }),
-    ).toBeVisible();
-    await expect(page.getByTestId("collab-controls")).toHaveAttribute(
-      "aria-hidden",
-      "true",
-    );
-    await expect(
-      page.getByRole("button", { name: "Filters & views" }),
-    ).toBeVisible();
-
-    const calendar = page.getByTestId("collab-calendar");
-    await expect(calendar).toBeVisible();
-    const viewport = page.viewportSize();
-    if (viewport && viewport.width >= 768) {
-      await expect
-        .poll(async () => {
-          const calendarBox = await calendar.boundingBox();
-          return calendarBox
-            ? Math.ceil(calendarBox.y + calendarBox.height)
-            : Number.POSITIVE_INFINITY;
-        })
-        .toBeLessThanOrEqual(viewport.height + 1);
+    // Every collab stays reachable whatever the screen size.
+    await page.getByRole("button", { name: "Table", exact: true }).click();
+    for (const name of ["MukuroNFT", "Pixroll", "NUTSY"]) {
+      await expect(
+        workspace.locator("a:visible", { hasText: name }).first(),
+      ).toBeVisible();
     }
 
-    const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Export PNG" }).click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe(
-      `KOS-${orgSlug}-collab-calendar-2026-07.png`,
-    );
-    const downloadPath = await download.path();
-    expect(downloadPath).not.toBeNull();
-    expect((await stat(downloadPath!)).size).toBeGreaterThan(20_000);
+    const search = page.getByRole("textbox", { name: "Search collabs" });
+    await search.fill("pixroll");
+    await expect(workspace).toContainText("Showing 1 of 3.");
+    await page.getByRole("button", { name: "Show all" }).click();
+    await expect(search).toHaveValue("");
+
+    await page.getByRole("button", { name: "Calendar", exact: true }).click();
+    const calendar = page.getByTestId("collab-calendar");
+    await expect(calendar).toBeVisible();
+    await calendar.getByRole("button", { name: "List" }).click();
+    await expect(calendar.getByText("Wallets due").first()).toBeVisible();
   });
 });

@@ -2,9 +2,16 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import { useState } from "react";
-import { Empty, PageTitle, StatCard } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { useState, type CSSProperties } from "react";
+import { Crest } from "@/components/Face";
+import { IconCheck } from "@/components/icons";
+import { Loading } from "@/components/live/Handoff";
+import { WorkButton } from "@/components/live/WorkButton";
+import { useNow } from "@/components/member/useMemberRaffles";
+import { Empty, PageTitle, Segmented } from "@/components/ui";
+import { plural } from "@/lib/format";
+import { dayAndTime } from "@/lib/member-raffles";
+import { lowerDay } from "@/lib/team-needs";
 
 const fetcher = (url: string) => fetch(url).then((response) => response.json());
 
@@ -60,16 +67,14 @@ export default function MemberCampaignsPage() {
     },
   );
   const [busy, setBusy] = useState<string | null>(null);
+  const now = useNow(60_000);
   const [messages, setMessages] = useState<Record<string, string>>({});
 
-  const campaigns = data?.campaigns ?? [];
-  const joined = campaigns.filter((campaign) => campaign.enrollment).length;
-  const completed = campaigns.filter(
-    (campaign) => campaign.enrollment?.status === "COMPLETED",
-  ).length;
-  const live = campaigns.filter(
-    (campaign) => campaign.status === "LIVE",
-  ).length;
+  const [view, setView] = useState<View>("all");
+  const all = data?.campaigns ?? [];
+  const mine = all.filter((campaign) => campaign.enrollment);
+  const done = all.filter(isDone);
+  const campaigns = view === "mine" ? mine : view === "done" ? done : all;
 
   async function join(campaign: CampaignRow) {
     setBusy(campaign.id);
@@ -81,8 +86,8 @@ export default function MemberCampaignsPage() {
     setMessages((current) => ({
       ...current,
       [campaign.id]: response.ok
-        ? "Campaign joined — your existing progress has been counted."
-        : (body.error ?? "Could not join."),
+        ? "You’re in. Steps you had already done count."
+        : (body.error ?? "Couldn’t join. Try again."),
     }));
     await mutate();
   }
@@ -98,9 +103,9 @@ export default function MemberCampaignsPage() {
       ...current,
       [campaign.id]: response.ok
         ? body.result?.completedNow
-          ? `Campaign completed${body.result.awardedPoints ? ` — +${body.result.awardedPoints} points earned!` : "!"}`
-          : "Progress refreshed."
-        : (body.error ?? "Could not refresh progress."),
+          ? `All done${body.result.awardedPoints ? `, +${body.result.awardedPoints} points` : ""}!`
+          : "Up to date."
+        : (body.error ?? "Couldn’t check. Try again."),
     }));
     await mutate();
   }
@@ -112,7 +117,7 @@ export default function MemberCampaignsPage() {
     await fetch(`/api/me/tasks/${step.sourceId}/click`, { method: "POST" });
     setMessages((current) => ({
       ...current,
-      [campaign.id]: "Task opened — return here and verify when finished.",
+      [campaign.id]: "Come back and confirm once you’ve done it.",
     }));
   }
 
@@ -128,8 +133,8 @@ export default function MemberCampaignsPage() {
     setMessages((current) => ({
       ...current,
       [campaign.id]: response.ok
-        ? (body.reason ?? "Task verified.")
-        : (body.reason ?? body.error ?? "Verification failed."),
+        ? (body.reason ?? "That step is done.")
+        : (body.reason ?? body.error ?? "We couldn’t confirm that yet."),
     }));
     await mutate();
   }
@@ -138,224 +143,291 @@ export default function MemberCampaignsPage() {
     <>
       <PageTitle
         title="Campaigns"
-        subtitle="Join community journeys, complete quests and raffles, and unlock completion points."
+        subtitle="A few steps from one community, with extra points for doing them all."
         action={
-          <Link href="/me/points" className="kos-btn">
+          <Link href="/me/points" className="kos-btn min-h-11">
             My points
           </Link>
         }
       />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <StatCard accent label="Live journeys" value={live} />
-        <StatCard label="Joined" value={joined} />
-        <StatCard label="Completed" value={completed} />
-      </div>
-
       {data?.error ? (
         <Empty>{data.error}</Empty>
       ) : !data ? (
-        <Empty>Loading campaigns…</Empty>
-      ) : campaigns.length === 0 ? (
-        <Empty>No community campaigns are available yet.</Empty>
+        <Loading label="Loading campaigns" rows={3} />
+      ) : all.length === 0 ? (
+        <Empty>
+          No community has a campaign right now. New ones show up here.
+        </Empty>
       ) : (
-        <div className="space-y-5">
-          {campaigns.map((campaign) => {
-            const percent = campaign.progress?.total
-              ? Math.round(
-                  (campaign.progress.done / campaign.progress.total) * 100,
-                )
-              : 0;
-            const enrolled = Boolean(campaign.enrollment);
-            const finished = campaign.enrollment?.status === "COMPLETED";
-            const open = campaign.status === "LIVE";
-            return (
-              <article key={campaign.id} className="kos-card overflow-hidden">
-                <div className="p-5 sm:p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.04] text-xs font-bold">
-                        {campaign.org.logoUrl ? (
-                          <img
-                            src={campaign.org.logoUrl}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          campaign.org.name.slice(0, 2).toUpperCase()
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-xs text-kos-muted">
-                          {campaign.org.name}
-                        </div>
-                        <h2 className="text-lg font-semibold">
-                          {campaign.title}
-                        </h2>
-                        {campaign.description ? (
-                          <p className="mt-1 max-w-3xl text-sm leading-6 text-kos-muted">
-                            {campaign.description}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CampaignStatus status={campaign.status} />
-                      {finished ? (
-                        <span className="kos-badge border-emerald-400/30 text-emerald-400">
-                          Completed ✓
-                        </span>
-                      ) : null}
-                      {campaign.completionPoints > 0 ? (
-                        <span className="kos-badge border-blue-400/30 text-blue-300">
-                          +{campaign.completionPoints} finish bonus
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="mt-5">
-                    <div className="mb-2 flex items-center justify-between text-xs text-kos-muted">
-                      <span>
-                        {campaign.progress?.done ?? 0} of{" "}
-                        {campaign.progress?.total ?? campaign.steps.length}{" "}
-                        steps complete
-                      </span>
-                      <span>{percent}%</span>
-                    </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-blue-500 to-violet-500 transition-all"
-                        style={{ width: `${percent}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-kos-muted">
-                    {campaign.startAt ? (
-                      <span>Starts {fmtDate(campaign.startAt)}</span>
-                    ) : null}
-                    {campaign.startAt && campaign.endAt ? <span>·</span> : null}
-                    {campaign.endAt ? (
-                      <span>Ends {fmtDate(campaign.endAt)}</span>
-                    ) : (
-                      <span>No fixed end</span>
-                    )}
-                  </div>
-
-                  <div className="mt-5 space-y-2">
-                    {campaign.steps.map((step, index) => (
-                      <div
-                        key={step.id}
-                        className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3"
-                      >
-                        <div
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${step.done ? "bg-emerald-500/15 text-emerald-300" : "bg-white/[0.05] text-kos-muted"}`}
-                        >
-                          {step.done ? "✓" : index + 1}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-medium">
-                            {step.title}
-                          </div>
-                          <div className="text-xs text-kos-muted">
-                            {step.kind === "TASK"
-                              ? `Quest${step.points > 0 ? ` · +${step.points} points` : ""}`
-                              : "Raffle entry"}
-                            {step.required ? " · required" : " · optional"}
-                          </div>
-                        </div>
-                        {enrolled && open && !step.done ? (
-                          step.kind === "RAFFLE" && step.rafflePath ? (
-                            <Link
-                              href={step.rafflePath}
-                              className="kos-btn-primary text-xs"
-                            >
-                              Open raffle
-                            </Link>
-                          ) : step.actionUrl ? (
-                            <>
-                              <button
-                                className="kos-btn text-xs"
-                                onClick={() => openTask(campaign, step)}
-                              >
-                                Open task
-                              </button>
-                              <button
-                                className="kos-btn-primary text-xs"
-                                disabled={busy === step.id}
-                                onClick={() => verifyTask(campaign, step)}
-                              >
-                                {busy === step.id ? "Checking…" : "Verify"}
-                              </button>
-                            </>
-                          ) : (
-                            <button
-                              className="kos-btn-primary text-xs"
-                              disabled={busy === step.id}
-                              onClick={() => verifyTask(campaign, step)}
-                            >
-                              {busy === step.id ? "Checking…" : "Verify"}
-                            </button>
-                          )
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
-                    {!enrolled && open ? (
-                      <button
-                        className="kos-btn-primary"
-                        disabled={busy === campaign.id}
-                        onClick={() => join(campaign)}
-                      >
-                        {busy === campaign.id ? "Joining…" : "Join campaign"}
-                      </button>
-                    ) : null}
-                    {enrolled && open && !finished ? (
-                      <button
-                        className="kos-btn"
-                        disabled={busy === campaign.id}
-                        onClick={() => sync(campaign)}
-                      >
-                        {busy === campaign.id
-                          ? "Refreshing…"
-                          : "Check progress"}
-                      </button>
-                    ) : null}
-                    {campaign.status === "SCHEDULED" ? (
-                      <span className="text-sm text-kos-muted">
-                        This journey has not opened yet.
-                      </span>
-                    ) : null}
-                    {campaign.status === "ENDED" && !finished ? (
-                      <span className="text-sm text-kos-muted">
-                        This campaign has ended.
-                      </span>
-                    ) : null}
-                    {messages[campaign.id] ? (
-                      <span className="text-sm text-kos-muted">
-                        {messages[campaign.id]}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+        <>
+          <div className="mb-8">
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { key: "all", label: `All (${all.length})` },
+                { key: "mine", label: `Joined (${mine.length})` },
+                { key: "done", label: `Finished (${done.length})` },
+              ]}
+            />
+          </div>
+          {campaigns.length === 0 ? (
+            <Empty>
+              {view === "mine"
+                ? "You haven’t joined a campaign yet."
+                : "You haven’t finished one yet."}
+            </Empty>
+          ) : (
+            <div className="space-y-14">
+              {campaigns.map((campaign) => (
+                <CampaignPart
+                  key={campaign.id}
+                  campaign={campaign}
+                  now={now}
+                  busy={busy}
+                  message={messages[campaign.id]}
+                  onJoin={() => void join(campaign)}
+                  onCheck={() => void sync(campaign)}
+                  onOpen={(step) => void openTask(campaign, step)}
+                  onConfirm={(step) => void verifyTask(campaign, step)}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </>
   );
 }
 
-function CampaignStatus({ status }: { status: string }) {
-  const cls =
-    status === "LIVE"
-      ? "border-emerald-400/30 text-emerald-400"
-      : status === "SCHEDULED"
-        ? "border-blue-400/30 text-blue-300"
-        : "border-white/[0.08] text-kos-muted";
-  return <span className={`kos-badge ${cls}`}>{status.toLowerCase()}</span>;
+type View = "all" | "mine" | "done";
+
+const isDone = (campaign: CampaignRow) =>
+  campaign.enrollment?.status === "COMPLETED";
+
+function timing(campaign: CampaignRow, now: number | null): string {
+  if (now === null) return "";
+  if (campaign.status === "SCHEDULED")
+    return campaign.startAt
+      ? `Opens ${lowerDay(dayAndTime(campaign.startAt, now))}`
+      : "Opens soon";
+  if (campaign.status === "ENDED") return "It has ended";
+  return campaign.endAt
+    ? `Ends ${lowerDay(dayAndTime(campaign.endAt, now))}`
+    : "No end date";
+}
+
+function CampaignPart({
+  campaign,
+  now,
+  busy,
+  message,
+  onJoin,
+  onCheck,
+  onOpen,
+  onConfirm,
+}: {
+  campaign: CampaignRow;
+  now: number | null;
+  busy: string | null;
+  message?: string;
+  onJoin: () => void;
+  onCheck: () => void;
+  onOpen: (step: CampaignStep) => void;
+  onConfirm: (step: CampaignStep) => void;
+}) {
+  const joined = Boolean(campaign.enrollment);
+  const finished = isDone(campaign);
+  const open = campaign.status === "LIVE";
+  const total = campaign.progress?.total ?? campaign.steps.length;
+  const did = campaign.progress?.done ?? 0;
+  const working = busy === campaign.id;
+  return (
+    <article className="grid gap-x-14 gap-y-6 border-t border-kos-border pt-8 lg:grid-cols-[1fr_1.2fr]">
+      <header className="min-w-0">
+        <p className="flex items-center gap-2.5 text-[15px] text-kos-muted">
+          <Crest
+            name={campaign.org.name}
+            src={campaign.org.logoUrl}
+            className="h-7 w-7 [--cut:6px]"
+          />
+          <span className="truncate">{campaign.org.name}</span>
+        </p>
+        <h2 className="mt-3 break-words text-3xl font-semibold leading-[1.02] tracking-[-0.045em] sm:text-4xl">
+          {campaign.title}
+        </h2>
+        {campaign.description ? (
+          <p className="mt-3 max-w-lg text-[15px] text-kos-muted">
+            {campaign.description}
+          </p>
+        ) : null}
+        <p className="mt-3 text-[15px]">
+          {timing(campaign, now)}
+          {campaign.completionPoints > 0 ? (
+            <span className="text-kos-muted">
+              {now === null ? "" : ". "}
+              {plural(campaign.completionPoints, "extra point")} when you finish
+            </span>
+          ) : null}
+        </p>
+
+        {joined ? (
+          <div className="mt-6 max-w-lg">
+            <span
+              aria-hidden
+              className="kos-share !h-2.5"
+              style={
+                {
+                  "--share": `${total ? (did / total) * 100 : 0}%`,
+                } as CSSProperties
+              }
+            >
+              <span />
+            </span>
+            <p className="mt-2 text-[15px] font-medium">
+              {finished
+                ? "You finished this one"
+                : `${did} of ${plural(total, "step")} done`}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+          {!joined && open ? (
+            <WorkButton
+              type="button"
+              busy={working}
+              busyLabel="Joining…"
+              className="kos-btn-primary min-h-12 px-7 text-base"
+              data-magnetic
+              onClick={onJoin}
+            >
+              Join
+            </WorkButton>
+          ) : null}
+          {joined && open && !finished ? (
+            <WorkButton
+              type="button"
+              busy={working}
+              busyLabel="Checking…"
+              className="kos-btn min-h-11"
+              onClick={onCheck}
+            >
+              Check my steps
+            </WorkButton>
+          ) : null}
+          {message ? (
+            <p role="status" className="text-[15px] text-kos-muted">
+              {message}
+            </p>
+          ) : null}
+        </div>
+      </header>
+
+      <ol className="relative">
+        {campaign.steps.map((step, index) => (
+          <CampaignLine
+            key={step.id}
+            step={step}
+            number={index + 1}
+            last={index === campaign.steps.length - 1}
+            act={joined && open && !step.done}
+            busy={busy === step.id}
+            onOpen={() => onOpen(step)}
+            onConfirm={() => onConfirm(step)}
+          />
+        ))}
+      </ol>
+    </article>
+  );
+}
+
+function CampaignLine({
+  step,
+  number,
+  last,
+  act,
+  busy,
+  onOpen,
+  onConfirm,
+}: {
+  step: CampaignStep;
+  number: number;
+  last: boolean;
+  act: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onConfirm: () => void;
+}) {
+  const says = [
+    step.kind === "TASK"
+      ? step.points > 0
+        ? `+${step.points} points`
+        : null
+      : "Enter this raffle",
+    step.required ? null : "optional",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <li className="relative flex gap-4 pb-6 last:pb-0">
+      {last ? null : (
+        <span
+          aria-hidden
+          className={`absolute bottom-0 left-[17px] top-9 w-0.5 ${step.done ? "bg-kos-primary" : "bg-kos-border"}`}
+        />
+      )}
+      <span
+        className={`relative flex h-9 w-9 shrink-0 items-center justify-center text-[15px] font-semibold tabular-nums ${
+          step.done
+            ? "kos-cut kos-pop bg-kos-primary text-kos-on [--cut:7px]"
+            : "rounded-full bg-kos-card"
+        }`}
+      >
+        {step.done ? (
+          <IconCheck width={18} height={18} strokeWidth={2.5} />
+        ) : (
+          number
+        )}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-4 gap-y-2.5 pt-1">
+        <div className="min-w-0 flex-1 basis-40">
+          <p
+            className={`break-words font-medium leading-snug ${step.done ? "text-kos-muted" : ""}`}
+          >
+            {step.title}
+            {step.done ? <span className="sr-only">, done</span> : null}
+          </p>
+          {says ? <p className="text-sm text-kos-muted">{says}</p> : null}
+        </div>
+        {!act ? null : step.kind === "RAFFLE" && step.rafflePath ? (
+          <Link href={step.rafflePath} className="kos-btn-primary min-h-11">
+            Open raffle
+          </Link>
+        ) : (
+          <span className="flex gap-2">
+            {step.actionUrl ? (
+              <button
+                type="button"
+                className="kos-btn min-h-11"
+                onClick={onOpen}
+              >
+                Open
+              </button>
+            ) : null}
+            <WorkButton
+              type="button"
+              busy={busy}
+              busyLabel="Checking…"
+              className="kos-btn-primary min-h-11"
+              onClick={onConfirm}
+            >
+              Confirm
+            </WorkButton>
+          </span>
+        )}
+      </div>
+    </li>
+  );
 }

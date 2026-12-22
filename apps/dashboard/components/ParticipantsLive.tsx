@@ -3,9 +3,9 @@
 import useSWR from "swr";
 import { useState } from "react";
 import Link from "next/link";
-import { fmtDate } from "@/lib/format";
 import { useOrg } from "@/lib/org-context";
-import { TableShell } from "@/components/ui";
+import { LocalTime } from "@/components/LocalTime";
+import { Loading } from "@/components/live/Handoff";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -58,84 +58,75 @@ export function ParticipantsLive({ raffleId }: { raffleId: number }) {
   }
 
   return (
-    <div className="kos-card p-4">
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-kos-grey">
-          Participants
-          <span className="ml-2 text-kos-white">{data?.count ?? "—"}</span>
-          {data?.spots ? (
-            <span className="text-kos-grey"> / {data.spots} spots</span>
-          ) : null}
+    <section>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-lg font-semibold tracking-[-0.02em]">
+          {data
+            ? `${data.count.toLocaleString("en-US")} ${data.count === 1 ? "entry" : "entries"}`
+            : "Entries"}
           {live ? (
-            <span className="ml-2 inline-flex items-center gap-1 text-xs text-kos-silver">
-              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-kos-silver" />
-              live
-            </span>
+            <span className="font-normal text-kos-ok">, updating live</span>
           ) : null}
-        </h3>
-        <div className="flex flex-col gap-2 min-[440px]:flex-row">
-          <input
-            className="kos-input sm:max-w-[200px]"
-            placeholder="Search…"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <button className="kos-btn whitespace-nowrap" onClick={copyUsernames}>
-            {copied ? "Copied ✓" : "Copy usernames"}
-          </button>
-        </div>
+        </h2>
+        {all.length > 0 ? (
+          <div className="flex gap-2">
+            <input
+              className="kos-input sm:w-48"
+              placeholder="Name or ID"
+              aria-label="Search entries"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <button className="kos-btn shrink-0" onClick={copyUsernames}>
+              {copied ? "Copied" : "Copy names"}
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {!data ? (
-        <p className="text-sm text-kos-grey">Loading…</p>
-      ) : all.length === 0 ? (
-        <p className="text-sm text-kos-grey">No entries yet.</p>
-      ) : (
-        <div className="max-h-[420px] overflow-y-auto">
-          <TableShell>
-            <table className="kos-table min-w-[420px]">
-              <thead>
-                <tr>
-                  <th className="px-2 py-2">#</th>
-                  <th className="px-2 py-2">User</th>
-                  <th className="px-2 py-2">Entered</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((p, i) => (
-                  <tr key={p.userId}>
-                    <td className="px-2 py-2 text-kos-grey">{i + 1}</td>
-                    <td className="px-2 py-2">
-                      <Link
-                        href={`/${slug}/participants/${p.userId}`}
-                        className="group inline-flex flex-col"
-                      >
-                        <span className="font-medium group-hover:text-blue-300">
-                          {p.username}
-                          {p.flagged ? (
-                            <span
-                              className="ml-2 text-xs text-kos-grey"
-                              title={p.flagReason ?? "flagged"}
-                            >
-                              ⚑
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="text-[10px] text-kos-muted group-hover:text-kos-fg">
-                          {p.userId}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="px-2 py-2 text-kos-grey">
-                      {fmtDate(p.enteredAt)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableShell>
+        <div className="mt-3">
+          <Loading label="Loading entries" rows={5} />
         </div>
+      ) : all.length === 0 ? (
+        <p className="mt-2 text-[15px] text-kos-muted">
+          Nobody has entered yet.
+        </p>
+      ) : filtered.length === 0 ? (
+        <p className="mt-3 text-[15px] text-kos-muted">No one matches “{q}”.</p>
+      ) : (
+        <ol
+          tabIndex={0}
+          aria-label="Entries"
+          className="kos-focus mt-3 max-h-[440px] overflow-y-auto overscroll-contain border-y border-kos-border"
+        >
+          {filtered.map((p) => (
+            <li
+              key={p.userId}
+              className="border-t border-kos-border first:border-t-0"
+            >
+              <Link
+                href={`/${slug}/participants/${p.userId}`}
+                className="flex min-h-[52px] items-center gap-4 py-2 pr-2 hover:bg-white/[0.03]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">
+                    {p.username}
+                  </span>
+                  {p.flagged ? (
+                    <span className="block text-sm text-kos-warn">
+                      {p.flagReason ?? "Flagged"}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="shrink-0 text-sm text-kos-muted">
+                  <LocalTime value={p.enteredAt} />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ol>
       )}
-    </div>
+    </section>
   );
 }

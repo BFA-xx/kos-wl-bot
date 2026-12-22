@@ -4,7 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
 import { useCan, useOrg } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
-import { Empty } from "@/components/ui";
+import { Empty, Said } from "@/components/ui";
+import { Loading } from "@/components/live/Handoff";
+import { WorkButton } from "@/components/live/WorkButton";
+import { ChannelField, ServerField } from "@/components/team/BuilderFields";
+import type { GuildMeta } from "@/components/team/useBuilderData";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -16,21 +20,6 @@ interface ConnectedGuild {
   defaultAnnounceChannelId: string | null;
   defaultProofChannelId: string | null;
 }
-interface Channel {
-  id: string;
-  name: string;
-}
-interface Meta {
-  channels: Channel[];
-  hasBotToken: boolean;
-  defaults?: {
-    raffleChannelId: string | null;
-    raidChannelId: string | null;
-    announceChannelId: string | null;
-    proofChannelId: string | null;
-  };
-}
-
 export function RaffleChannelDefaults() {
   const { slug } = useOrg();
   const canEdit = useCan(PERMISSIONS.SETTINGS_EDIT);
@@ -40,7 +29,7 @@ export function RaffleChannelDefaults() {
   }>(`/api/${slug}/guilds`, fetcher);
   const connected = data?.connected ?? [];
   const [guildId, setGuildId] = useState("");
-  const { data: meta } = useSWR<Meta>(
+  const { data: meta } = useSWR<GuildMeta>(
     guildId ? `/api/${slug}/guilds/${guildId}/meta` : null,
     fetcher,
   );
@@ -54,6 +43,7 @@ export function RaffleChannelDefaults() {
   const [proofChannelId, setProofChannelId] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState<boolean | undefined>();
 
   useEffect(() => {
     if (!guildId && connected[0]) setGuildId(connected[0].guildId);
@@ -87,139 +77,81 @@ export function RaffleChannelDefaults() {
       },
     );
     const body = await res.json().catch(() => ({}));
+    setFailed(!res.ok);
     setBusy(false);
     if (res.ok) {
-      setMsg("Default channels saved.");
+      setMsg("Saved.");
       mutate();
     } else {
-      setMsg(body.error ?? "Couldn't save default channels.");
+      setMsg(body.error ?? "Couldn’t save the channels.");
     }
   }
 
   if (data?.error) return <Empty>{data.error}</Empty>;
-  if (!data) return <Empty>Loading connected servers…</Empty>;
-  if (connected.length === 0) {
-    return <Empty>Connect a Discord server before setting channel defaults.</Empty>;
-  }
+  if (!data) return <Loading label="Loading your servers" rows={2} />;
+  if (connected.length === 0)
+    return <Empty>Connect a Discord server first, under Servers.</Empty>;
 
+  const channel = { meta: meta && !meta.error ? meta : null };
   return (
-    <form onSubmit={save} className="space-y-4">
-      <div>
-        <label className="mb-1 block text-xs font-medium text-kos-muted">
-          Server
-        </label>
-        <select
-          className="kos-input"
-          value={selected?.guildId ?? ""}
-          onChange={(e) => setGuildId(e.target.value)}
-        >
-          {connected.map((guild) => (
-            <option key={guild.guildId} value={guild.guildId}>
-              {guild.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <form onSubmit={save} className="max-w-3xl space-y-6">
+      <ServerField
+        servers={connected}
+        value={selected?.guildId ?? ""}
+        onChange={setGuildId}
+      />
+      <fieldset disabled={!canEdit} className="grid gap-6 sm:grid-cols-2">
         <ChannelField
-          label="Raffle posts"
+          {...channel}
+          label="Raffles"
+          empty="Choose each time"
           value={raffleChannelId}
           onChange={setRaffleChannelId}
-          channels={meta?.channels ?? []}
-          hasBotToken={meta?.hasBotToken ?? true}
-          placeholder="Required for defaults"
         />
         <ChannelField
-          label="Raid posts"
+          {...channel}
+          label="Raids"
+          empty="Choose each time"
           value={raidChannelId}
           onChange={setRaidChannelId}
-          channels={meta?.channels ?? []}
-          hasBotToken={meta?.hasBotToken ?? true}
-          emptyLabel="Select per Raid"
         />
         <ChannelField
+          {...channel}
           label="Winners"
+          empty="Same as the raffle"
           value={announceChannelId}
           onChange={setAnnounceChannelId}
-          channels={meta?.channels ?? []}
-          hasBotToken={meta?.hasBotToken ?? true}
-          emptyLabel="Same as raffle post"
         />
         <ChannelField
-          label="Proof"
+          {...channel}
+          label="Proof of the draw"
+          empty="Same as the winners"
           value={proofChannelId}
           onChange={setProofChannelId}
-          channels={meta?.channels ?? []}
-          hasBotToken={meta?.hasBotToken ?? true}
-          emptyLabel="Same as winners"
         />
-      </div>
-
-      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3 text-xs text-kos-muted">
-        New raffles and Raids will prefill these channels automatically. Hosts
-        can still change them inside each builder before publishing.
-      </div>
-
+      </fieldset>
+      {meta?.error ? (
+        <Said bad>
+          We couldn’t load this server’s channels. Try again in a minute.
+        </Said>
+      ) : null}
       <div className="flex flex-wrap items-center gap-3">
         {canEdit ? (
-          <button className="kos-btn-primary" disabled={busy || !selected}>
-            {busy ? "Saving…" : "Save defaults"}
-          </button>
+          <WorkButton
+            type="submit"
+            busy={busy}
+            failed={failed}
+            busyLabel="Saving…"
+            className="kos-btn-primary min-h-11"
+            disabled={!selected}
+          >
+            Save
+          </WorkButton>
         ) : (
-          <span className="text-sm text-kos-muted">
-            You need settings permission to change these defaults.
-          </span>
+          <Said>Only teammates who may edit settings can change this.</Said>
         )}
-        {msg ? <span className="text-sm text-kos-muted">{msg}</span> : null}
+        {msg ? <Said bad={failed}>{msg}</Said> : null}
       </div>
     </form>
-  );
-}
-
-function ChannelField({
-  label,
-  value,
-  onChange,
-  channels,
-  hasBotToken,
-  emptyLabel,
-  placeholder = "Channel ID",
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  channels: Channel[];
-  hasBotToken: boolean;
-  emptyLabel?: string;
-  placeholder?: string;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-medium text-kos-muted">
-        {label}
-      </span>
-      {hasBotToken ? (
-        <select
-          className="kos-input"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        >
-          <option value="">{emptyLabel ?? "Select…"}</option>
-          {channels.map((channel) => (
-            <option key={channel.id} value={channel.id}>
-              #{channel.name}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input
-          className="kos-input"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-        />
-      )}
-    </label>
   );
 }

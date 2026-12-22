@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { PageTitle, StatCard, TableShell } from "@/components/ui";
+import { Face } from "@/components/Face";
+import { LocalDay } from "@/components/LocalDay";
+import { Figures, PageTitle, TableShell } from "@/components/ui";
 import {
   AddSuperAdmin,
   UserAdminToggle,
 } from "@/components/admin/UserAdminControls";
-import { fmtDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,11 +29,13 @@ export default async function AdminUsersPage() {
     <>
       <PageTitle title="Users" subtitle="Everyone who has signed in to KOS." />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Known users" value={totalUsers} />
-        <StatCard label="Dashboard users" value={users.length} />
-        <StatCard accent label="Super admins" value={superAdmins} />
-      </div>
+      <Figures
+        items={[
+          { label: "People KOS knows", value: totalUsers },
+          { label: "Signed in here", value: users.length },
+          { label: "Super admins", value: superAdmins },
+        ]}
+      />
 
       <AddSuperAdmin />
 
@@ -40,41 +43,60 @@ export default async function AdminUsersPage() {
         <table className="kos-table">
           <thead>
             <tr>
-              <th className="px-4 py-3">User</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3 text-right">Orgs</th>
-              <th className="hidden px-4 py-3 md:table-cell">Last login</th>
-              <th className="px-4 py-3 text-right">Super admin</th>
+              <th>Person</th>
+              <th>Email</th>
+              <th className="text-right">Teams</th>
+              <th>Last here</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td className="px-4 py-3">
-                  <div className="font-medium">
-                    {u.globalName ?? u.username}
-                    {u.isSuperAdmin ? (
-                      <span className="ml-2 rounded border border-red-500/30 px-1.5 py-0.5 text-[10px] text-red-400">
-                        admin
+            {users.map((user) => {
+              const name = user.globalName ?? user.username;
+              return (
+                <tr key={user.id}>
+                  <td>
+                    <span className="flex min-h-11 items-center gap-3">
+                      <Face name={name} src={user.avatarUrl} />
+                      <span>
+                        <span className="block font-semibold">
+                          {name}
+                          {user.isSuperAdmin ? (
+                            <span className="ml-2 text-sm font-medium text-kos-hot">
+                              Super admin
+                            </span>
+                          ) : null}
+                        </span>
+                        <span className="block text-sm tabular-nums text-kos-muted">
+                          {user.id}
+                        </span>
                       </span>
-                    ) : null}
-                  </div>
-                  <div className="text-[11px] text-kos-muted">{u.id}</div>
-                </td>
-                <td className="px-4 py-3 text-kos-muted">{u.email ?? "—"}</td>
-                <td className="px-4 py-3 text-right">{u._count.memberships}</td>
-                <td className="hidden px-4 py-3 text-kos-muted md:table-cell">
-                  {u.lastLoginAt ? fmtDate(u.lastLoginAt) : "—"}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <UserAdminToggle
-                    id={u.id}
-                    isSuperAdmin={u.isSuperAdmin}
-                    isSelf={u.id === me.id}
-                  />
-                </td>
-              </tr>
-            ))}
+                    </span>
+                  </td>
+                  <td className="text-kos-muted">{user.email ?? "None"}</td>
+                  <td className="text-right tabular-nums">
+                    {user._count.memberships}
+                  </td>
+                  <td className="whitespace-nowrap text-kos-muted">
+                    {user.lastLoginAt ? (
+                      <LocalDay value={user.lastLoginAt.toISOString()} />
+                    ) : (
+                      "Never"
+                    )}
+                  </td>
+                  <td className="text-right">
+                    <UserAdminToggle
+                      id={user.id}
+                      name={name}
+                      isSuperAdmin={user.isSuperAdmin}
+                      isSelf={user.id === me.id}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </TableShell>

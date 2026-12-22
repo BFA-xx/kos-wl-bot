@@ -1,10 +1,15 @@
 "use client";
 
 import useSWR from "swr";
-import { useEffect, useMemo, useState } from "react";
-import { Empty, SectionTitle } from "@/components/ui";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Empty, Said } from "@/components/ui";
 import { useCan, useOrg } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
+import { Loading } from "@/components/live/Handoff";
+import { WorkButton } from "@/components/live/WorkButton";
+import { IconClose } from "@/components/icons";
+import { Rolling } from "@/components/live/Rolling";
+import { ManyPicker, ServerField } from "@/components/team/BuilderFields";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 const MAX_ROLE_WEIGHT = 50;
@@ -41,6 +46,9 @@ export function RoleWeightsManager() {
   const [local, setLocal] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState<boolean | undefined>();
+  // A role dragged down to 1× stays in the list until it is saved.
+  const [listed, setListed] = useState<string[]>([]);
 
   const connected = guilds?.connected ?? [];
   const selectedGuild =
@@ -72,6 +80,11 @@ export function RoleWeightsManager() {
         meta.roles.map((role) => [role.id, storedForGuild.get(role.id) ?? 1]),
       ),
     );
+    setListed(
+      meta.roles
+        .filter((role) => (storedForGuild.get(role.id) ?? 1) > 1)
+        .map((role) => role.id),
+    );
   }, [effectiveGuildId, meta?.roles, storedForGuild]);
 
   async function save() {
@@ -100,129 +113,138 @@ export function RoleWeightsManager() {
       }),
     });
     const body = await res.json().catch(() => ({}));
+    setFailed(!res.ok);
     setBusy(false);
     if (res.ok) {
-      setMsg("Role weights saved.");
+      setMsg("Saved.");
       await mutate();
     } else {
-      setMsg(body.error ?? "Couldn't save role weights.");
+      setMsg(body.error ?? "Couldn’t save the weights.");
     }
   }
 
-  if (!guilds) return <Empty>Loading role weights…</Empty>;
+  if (!guilds) return <Loading label="Loading role weights" rows={3} />;
   if (connected.length === 0)
-    return (
-      <Empty>
-        Connect a Discord server before setting weighted draw roles.
-      </Empty>
-    );
+    return <Empty>Connect a Discord server first, under Servers.</Empty>;
 
   const roles = meta?.roles ?? [];
-  const activeCount = Object.values(local).filter((v) => v > 1).length;
+  const rows = listed.flatMap(
+    (id) => roles.find((role) => role.id === id) ?? [],
+  );
+  const setWeight = (id: string, value: number) =>
+    setLocal((now) => ({ ...now, [id]: value }));
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0 flex-1">
-          <label className="kos-label">Server</label>
-          <select
-            className="kos-input max-w-md"
-            value={effectiveGuildId}
-            onChange={(e) => setGuildId(e.target.value)}
-            disabled={!canEdit}
-          >
-            {connected.map((g) => (
-              <option key={g.guildId} value={g.guildId}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="kos-metric min-w-32 text-sm">
-          <div className="text-lg font-semibold">{activeCount}</div>
-          <div className="text-[10px] uppercase tracking-[0.18em] text-kos-muted">
-            weighted roles
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-3">
-        <SectionTitle>Multipliers</SectionTitle>
-        {!meta ? (
-          <p className="p-3 text-sm text-kos-muted">Loading server roles…</p>
-        ) : !meta.hasBotToken ? (
-          <p className="p-3 text-sm text-kos-muted">
-            Add the bot token/server metadata to manage role weights visually.
-          </p>
-        ) : roles.length === 0 ? (
-          <p className="p-3 text-sm text-kos-muted">
-            No roles found for this server.
-          </p>
-        ) : (
-          <div className="grid gap-2">
-            {roles.slice(0, 80).map((role) => {
-              const value = local[role.id] ?? 1;
-              const pct = ((value - 1) / (MAX_ROLE_WEIGHT - 1)) * 100;
-              return (
-                <div
-                  key={role.id}
-                  className="rounded-2xl border border-white/[0.08] bg-black/10 p-3"
-                >
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">
-                        {role.name}
-                      </div>
-                      <div className="text-[11px] text-kos-muted">
-                        {value === 1 ? "Default odds" : `${value}× draw weight`}
-                      </div>
-                    </div>
-                    <span className="kos-badge border-blue-400/20 text-blue-300">
-                      {value}×
+    <div className="max-w-3xl space-y-6">
+      <ServerField
+        servers={connected}
+        value={effectiveGuildId}
+        onChange={setGuildId}
+      />
+      {!meta ? (
+        <Loading label="Loading the server’s roles" rows={3} />
+      ) : !meta.hasBotToken || !meta.roles ? (
+        <Empty>
+          We can’t read this server’s roles right now, so weights can’t be
+          changed here.
+        </Empty>
+      ) : (
+        <>
+          {rows.length > 0 ? (
+            <ul className="divide-y divide-kos-border border-y border-kos-border">
+              {rows.map((role) => {
+                const value = local[role.id] ?? 1;
+                return (
+                  <li
+                    key={role.id}
+                    className="grid grid-cols-[1fr_auto_2.75rem] items-center gap-x-4 py-2.5 sm:grid-cols-[13rem_1fr_4.5rem_2.75rem]"
+                  >
+                    <span className="truncate font-semibold">{role.name}</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={MAX_ROLE_WEIGHT}
+                      step={1}
+                      value={value}
+                      disabled={!canEdit}
+                      aria-label={`Weight of ${role.name}`}
+                      aria-valuetext={`${value} times`}
+                      onChange={(e) =>
+                        setWeight(role.id, Number(e.target.value))
+                      }
+                      className="kos-range order-last col-span-3 sm:order-none sm:col-span-1"
+                      style={
+                        {
+                          "--share": `${((value - 1) / (MAX_ROLE_WEIGHT - 1)) * 100}%`,
+                        } as CSSProperties
+                      }
+                    />
+                    <span className="text-right text-2xl font-semibold tabular-nums tracking-[-0.03em]">
+                      <Rolling value={value} />×
                     </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={MAX_ROLE_WEIGHT}
-                    step={1}
-                    value={value}
-                    disabled={!canEdit}
-                    onChange={(e) =>
-                      setLocal((m) => ({
-                        ...m,
-                        [role.id]: Number(e.target.value),
-                      }))
-                    }
-                    className="h-2 w-full cursor-pointer appearance-none rounded-full bg-white/[0.08] accent-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    style={{
-                      background: `linear-gradient(90deg, rgb(59 130 246) ${pct}%, rgba(255,255,255,0.08) ${pct}%)`,
-                    }}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                    {canEdit ? (
+                      <button
+                        type="button"
+                        aria-label={`Remove the weight of ${role.name}`}
+                        className="kos-focus flex h-11 w-11 items-center justify-center rounded-xl text-kos-muted hover:bg-white/10 hover:text-kos-fg"
+                        onClick={() => {
+                          setWeight(role.id, 1);
+                          setListed((ids) =>
+                            ids.filter((id) => id !== role.id),
+                          );
+                        }}
+                      >
+                        <IconClose width={16} height={16} />
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <Empty>
+              No role has better odds yet. Everyone counts the same.
+            </Empty>
+          )}
+          {canEdit ? (
+            <ManyPicker
+              label="Give a role better odds"
+              add="Add a role"
+              mark="@"
+              options={roles.filter((role) => !listed.includes(role.id))}
+              selected={[]}
+              max={roles.length + 1}
+              onChange={([id]) => {
+                if (!id) return;
+                setListed((ids) => [...ids, id]);
+                setWeight(id, 2);
+              }}
+            />
+          ) : null}
+        </>
+      )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs leading-5 text-kos-muted">
-          Weighted raffles snapshot each entrant's highest matching role
-          multiplier at entry time. A 5× role gives five tickets in the
-          deterministic draw, not five visible entries.
-        </p>
-        {canEdit ? (
-          <button
+      {canEdit ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <WorkButton
+            busy={busy}
+            failed={failed}
+            busyLabel="Saving…"
             onClick={save}
-            disabled={busy || !meta?.roles}
-            className="kos-btn-primary shrink-0"
+            disabled={!meta?.roles}
+            className="kos-btn-primary min-h-11"
           >
-            {busy ? "Saving…" : "Save weights"}
-          </button>
-        ) : null}
-      </div>
-      {msg ? <p className="text-sm text-kos-muted">{msg}</p> : null}
+            Save
+          </WorkButton>
+          {msg ? <Said bad={failed}>{msg}</Said> : null}
+        </div>
+      ) : (
+        <p>
+          <Said>Only teammates who may edit settings can change this.</Said>
+        </p>
+      )}
     </div>
   );
 }

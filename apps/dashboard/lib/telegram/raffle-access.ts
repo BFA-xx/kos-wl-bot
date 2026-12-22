@@ -231,8 +231,8 @@ export async function evaluateTelegramRaffleAccess(
     });
     return blocked(
       "not_linked",
-      `Connect Telegram from ${dashboardOrigin()}/me, then try again.`,
-      `${dashboardOrigin()}/me`,
+      `Connect Telegram from ${dashboardOrigin()}/me/profile, then try again.`,
+      `${dashboardOrigin()}/me/profile`,
       [
         pending("status", "Raffle open"),
         pending("requirements", "Entry requirements"),

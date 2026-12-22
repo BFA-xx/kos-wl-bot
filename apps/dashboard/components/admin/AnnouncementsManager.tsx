@@ -1,6 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { RowMenu } from "@/components/live/RowMenu";
+import { WorkButton } from "@/components/live/WorkButton";
+import { useNow } from "@/components/member/useMemberRaffles";
+import { Field } from "@/components/team/BuilderFields";
+import { Empty, Said, SectionTitle, Segmented } from "@/components/ui";
+import { ago } from "@/lib/format";
 
 interface Announcement {
   id: string;
@@ -12,7 +19,16 @@ interface Announcement {
   createdAt: string;
 }
 
-const LEVELS = ["INFO", "WARNING", "CRITICAL"];
+const LEVELS = [
+  { key: "INFO", label: "News" },
+  { key: "WARNING", label: "Heads-up" },
+  { key: "CRITICAL", label: "Urgent" },
+];
+const DOTS: Record<string, string> = {
+  INFO: "bg-kos-primary",
+  WARNING: "bg-kos-warn",
+  CRITICAL: "bg-kos-bad",
+};
 
 export function AnnouncementsManager({
   initial,
@@ -26,13 +42,17 @@ export function AnnouncementsManager({
   const [body, setBody] = useState("");
   const [level, setLevel] = useState("INFO");
   const [target, setTarget] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const now = useNow(60_000);
 
   const orgName = (id: string | null) =>
-    id ? (orgs.find((o) => o.id === id)?.name ?? "an org") : "All orgs";
+    id ? (orgs.find((o) => o.id === id)?.name ?? "one team") : "every team";
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
+    setBusy(true);
     const res = await fetch("/api/admin/announcements", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -43,6 +63,8 @@ export function AnnouncementsManager({
         organizationId: target === "all" ? null : target,
       }),
     });
+    setFailed(!res.ok);
+    setBusy(false);
     if (res.ok) {
       const { announcement } = await res.json();
       setItems((xs) => [announcement, ...xs]);
@@ -51,90 +73,116 @@ export function AnnouncementsManager({
     }
   }
 
-  async function remove(id: string) {
+  async function remove(item: Announcement) {
+    const yes = await confirmHold({
+      title: `Delete “${item.title}”?`,
+      body: "It disappears from their dashboard right away.",
+      action: "delete",
+    });
+    if (!yes) return;
+    const { id } = item;
     await fetch(`/api/admin/announcements?id=${id}`, { method: "DELETE" });
     setItems((xs) => xs.filter((x) => x.id !== id));
   }
 
   return (
-    <div className="space-y-4">
-      <form
-        onSubmit={create}
-        className="space-y-2 rounded-xl border border-kos-border bg-kos-panel/50 p-4"
-      >
-        <input
-          className="kos-input"
-          placeholder="Title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <textarea
-          className="kos-input min-h-[70px]"
-          placeholder="Message"
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
-          <select
-            className="kos-input sm:max-w-[140px]"
-            value={level}
-            onChange={(e) => setLevel(e.target.value)}
+    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-2">
+      <form onSubmit={create} className="min-w-0 space-y-5">
+        <SectionTitle>Write one</SectionTitle>
+        <Field label="Title">
+          {(id) => (
+            <input
+              id={id}
+              className="kos-input min-h-12"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="Message">
+          {(id) => (
+            <textarea
+              id={id}
+              className="kos-input min-h-28"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          )}
+        </Field>
+        <div>
+          <p className="mb-1.5 text-[15px] font-semibold">Kind</p>
+          <Segmented value={level} onChange={setLevel} options={LEVELS} />
+        </div>
+        <Field label="Who sees it">
+          {(id) => (
+            <select
+              id={id}
+              className="kos-input min-h-12"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+            >
+              <option value="all">Every team</option>
+              {orgs.map((org) => (
+                <option key={org.id} value={org.id}>
+                  Only {org.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <div className="flex flex-wrap items-center gap-4">
+          <WorkButton
+            type="submit"
+            busy={busy}
+            failed={failed}
+            busyLabel="Publishing…"
+            disabled={!busy && (!title.trim() || !body.trim())}
+            className="kos-btn-primary min-h-12 px-7 text-base"
           >
-            {LEVELS.map((l) => (
-              <option key={l} value={l}>
-                {l}
-              </option>
-            ))}
-          </select>
-          <select
-            className="kos-input sm:max-w-[200px]"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          >
-            <option value="all">📢 All organizations</option>
-            {orgs.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name} only
-              </option>
-            ))}
-          </select>
-          <button className="kos-btn-primary" type="submit">
             Publish
-          </button>
+          </WorkButton>
+          {failed ? <Said bad>That didn’t work. Try again.</Said> : null}
         </div>
       </form>
 
-      <div className="space-y-2">
+      <section className="min-w-0">
+        <SectionTitle>Showing now</SectionTitle>
         {items.length === 0 ? (
-          <p className="text-sm text-kos-muted">No announcements.</p>
+          <Empty>Nothing is showing.</Empty>
         ) : (
-          items.map((a) => (
-            <div
-              key={a.id}
-              className="flex flex-col items-start justify-between gap-3 rounded-xl border border-kos-border bg-kos-panel/50 p-3 sm:flex-row"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">{a.title}</span>
-                  <span className="kos-badge border-kos-border text-kos-muted">
-                    {a.level}
-                  </span>
-                  <span className="kos-badge border-kos-border text-kos-muted">
-                    → {orgName(a.organizationId)}
-                  </span>
+          <ul className="divide-y divide-kos-border border-t border-kos-border">
+            {items.map((item) => (
+              <li key={item.id} className="flex items-start gap-3.5 py-4">
+                <span
+                  aria-hidden
+                  className={`mt-2 h-2.5 w-2.5 shrink-0 rounded-full ${DOTS[item.level] ?? DOTS.INFO}`}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-semibold">{item.title}</p>
+                  <p className="mt-0.5 break-words text-[15px] text-kos-muted">
+                    {item.body}
+                  </p>
+                  <p className="mt-1 text-sm text-kos-muted">
+                    For {orgName(item.organizationId)}
+                    {now === null ? "" : `, ${ago(item.createdAt, now)}`}
+                    {item.active ? "" : ", not showing"}
+                  </p>
                 </div>
-                <p className="mt-1 text-sm text-kos-muted">{a.body}</p>
-              </div>
-              <button
-                onClick={() => remove(a.id)}
-                className="text-xs text-kos-muted hover:text-red-400"
-              >
-                Delete
-              </button>
-            </div>
-          ))
+                <RowMenu
+                  label={`Actions for ${item.title}`}
+                  items={[
+                    {
+                      label: "Delete",
+                      danger: true,
+                      onSelect: () => void remove(item),
+                    },
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -28,7 +28,14 @@ export async function GET(
       take: 2000,
       include: {
         wallet: true,
-        raffle: { select: { id: true, projectName: true, walletChains: true } },
+        raffle: {
+          select: {
+            id: true,
+            projectName: true,
+            bannerUrl: true,
+            walletChains: true,
+          },
+        },
       },
     });
 
@@ -48,6 +55,7 @@ export async function GET(
       return {
         raffleId: w.raffle.id,
         projectName: w.raffle.projectName,
+        bannerUrl: w.raffle.bannerUrl,
         position: w.position,
         userId: w.userId,
         username: w.username,

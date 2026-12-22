@@ -2,40 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode, type SVGProps } from "react";
-import { ThemeToggle } from "./ThemeToggle";
-import { NotificationsBell } from "./NotificationsBell";
+import type { ReactNode, SVGProps } from "react";
 import {
-  IconCard,
-  IconChart,
-  IconClose,
-  IconDoc,
-  IconGrid,
-  IconLogout,
-  IconMegaphone,
-  IconMenu,
-  IconTicket,
-  IconUsers,
-  IconWallet,
-} from "./icons";
+  ME_NAV,
+  activeMeTab,
+  isMePageActive,
+  isRaffleScreen,
+  type MeTabId,
+} from "@/lib/me-nav";
+import { KosLogo } from "./KosLogo";
+import { ThemePicker } from "./ThemePicker";
+import { NotificationsBell } from "./NotificationsBell";
+import { useSlidingMark } from "./live/useSlidingMark";
+import { IconBolt, IconHome, IconLogout, IconTicket, IconUser } from "./icons";
 
-type IconComponent = (props: SVGProps<SVGSVGElement>) => ReactNode;
-
-const NAV: {
-  href: string;
-  label: string;
-  exact?: boolean;
-  Icon: IconComponent;
-}[] = [
-  { href: "/me", label: "Profile", exact: true, Icon: IconGrid },
-  { href: "/me/raffles", label: "Raffles", Icon: IconTicket },
-  { href: "/me/campaigns", label: "Campaigns", Icon: IconMegaphone },
-  { href: "/me/points", label: "Points", Icon: IconChart },
-  { href: "/me/rewards", label: "Rewards", Icon: IconCard },
-  { href: "/me/wallets", label: "Wallets", Icon: IconWallet },
-  { href: "/me/history", label: "History", Icon: IconDoc },
-  { href: "/me/communities", label: "Communities", Icon: IconUsers },
-];
+const TAB_ICONS: Record<
+  MeTabId,
+  (props: SVGProps<SVGSVGElement>) => ReactNode
+> = {
+  home: IconHome,
+  raffles: IconTicket,
+  earn: IconBolt,
+  profile: IconUser,
+};
 
 export function MeShell({
   user,
@@ -45,162 +34,66 @@ export function MeShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  const active = (href: string, exact?: boolean) =>
-    exact ? pathname === href : pathname.startsWith(href);
+  const tab = activeMeTab(pathname);
+  const raffleScreen = isRaffleScreen(pathname);
+  const pages = tab && tab.pages.length > 1 && !raffleScreen ? tab.pages : [];
 
-  useEffect(() => {
-    if (!open) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
+  const top = useSlidingMark<HTMLElement>(tab?.id ?? "");
+  const sub = useSlidingMark<HTMLElement>(pathname);
+  const thumb = useSlidingMark<HTMLElement>(tab?.id ?? "");
 
   return (
     <div className="min-h-screen">
-      {open ? (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div
-            className="absolute inset-0 bg-black/65 backdrop-blur-sm"
-            onClick={() => setOpen(false)}
-          />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(22rem,calc(100vw-2rem))] flex-col border-r border-white/[0.08] bg-[#0A0A0A] p-4 shadow-2xl">
-            <button
-              onClick={() => setOpen(false)}
-              className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg"
-              aria-label="Close menu"
-            >
-              <IconClose />
-            </button>
-
-            <div className="flex items-center gap-3 pr-10">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-violet-500 text-xs font-black tracking-tight text-white shadow-[0_14px_40px_-22px_rgba(59,130,246,0.9)]">
-                KOS
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">My KOS</div>
-                <div className="text-[10px] uppercase tracking-[0.22em] text-kos-muted">
-                  Member Hub
-                </div>
-              </div>
-            </div>
-
-            <Link
-              href="/"
-              onClick={() => setOpen(false)}
-              className="mt-5 flex items-center justify-between rounded-2xl border border-blue-400/20 bg-blue-500/10 px-3 py-3 text-sm font-medium text-blue-100 transition-colors hover:bg-blue-500/15"
-            >
-              <span>Team dashboards</span>
-              <span className="text-xs text-blue-200/70">Switch</span>
-            </Link>
-
-            <nav className="mt-5 flex flex-1 flex-col gap-1 overflow-y-auto">
-              {NAV.map((n) => {
-                const isActive = active(n.href, n.exact);
-                return (
-                  <Link
-                    key={n.href}
-                    href={n.href}
-                    onClick={() => setOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
-                      isActive
-                        ? "bg-white text-kos-bg"
-                        : "text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg"
-                    }`}
-                  >
-                    <n.Icon
-                      className={isActive ? "text-kos-bg" : "text-kos-muted"}
-                    />
-                    <span>{n.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-
-            <div className="mt-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-white/[0.08] bg-white/[0.04] text-[10px] font-bold">
-                  {user.avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={user.avatarUrl}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    user.name.slice(0, 2).toUpperCase()
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {user.name}
-                  </div>
-                  <div className="text-xs text-kos-muted">Signed in</div>
-                </div>
-                <form action="/api/auth/logout" method="post">
-                  <button
-                    className="rounded-lg p-1.5 text-kos-muted hover:text-kos-fg"
-                    aria-label="Sign out"
-                  >
-                    <IconLogout />
-                  </button>
-                </form>
-              </div>
-            </div>
-          </aside>
-        </div>
-      ) : null}
-
-      <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#0A0A0A]/70 backdrop-blur-2xl">
-        <div className="flex w-full items-center gap-3 px-4 py-3 sm:px-6 lg:px-8 xl:px-10">
-          <button
-            onClick={() => setOpen(true)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg md:hidden"
-            aria-label="Open menu"
+      <header
+        className={`kos-bar sticky top-0 z-20 border-b border-kos-border ${raffleScreen ? "hidden md:block" : ""}`}
+      >
+        <div className="mx-auto flex h-16 w-full max-w-[1360px] items-center gap-6 px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/me"
+            className="kos-focus flex h-11 shrink-0 items-center"
           >
-            <IconMenu />
-          </button>
-          <Link href="/me" className="flex shrink-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-500 text-xs font-black tracking-tight text-white shadow-[0_14px_40px_-22px_rgba(59,130,246,0.9)]">
-              KOS
-            </div>
-            <div className="hidden leading-tight sm:block">
-              <div className="text-sm font-semibold">My KOS</div>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-kos-muted">
-                Member Hub
-              </div>
-            </div>
+            <KosLogo />
           </Link>
 
-          <nav className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.035] p-1 md:flex lg:flex-none">
-            {NAV.map((n) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-all ${
-                  active(n.href, n.exact)
-                    ? "bg-white text-kos-bg shadow-sm"
-                    : "text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg"
-                }`}
-              >
-                {n.label}
-              </Link>
-            ))}
+          <nav
+            ref={top.row}
+            aria-label="Main"
+            className="relative hidden h-full items-center gap-7 md:flex"
+          >
+            <Mark at={top.mark} className="-bottom-px" />
+            {ME_NAV.map((item) => {
+              const current = item.id === tab?.id;
+              return (
+                <Link
+                  key={item.id}
+                  href={item.pages[0]!.href}
+                  aria-current={current ? "true" : undefined}
+                  data-current={current || undefined}
+                  className={`kos-focus flex h-11 items-center text-[15px] font-medium transition-colors ${
+                    current ? "text-kos-fg" : "text-kos-muted hover:text-kos-fg"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           <div className="ml-auto flex items-center gap-2">
             <NotificationsBell />
-            <ThemeToggle />
+            <ThemePicker />
             <Link
               href="/"
-              className="kos-btn hidden text-xs md:inline-flex"
-              title="Organization dashboards"
+              className="kos-btn hidden md:inline-flex"
+              title="Open your team dashboards"
             >
-              Dashboard
+              Team dashboard
             </Link>
-            <div className="hidden h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-white/[0.08] bg-white/[0.04] text-[10px] font-bold sm:flex">
+            <Link
+              href="/me/profile"
+              aria-label={`${user.name}, open your profile`}
+              className="kos-focus hidden h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-kos-border bg-kos-card text-xs font-semibold md:flex"
+            >
               {user.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -211,15 +104,16 @@ export function MeShell({
               ) : (
                 user.name.slice(0, 2).toUpperCase()
               )}
-            </div>
+            </Link>
             <form
               action="/api/auth/logout"
               method="post"
-              className="hidden sm:block"
+              className="hidden md:block"
             >
               <button
-                className="rounded-lg p-1.5 text-kos-muted hover:text-kos-fg"
+                className="kos-focus flex h-10 w-10 items-center justify-center rounded-xl text-kos-muted hover:text-kos-fg"
                 aria-label="Sign out"
+                title="Sign out"
               >
                 <IconLogout />
               </button>
@@ -228,9 +122,101 @@ export function MeShell({
         </div>
       </header>
 
-      <main className="w-full min-w-0 px-4 py-5 sm:px-6 sm:py-8 lg:px-8 xl:px-10">
-        <div className="kos-fade">{children}</div>
+      <main
+        className={`mx-auto w-full min-w-0 max-w-[1360px] px-4 sm:px-6 lg:px-8 ${
+          raffleScreen
+            ? "pb-36 md:pb-16 md:pt-8"
+            : "pb-28 pt-5 sm:pt-8 md:pb-16"
+        }`}
+      >
+        {pages.length > 0 ? (
+          <nav
+            ref={sub.row}
+            aria-label={tab!.label}
+            className="relative mb-6 flex gap-6 overflow-x-auto border-b border-kos-border"
+          >
+            <Mark at={sub.mark} className="bottom-0" />
+            {pages.map((page) => {
+              const current = isMePageActive(pathname, page.href);
+              return (
+                <Link
+                  key={page.href}
+                  href={page.href}
+                  aria-current={current ? "page" : undefined}
+                  data-current={current || undefined}
+                  className={`flex min-h-11 shrink-0 items-center text-[15px] font-medium transition-colors ${
+                    current ? "text-kos-fg" : "text-kos-muted hover:text-kos-fg"
+                  }`}
+                >
+                  {page.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
+        {/* The fade would pin a raffle's action bar to the page, not the screen. */}
+        <div className={raffleScreen ? undefined : "kos-fade"}>{children}</div>
       </main>
+
+      {raffleScreen ? null : (
+        <nav
+          ref={thumb.row}
+          aria-label="Main"
+          className="kos-bar fixed inset-x-0 bottom-0 z-20 flex border-t border-kos-border px-2 pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          {thumb.mark ? (
+            <span
+              aria-hidden
+              className="kos-cut absolute left-0 top-1.5 h-8 w-16 bg-kos-primary transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.35,0.45,1)] [--cut:8px]"
+              style={{
+                transform: `translateX(${thumb.mark.left + thumb.mark.width / 2 - 32}px)`,
+              }}
+            />
+          ) : null}
+          {ME_NAV.map((item) => {
+            const Icon = TAB_ICONS[item.id];
+            const current = item.id === tab?.id;
+            return (
+              <Link
+                key={item.id}
+                href={item.pages[0]!.href}
+                aria-current={current ? "true" : undefined}
+                data-current={current || undefined}
+                className={`relative flex min-h-[64px] flex-1 flex-col items-center gap-1.5 pt-2.5 text-[13px] ${
+                  current
+                    ? "font-semibold text-kos-fg"
+                    : "font-medium text-kos-muted"
+                }`}
+              >
+                <span
+                  className={`transition-colors duration-200 ${current && thumb.mark ? "text-kos-on" : ""}`}
+                >
+                  <Icon width={24} height={24} />
+                </span>
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
+  );
+}
+
+/** The line that slides to the page you are on. */
+function Mark({
+  at,
+  className,
+}: {
+  at: { left: number; width: number } | null;
+  className: string;
+}) {
+  if (!at) return null;
+  return (
+    <span
+      aria-hidden
+      className={`absolute left-0 h-[3px] bg-kos-primary transition-[transform,width] duration-300 ease-[cubic-bezier(0.2,0.9,0.3,1.1)] ${className}`}
+      style={{ width: at.width, transform: `translateX(${at.left}px)` }}
+    />
   );
 }

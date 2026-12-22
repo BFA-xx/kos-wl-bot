@@ -2,52 +2,276 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Light theme (fallback) */
-:root {
-  --font-sans:
-    var(--font-kos-sans), "Inter", "Geist", "SF Pro Display", "SF Pro Text",
-    -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --kos-bg: 250 250 250; /* page background */
-  --kos-panel: 255 255 255; /* inputs / soft surfaces */
-  --kos-card: 255 255 255; /* cards */
-  --kos-line: 229 229 229; /* hairlines */
-  --kos-border: 224 224 224;
-  --kos-fg: 12 12 12; /* primary text */
-  --kos-muted: 113 113 122; /* secondary text */
-  --kos-silver: 82 82 91;
-  --kos-blue: 59 130 246;
-  --kos-purple: 139 92 246;
+/* Typed, so the browser can blend from one artwork's colours to the next. */
+@property --kos-bg {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 0 0 0;
+}
+@property --kos-panel {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 14 14 14;
+}
+@property --kos-card {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 20 20 20;
+}
+@property --kos-border {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 43 43 43;
+}
+@property --kos-fg {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 255 255 255;
+}
+@property --kos-muted {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 168 168 168;
+}
+@property --kos-silver {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 212 212 212;
+}
+@property --kos-primary {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 255 255 255;
+}
+@property --kos-on {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 0 0 0;
+}
+@property --kos-blend {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 34 34 36;
+}
+@property --kos-spark {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 26 28 34;
+}
+@property --kos-deep {
+  syntax: "<number>+";
+  inherits: true;
+  initial-value: 0 0 0;
+}
+/* Where the background's two colours sit, and how full a button is. */
+@property --ax {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 8%;
+}
+@property --ay {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -6%;
+}
+@property --bx {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 98%;
+}
+@property --by {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 62%;
+}
+@property --fill {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+@property --from {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --to {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --bite {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
-/* Dark theme (KOS premium) */
-.dark {
-  --kos-bg: 10 10 10;
-  --kos-panel: 17 17 17;
-  --kos-card: 24 24 24;
-  --kos-line: 38 38 38;
-  --kos-border: 43 43 43;
+/* Themes. Each block sets the same variables; tailwind.config.ts maps them to
+   classes. lib/themes.test.ts checks that text stays readable in every theme.
+
+   --kos-tint / --kos-hairline scale the faint `white/<alpha>` fills and lines,
+   --kos-well scales the `black/<alpha>` input wells. */
+:root,
+[data-theme="blackout"],
+.kos-public-dark {
+  color-scheme: dark;
+  --kos-bg: 0 0 0; /* page background */
+  --kos-panel: 14 14 14; /* inputs / soft surfaces */
+  --kos-card: 20 20 20; /* cards, menus, dialogs */
+  --kos-border: 43 43 43; /* hairlines */
+  --kos-fg: 255 255 255; /* primary text */
+  --kos-muted: 168 168 168; /* secondary text */
+  --kos-silver: 212 212 212;
+  --kos-primary: 255 255 255; /* solid buttons, selected */
+  --kos-on: 0 0 0; /* text on a solid fill */
+  --kos-hot: 255 128 100; /* live, closing soon */
+  --kos-ok: 95 214 160;
+  --kos-warn: 255 194 77;
+  --kos-bad: 255 123 114;
+  --kos-info: 156 194 255;
+  --kos-blend: 40 40 44; /* the two colours the background blends */
+  --kos-spark: 30 34 46;
+  --kos-deep: 0 0 0; /* its dark corner */
+  --kos-tint: 1.7;
+  --kos-hairline: 2;
+  --kos-well: 1;
+}
+
+/* Live. These are its night colours; lib/live-paint.ts replaces the first nine
+   with colours from the artwork on screen. */
+[data-theme="live"] {
+  color-scheme: dark;
+  --kos-bg: 5 21 81;
+  --kos-panel: 9 29 92;
+  --kos-card: 14 37 104;
+  --kos-border: 40 69 146;
+  --kos-fg: 249 250 253;
+  --kos-muted: 188 203 233;
+  --kos-silver: 216 225 245;
+  --kos-primary: 255 216 74;
+  --kos-on: 4 13 41;
+  --kos-hot: 255 162 122;
+  --kos-ok: 143 224 176;
+  --kos-warn: 255 199 102;
+  --kos-bad: 255 152 150;
+  --kos-info: 200 196 255;
+  --kos-blend: 6 28 150;
+  --kos-spark: 75 2 115;
+  --kos-deep: 0 14 32;
+  --kos-tint: 1.6;
+  --kos-hairline: 1.9;
+  --kos-well: 1;
+}
+
+[data-theme="daylight"] {
+  color-scheme: light;
+  --kos-bg: 255 255 255;
+  --kos-panel: 249 249 247;
+  --kos-card: 243 243 241;
+  --kos-border: 222 222 217;
+  --kos-fg: 11 11 11;
+  --kos-muted: 92 92 88;
+  --kos-silver: 64 64 60;
+  --kos-primary: 11 11 11;
+  --kos-on: 255 255 255;
+  --kos-hot: 184 42 10;
+  --kos-ok: 6 94 57;
+  --kos-warn: 120 74 0;
+  --kos-bad: 186 32 40;
+  --kos-info: 43 79 208;
+  --kos-blend: 255 226 214;
+  --kos-spark: 218 232 255;
+  --kos-deep: 255 255 255;
+  --kos-tint: 1.2;
+  --kos-hairline: 1.7;
+  --kos-well: 0.2;
+}
+
+[data-theme="oxblood"] {
+  color-scheme: dark;
+  --kos-bg: 36 6 14;
+  --kos-panel: 46 10 20;
+  --kos-card: 56 14 26;
+  --kos-border: 87 32 46;
+  --kos-fg: 255 243 240;
+  --kos-muted: 219 176 178;
+  --kos-silver: 240 214 212;
+  --kos-primary: 255 201 191;
+  --kos-on: 36 6 14;
+  --kos-hot: 255 162 122;
+  --kos-ok: 143 224 176;
+  --kos-warn: 255 199 102;
+  --kos-bad: 255 138 138;
+  --kos-info: 200 196 255;
+  --kos-blend: 96 12 34;
+  --kos-spark: 74 20 66;
+  --kos-deep: 20 2 8;
+  --kos-tint: 1.8;
+  --kos-hairline: 2;
+  --kos-well: 1;
+}
+
+[data-theme="cobalt"] {
+  color-scheme: dark;
+  --kos-bg: 21 49 207;
+  --kos-panel: 29 57 216;
+  --kos-card: 37 66 226;
+  --kos-border: 76 102 240;
   --kos-fg: 255 255 255;
-  --kos-muted: 161 161 170;
-  --kos-silver: 212 212 216;
-  --kos-blue: 59 130 246;
-  --kos-purple: 139 92 246;
+  --kos-muted: 219 225 255;
+  --kos-silver: 232 236 255;
+  --kos-primary: 255 255 255;
+  --kos-on: 21 49 207;
+  --kos-hot: 255 216 74;
+  --kos-ok: 190 255 221;
+  --kos-warn: 255 230 130;
+  --kos-bad: 255 214 208;
+  --kos-info: 208 238 255;
+  --kos-blend: 58 38 196;
+  --kos-spark: 0 78 186;
+  --kos-deep: 14 30 160;
+  --kos-tint: 1;
+  --kos-hairline: 2.4;
+  --kos-well: 0.7;
+}
+
+[data-theme="live"],
+.kos-public-dark {
+  transition:
+    --kos-bg 0.5s ease,
+    --kos-panel 0.5s ease,
+    --kos-card 0.5s ease,
+    --kos-border 0.5s ease,
+    --kos-fg 0.5s ease,
+    --kos-muted 0.5s ease,
+    --kos-silver 0.5s ease,
+    --kos-primary 0.5s ease,
+    --kos-on 0.5s ease,
+    --kos-blend 0.9s ease,
+    --kos-spark 0.9s ease,
+    --kos-deep 0.9s ease;
+}
+
+:root {
+  --font-sans:
+    var(--font-geist-sans), "Geist", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
 }
 
 html {
-  color-scheme: light;
   min-width: 0;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
-html.dark {
-  color-scheme: dark;
-}
 
 /* Canonical raffle pages are always dark, including the mobile overscroll
-   canvas outside their main element. */
+   canvas outside their main element. The page itself uses the Blackout block
+   above, whatever theme is saved. This rule stays separate because a browser
+   without :has() drops every selector listed with it. */
 html:has(.kos-public-dark),
 body:has(.kos-public-dark) {
-  background-color: #0a0a0a;
+  --kos-border: 43 43 43;
+  --kos-fg: 255 255 255;
+  background-color: #000;
   color-scheme: dark;
 }
 
@@ -65,11 +289,113 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  font-feature-settings:
-    "cv02" 1,
-    "cv03" 1,
-    "cv04" 1,
-    "cv11" 1;
+}
+
+/* The background: two colours of the artwork blending into the page. They move
+   to a new place each time the artwork changes and are still in between, so a
+   page that is only being read costs nothing. */
+body {
+  isolation: isolate;
+}
+.kos-blend {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      72vmax 62vmax at var(--ax) var(--ay),
+      rgb(var(--kos-blend)) 0%,
+      rgb(var(--kos-blend) / 0.78) 26%,
+      rgb(var(--kos-blend) / 0.32) 58%,
+      rgb(var(--kos-blend) / 0) 100%
+    ),
+    radial-gradient(
+      66vmax 58vmax at var(--bx) var(--by),
+      rgb(var(--kos-spark)) 0%,
+      rgb(var(--kos-spark) / 0.74) 28%,
+      rgb(var(--kos-spark) / 0.28) 60%,
+      rgb(var(--kos-spark) / 0) 100%
+    ),
+    radial-gradient(
+      90vmax 60vmax at calc(100% - var(--bx)) 112%,
+      rgb(var(--kos-deep)) 0%,
+      rgb(var(--kos-deep) / 0) 100%
+    );
+  transition:
+    --ax 1.1s cubic-bezier(0.3, 0.7, 0.2, 1),
+    --ay 1.1s cubic-bezier(0.3, 0.7, 0.2, 1),
+    --bx 1.1s cubic-bezier(0.3, 0.7, 0.2, 1),
+    --by 1.1s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+/* Fine grain, so the blend has no visible steps. */
+.kos-blend::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.09;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1 0 0 0 -.1'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+[data-turn="1"] .kos-blend {
+  --ax: 78%;
+  --ay: -10%;
+  --bx: 4%;
+  --by: 74%;
+}
+[data-turn="2"] .kos-blend {
+  --ax: 100%;
+  --ay: 46%;
+  --bx: 18%;
+  --by: -4%;
+}
+[data-turn="3"] .kos-blend {
+  --ax: 22%;
+  --ay: 88%;
+  --bx: 86%;
+  --by: 2%;
+}
+/* The public raffle page stays black, with its artwork's light at the top. */
+.kos-public-dark {
+  isolation: isolate;
+}
+.kos-public-dark .kos-blend {
+  opacity: 0.62;
+  -webkit-mask-image: linear-gradient(#000, transparent 82%);
+  mask-image: linear-gradient(#000, transparent 82%);
+}
+
+/* A bar that content scrolls under. The blur sits on its own layer, because a
+   blurred parent would trap the menus that open from the bar. */
+.kos-bar {
+  isolation: isolate;
+}
+.kos-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(var(--kos-bg) / 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35);
+  transition: opacity 0.25s ease;
+}
+.kos-bar[data-clear="true"]::before {
+  opacity: 0;
+}
+/* In a column rather than across the screen, its edges fade out. */
+@media (min-width: 768px) {
+  .kos-dock::before {
+    inset: 0 -24px;
+    mask:
+      linear-gradient(transparent, #000 45%),
+      linear-gradient(
+        90deg,
+        transparent,
+        #000 24px calc(100% - 24px),
+        transparent
+      );
+    mask-composite: intersect;
+  }
 }
 
 img,
@@ -87,25 +413,9 @@ textarea {
   touch-action: manipulation;
 }
 
-.dark body {
-  background-image:
-    radial-gradient(
-      900px 500px at 18% -10%,
-      rgba(59, 130, 246, 0.16),
-      transparent 60%
-    ),
-    radial-gradient(
-      800px 520px at 90% 0%,
-      rgba(139, 92, 246, 0.12),
-      transparent 58%
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 22rem);
-  background-attachment: fixed;
-}
-
 ::selection {
-  background: rgb(var(--kos-blue) / 0.35);
-  color: white;
+  background: rgb(var(--kos-primary));
+  color: rgb(var(--kos-on));
 }
 
 ::-webkit-scrollbar {
@@ -122,65 +432,137 @@ textarea {
 
 @layer components {
   .kos-card {
-    @apply rounded-3xl border border-white/[0.08] bg-kos-card/90 shadow-sm backdrop-blur-xl;
-  }
-  .dark .kos-card {
-    @apply shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset,0_24px_80px_-52px_rgba(0,0,0,0.92)];
+    @apply rounded-3xl border border-kos-border bg-kos-card;
   }
   .kos-card-hover {
-    @apply transition-all duration-200 hover:-translate-y-0.5 hover:border-white/[0.16] hover:bg-kos-card hover:shadow-[0_18px_60px_-35px_rgba(59,130,246,0.35)];
+    @apply transition-colors duration-200 hover:border-white/20;
   }
   .kos-btn {
-    @apply inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl border border-white/[0.10] bg-white/[0.04] px-4 py-2 text-center text-sm font-medium text-kos-fg shadow-[0_1px_0_0_rgba(255,255,255,0.05)_inset] transition-all hover:border-white/[0.18] hover:bg-white/[0.07] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-w-0 items-center justify-center gap-2 rounded-xl border border-kos-border bg-kos-card px-4 py-2 text-center text-sm font-medium text-kos-fg transition-colors hover:border-white/25 hover:bg-white/10 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .kos-btn-primary {
-    @apply inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl border border-blue-400/30 bg-gradient-to-b from-blue-500 to-blue-600 px-4 py-2 text-center text-sm font-semibold text-white shadow-[0_14px_40px_-20px_rgba(59,130,246,0.85),0_1px_0_rgba(255,255,255,0.2)_inset] transition-all hover:from-blue-400 hover:to-blue-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-w-0 items-center justify-center gap-2 rounded-xl border border-transparent bg-kos-primary px-4 py-2 text-center text-sm font-semibold text-kos-on transition-colors hover:bg-kos-primary/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* Entry still has steps to do: the button fills up as they are done. */
+  .kos-btn-filling {
+    @apply inline-flex min-w-0 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-kos-border bg-kos-card px-4 py-2 text-center font-semibold text-kos-fg;
+    background-image: linear-gradient(
+      rgb(var(--kos-primary) / 0.26),
+      rgb(var(--kos-primary) / 0.26)
+    );
+    background-repeat: no-repeat;
+    background-size: var(--done, 0%) 100%;
+    transition: background-size 0.6s cubic-bezier(0.2, 0.85, 0.2, 1);
+  }
+  /* The corners get bitten off like the logo's when it is pointed at. */
+  @media (hover: hover) {
+    .kos-btn-primary {
+      clip-path: polygon(
+        0 0,
+        calc(100% - var(--bite)) 0,
+        100% var(--bite),
+        100% 100%,
+        var(--bite) 100%,
+        0 calc(100% - var(--bite))
+      );
+      transition:
+        --bite 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3),
+        background-color 0.15s ease,
+        transform 0.15s ease;
+    }
+    .kos-btn-primary:hover:not(:disabled) {
+      --bite: 11px;
+    }
+    /* A clipped button would lose its focus ring. */
+    .kos-btn-primary:focus-visible {
+      clip-path: none;
+    }
+  }
+  .kos-btn-danger {
+    @apply inline-flex min-w-0 items-center justify-center gap-2 rounded-xl border border-transparent bg-kos-bad px-4 py-2 text-center text-sm font-semibold text-kos-on transition-colors hover:bg-kos-bad/85 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* Next to a full-width field, a one-line button must not be squeezed. */
+  .kos-btn.whitespace-nowrap,
+  .kos-btn-primary.whitespace-nowrap {
+    @apply shrink-0;
   }
   .kos-input {
-    @apply min-w-0 w-full max-w-full rounded-2xl border border-white/[0.09] bg-black/20 px-3.5 py-2 text-sm text-kos-fg placeholder:text-kos-muted/65 shadow-[0_1px_0_0_rgba(255,255,255,0.03)_inset] transition-all focus:border-blue-400/60 focus:bg-black/30 focus:outline-none focus:ring-4 focus:ring-blue-500/10;
+    @apply min-w-0 w-full max-w-full rounded-xl border border-kos-border bg-kos-panel px-3.5 py-2 text-sm text-kos-fg transition-colors placeholder:text-kos-muted focus:border-kos-primary focus:outline-none focus:ring-2 focus:ring-kos-primary/25;
+  }
+  /* The system arrow sits against the edge and ignores the theme. */
+  select.kos-input {
+    @apply appearance-none pr-10;
+    background-image:
+      linear-gradient(45deg, transparent 50%, currentColor 50%),
+      linear-gradient(135deg, currentColor 50%, transparent 50%);
+    background-position:
+      right 20px center,
+      right 15px center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
   }
   .kos-badge {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-white/[0.10] bg-white/[0.03] px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1.5 rounded border border-kos-border bg-white/[0.03] px-2 py-0.5 text-xs font-medium;
   }
   .kos-seg {
-    @apply rounded-full px-3.5 py-1.5 text-sm font-medium text-kos-muted transition-all hover:bg-white/[0.04] hover:text-kos-fg;
+    @apply inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-kos-muted transition-colors sm:px-3.5 hover:bg-white/[0.06] hover:text-kos-fg;
   }
   .kos-seg-active {
-    @apply bg-white text-kos-bg shadow-sm hover:text-kos-bg;
+    @apply bg-kos-primary text-kos-on hover:bg-kos-primary hover:text-kos-on;
   }
   .kos-panel {
-    @apply rounded-3xl border border-white/[0.08] bg-white/[0.035] backdrop-blur-xl;
+    @apply rounded-3xl border border-kos-border bg-white/[0.035];
   }
   .kos-focus {
-    @apply focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/25;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kos-primary focus-visible:ring-offset-2 focus-visible:ring-offset-kos-bg;
   }
+  /* Tables hang out by their own padding, so the text lines up with the page
+     and a row's highlight reaches past it. */
   .kos-table-wrap {
-    @apply overflow-hidden rounded-3xl border border-white/[0.08] bg-white/[0.025] shadow-[0_1px_0_rgba(255,255,255,0.04)_inset];
+    @apply -mx-3;
   }
+  /* Relative, so hidden labels inside scroll with it and can't widen the page. */
   .kos-table-scroll {
-    @apply overflow-x-auto overscroll-x-contain;
+    @apply relative overflow-x-auto overscroll-x-contain;
     -webkit-overflow-scrolling: touch;
   }
   .kos-table {
-    @apply min-w-full text-sm;
+    @apply min-w-full border-separate border-spacing-0 text-[15px];
   }
   .kos-table thead {
-    @apply sticky top-0 z-10 bg-[#111]/95 text-left text-[11px] uppercase tracking-[0.18em] text-kos-muted backdrop-blur-xl;
+    @apply text-left text-sm text-kos-muted;
   }
   .kos-table th {
-    @apply whitespace-nowrap px-4 py-3 font-semibold;
+    @apply whitespace-nowrap px-3 pb-2.5 pt-1 font-medium;
   }
   .kos-table td {
-    @apply px-4 py-3 align-middle;
+    @apply border-t border-kos-border px-3 py-3 align-middle transition-colors;
   }
-  .kos-table tbody tr {
-    @apply border-t border-white/[0.07] transition-colors hover:bg-white/[0.035];
+  .kos-table tbody tr:hover td {
+    @apply bg-white/[0.045];
   }
-  .kos-metric {
-    @apply rounded-2xl border border-white/[0.08] bg-white/[0.035] p-3 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset];
+  .kos-table tbody tr td:first-child {
+    @apply rounded-l-xl;
+  }
+  .kos-table tbody tr td:last-child {
+    @apply rounded-r-xl;
   }
   .kos-label {
-    @apply mb-1.5 block text-xs font-medium uppercase tracking-[0.14em] text-kos-muted;
+    @apply mb-1.5 block text-sm font-medium text-kos-fg;
+  }
+  /* The KOS corner: two opposite corners cut at 45 degrees. It clips whatever
+     sticks out, so keep it off anything that holds a menu. */
+  .kos-cut {
+    --cut: 16px;
+    border-radius: 0;
+    clip-path: polygon(
+      0 0,
+      calc(100% - var(--cut)) 0,
+      100% var(--cut),
+      100% 100%,
+      var(--cut) 100%,
+      0 calc(100% - var(--cut))
+    );
   }
   .kos-page-actions {
     @apply mt-5 flex w-full min-w-0 shrink-0 flex-wrap items-center gap-2 sm:mt-0 sm:w-auto;
@@ -188,30 +570,17 @@ textarea {
 }
 
 @media (max-width: 639px) {
-  .dark body {
-    background-attachment: scroll;
+  /* :where lets a taller size set on the button itself win. */
+  :where(.kos-btn, .kos-btn-primary, .kos-btn-danger, .kos-input) {
+    min-height: 44px;
   }
 
-  .kos-btn,
-  .kos-btn-primary,
-  .kos-input {
-    min-height: 44px;
+  :where(.kos-seg) {
+    min-height: 40px;
   }
 
   .kos-input {
     font-size: 16px;
-  }
-
-  .kos-card,
-  .kos-panel,
-  .kos-table-wrap {
-    border-radius: 1.25rem;
-  }
-
-  .kos-card,
-  .kos-panel {
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
   }
 
   .kos-table {
@@ -225,7 +594,7 @@ textarea {
     padding-right: 0.875rem;
   }
 
-  .kos-page-actions > div {
+  .kos-page-actions > div:not(.kos-segs) {
     width: 100%;
     flex-wrap: wrap;
   }
@@ -257,6 +626,10 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  /* Without this the fill would look finished long before the hold is. */
+  .kos-hold[data-hold="on"] .kos-hold-fill {
+    transition-duration: 0.85s !important;
+  }
 }
 
 @keyframes kos-fade-up {
@@ -271,4 +644,713 @@ textarea {
 }
 .kos-fade {
   animation: kos-fade-up 0.28s ease both;
+}
+
+/* Overlapping pictures that spread when their row is pointed at. */
+.kos-fan > a {
+  position: relative;
+  margin-left: -14px;
+  transition:
+    margin 0.28s cubic-bezier(0.2, 0.9, 0.25, 1.1),
+    transform 0.2s ease;
+}
+.kos-fan > a:first-child {
+  margin-left: 0;
+}
+.kos-fan > a:hover,
+.kos-fan > a:focus-visible {
+  z-index: 1;
+  transform: translateY(-3px);
+}
+.kos-fan:focus-within > a + a {
+  margin-left: 4px;
+}
+@media (hover: hover) {
+  li:hover > .kos-fan > a + a {
+    margin-left: 4px;
+  }
+}
+
+/* A tick box. The tick springs in when it is set. */
+.kos-check {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid rgb(var(--kos-muted) / 0.7);
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+.kos-check::after {
+  content: "";
+  position: absolute;
+  left: 6.5px;
+  top: 2px;
+  width: 6.5px;
+  height: 11.5px;
+  border: solid rgb(var(--kos-on));
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.7);
+}
+.kos-check:checked {
+  background: rgb(var(--kos-primary));
+  border-color: rgb(var(--kos-primary));
+}
+.kos-check:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+.kos-check:active:not(:disabled) {
+  transform: scale(0.88);
+}
+.kos-check:focus-visible {
+  outline: 2px solid rgb(var(--kos-primary));
+  outline-offset: 2px;
+}
+.kos-check:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.kos-pick {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.kos-pick:hover {
+  background: rgb(var(--kos-fg) / 0.05);
+}
+.kos-pick:has(:checked) {
+  background: rgb(var(--kos-primary) / 0.12);
+}
+.kos-pick:has(:disabled) {
+  cursor: not-allowed;
+}
+
+/* The dot beside something that is running. */
+.kos-pulse {
+  position: relative;
+}
+.kos-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: inherit;
+  animation: kos-pulse 2.4s ease-out infinite;
+}
+@keyframes kos-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  60%,
+  100% {
+    transform: scale(3);
+    opacity: 0;
+  }
+}
+
+/* A form or list that folds out where it stands. */
+.kos-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.38s cubic-bezier(0.2, 0.85, 0.2, 1),
+    opacity 0.22s ease,
+    visibility 0s 0.38s;
+}
+.kos-reveal > div {
+  min-height: 0;
+  /* Room for focus rings, which a clipped box would cut. */
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow: hidden;
+}
+.kos-reveal[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.kos-reveal[data-open="settled"] > div {
+  overflow: visible;
+}
+
+/* A share of something, filled from the left when it first appears. */
+:where(.kos-share) {
+  display: block;
+}
+.kos-share {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(var(--kos-border) / 0.6);
+}
+.kos-share > span {
+  display: block;
+  height: 100%;
+  width: var(--share, 0%);
+  border-radius: inherit;
+  background: rgb(var(--kos-primary));
+  transform-origin: left;
+  transition: width 0.6s cubic-bezier(0.2, 0.85, 0.2, 1);
+  animation: kos-share 0.7s cubic-bezier(0.2, 0.85, 0.2, 1) both;
+}
+@keyframes kos-share {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* A slider. --share is how far along it is. */
+.kos-range {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.kos-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--kos-primary)) var(--share, 0%),
+    rgb(var(--kos-border)) var(--share, 0%)
+  );
+}
+.kos-range::-moz-range-track {
+  height: 8px;
+  border-radius: 99px;
+  background: rgb(var(--kos-border));
+}
+.kos-range::-moz-range-progress {
+  height: 8px;
+  border-radius: 99px;
+  background: rgb(var(--kos-primary));
+}
+.kos-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 0;
+  border-radius: 99px;
+  background: rgb(var(--kos-fg));
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.25, 1.4);
+}
+.kos-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 99px;
+  background: rgb(var(--kos-fg));
+}
+.kos-range:active::-webkit-slider-thumb {
+  transform: scale(1.18, 0.86);
+}
+.kos-range:focus-visible {
+  outline: none;
+}
+.kos-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px rgb(var(--kos-primary) / 0.5);
+}
+.kos-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px rgb(var(--kos-primary) / 0.5);
+}
+.kos-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Artwork that follows the pointer. --px and --py run from -1 to 1. */
+.kos-art {
+  --px: 0;
+  --py: 0;
+  container-type: size;
+}
+.kos-art img,
+.kos-art [data-layer] {
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.kos-art[data-lively] img {
+  transform: scale(1.07)
+    translate(calc(var(--px) * -2.4%), calc(var(--py) * -2.4%));
+}
+.kos-art[data-lively] [data-layer="far"] {
+  transform: translate(calc(var(--px) * -9px), calc(var(--py) * -9px));
+}
+.kos-art[data-lively] [data-layer="near"] {
+  transform: translate(calc(var(--px) * 20px), calc(var(--py) * 20px))
+    rotate(calc(var(--px) * 7deg));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Digits: a count spins to its value, a clock's digit slides in. */
+.kos-digit {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0 -0.05em);
+}
+.kos-digit > :last-child {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.kos-digit-reel {
+  transition: transform 0.9s cubic-bezier(0.2, 0.85, 0.2, 1);
+}
+.kos-digit-in {
+  animation: kos-digit-in 0.32s cubic-bezier(0.2, 0.85, 0.2, 1) both;
+}
+@keyframes kos-digit-in {
+  from {
+    transform: translateY(75%);
+    opacity: 0;
+  }
+}
+
+@keyframes kos-pop {
+  0% {
+    transform: scale(0.4) rotate(-14deg);
+  }
+  60% {
+    transform: scale(1.14) rotate(4deg);
+  }
+}
+.kos-pop {
+  animation: kos-pop 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+/* New art pushes in over the old from the cut corner. */
+@keyframes kos-wipe {
+  from {
+    clip-path: polygon(100% 0, 100% 0, 100% 0);
+  }
+  to {
+    clip-path: polygon(-110% 0, 100% 0, 100% 210%);
+  }
+}
+.kos-wipe {
+  animation: kos-wipe 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+
+/* A ticket landing after someone enters. */
+@keyframes kos-stamp {
+  0% {
+    opacity: 0;
+    transform: translateY(-46px) rotate(-7deg) scale(1.18);
+  }
+  62% {
+    opacity: 1;
+    transform: translateY(5px) rotate(0.8deg) scale(0.985);
+  }
+}
+.kos-stamp {
+  animation: kos-stamp 0.55s cubic-bezier(0.25, 0.8, 0.3, 1) both;
+}
+.kos-ticket {
+  clip-path: polygon(
+    0 0,
+    calc(70% - 9px) 0,
+    70% 9px,
+    calc(70% + 9px) 0,
+    calc(100% - 18px) 0,
+    100% 18px,
+    100% 100%,
+    calc(70% + 9px) 100%,
+    70% calc(100% - 9px),
+    calc(70% - 9px) 100%,
+    18px 100%,
+    0 calc(100% - 18px)
+  );
+}
+
+/* The logo's four pieces step apart when it is pointed at. */
+.kos-logo path {
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+@media (hover: hover) {
+  .kos-logo:hover path:nth-child(1) {
+    transform: translateX(-6px);
+  }
+  .kos-logo:hover path:nth-child(2) {
+    transform: translate(3px, -7px);
+  }
+  .kos-logo:hover path:nth-child(3) {
+    transform: translate(3px, 7px);
+  }
+  .kos-logo:hover path:nth-child(4) {
+    transform: translateX(7px);
+  }
+}
+
+/* ---- Interactions ---- */
+
+/* Toggle: flat and wide under a finger, square again where it lands. */
+.kos-toggle {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 50px;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+  background: rgb(var(--kos-fg) / 0.24);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 7px) 0,
+    100% 7px,
+    100% 100%,
+    7px 100%,
+    0 calc(100% - 7px)
+  );
+  transition: background-color 0.25s ease;
+}
+.kos-toggle::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  background: rgb(var(--kos-fg));
+  clip-path: polygon(
+    0 0,
+    calc(100% - 5px) 0,
+    100% 5px,
+    100% 100%,
+    5px 100%,
+    0 calc(100% - 5px)
+  );
+  transition:
+    translate 0.42s cubic-bezier(0.3, 1.5, 0.45, 1),
+    scale 0.36s cubic-bezier(0.3, 1.9, 0.45, 1),
+    width 0.2s cubic-bezier(0.2, 0.9, 0.3, 1),
+    background-color 0.2s ease;
+}
+.kos-toggle:checked,
+[aria-checked="true"] > .kos-toggle {
+  background: rgb(var(--kos-primary));
+}
+.kos-toggle:checked::before,
+[aria-checked="true"] > .kos-toggle::before {
+  translate: 22px 0;
+  background: rgb(var(--kos-on));
+}
+.kos-toggle:active:not(:disabled)::before,
+[role="switch"]:active > .kos-toggle::before {
+  width: 31px;
+  scale: 1 0.76;
+}
+.kos-toggle:checked:active:not(:disabled)::before,
+[aria-checked="true"]:active > .kos-toggle::before {
+  translate: 11px 0;
+}
+.kos-toggle:focus-visible {
+  outline: 2px solid rgb(var(--kos-primary));
+  outline-offset: 2px;
+  clip-path: none;
+}
+.kos-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* Hold to confirm: the fill carries the label in its own colours, so the words
+   change colour exactly where the fill has reached. */
+.kos-hold {
+  @apply relative inline-flex min-w-0 select-none items-center justify-center overflow-hidden rounded-xl border border-kos-border bg-kos-card px-4 py-2 text-center text-sm font-semibold text-kos-fg disabled:cursor-not-allowed disabled:opacity-50;
+  --hold: var(--kos-primary);
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.kos-hold-danger {
+  --hold: var(--kos-bad);
+}
+.kos-hold-fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  background: rgb(var(--hold));
+  color: rgb(var(--kos-on));
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.kos-hold[data-hold="on"] {
+  transform: scale(0.975);
+}
+.kos-hold[data-hold="on"] .kos-hold-fill {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.85s linear;
+}
+.kos-hold[data-hold="short"] {
+  animation: kos-shake 0.4s ease both;
+}
+.kos-hold:focus-visible {
+  outline: 2px solid rgb(var(--kos-primary));
+  outline-offset: 3px;
+}
+@keyframes kos-shake {
+  20% {
+    translate: -5px 0;
+  }
+  45% {
+    translate: 5px 0;
+  }
+  70% {
+    translate: -3px 0;
+  }
+}
+
+/* A button that becomes its own progress bar. */
+.kos-work {
+  position: relative;
+  overflow: hidden;
+}
+.kos-work[data-work="busy"],
+.kos-work[data-work="done"] {
+  opacity: 1;
+  cursor: progress;
+  clip-path: none;
+  background: rgb(var(--kos-card));
+  border-color: rgb(var(--kos-border));
+  color: rgb(var(--kos-fg));
+}
+.kos-work-fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  background: rgb(var(--kos-primary));
+  color: rgb(var(--kos-on));
+  clip-path: inset(0 0 0 0);
+}
+/* How long a request takes is unknown, so it slows down towards the end and
+   waits there for the answer. */
+[data-work="busy"] > .kos-work-fill {
+  animation: kos-work 7s cubic-bezier(0.08, 0.75, 0.2, 1) both;
+}
+[data-work="done"] > .kos-work-fill {
+  animation: kos-work-done 0.24s ease-out both;
+}
+.kos-work[data-work="failed"] {
+  animation: kos-shake 0.4s ease both;
+}
+@keyframes kos-work {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 9% 0 0);
+  }
+}
+@keyframes kos-work-done {
+  from {
+    clip-path: inset(0 45% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* The gliding pill. Its front edge moves before its back edge, so it stretches
+   on the way. */
+.kos-glide {
+  clip-path: inset(0 calc(100% - var(--to)) 0 var(--from) round 8px);
+}
+.kos-glide[data-way="right"] {
+  transition:
+    --to 0.24s cubic-bezier(0.2, 0.9, 0.3, 1),
+    --from 0.42s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.kos-glide[data-way="left"] {
+  transition:
+    --from 0.24s cubic-bezier(0.2, 0.9, 0.3, 1),
+    --to 0.42s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.kos-seg {
+  transition:
+    scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4),
+    color 0.15s ease;
+}
+button.kos-seg:active {
+  scale: 0.94;
+}
+
+/* Menus grow out of what opened them; usePop sets the point. */
+.kos-menu {
+  animation: kos-menu-in 0.26s cubic-bezier(0.2, 0.9, 0.25, 1.08) both;
+}
+.kos-menu[data-leaving] {
+  pointer-events: none;
+  animation: kos-menu-out 0.14s ease-in both;
+}
+@keyframes kos-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@keyframes kos-menu-out {
+  to {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+.kos-scrim {
+  background: rgb(0 0 0 / 0.62);
+  animation: kos-appear 0.18s ease both;
+}
+.kos-scrim[data-leaving] {
+  pointer-events: none;
+  animation: kos-vanish 0.14s ease both;
+}
+@keyframes kos-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes kos-vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Outlines, and the moment they become the real thing. */
+.kos-bone {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgb(var(--kos-fg) / 0.1);
+}
+.kos-bone.kos-cut {
+  border-radius: 0;
+}
+.kos-bone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgb(var(--kos-fg) / 0.12) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: kos-sheen 1.5s ease-in-out infinite;
+}
+@keyframes kos-sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+/* Answers usually beat this delay, and then no outline is seen at all. */
+.kos-outline {
+  animation: kos-appear 0.25s ease 0.12s both;
+}
+[data-handoff="leaving"] > .kos-outline {
+  animation: kos-vanish 0.36s ease both;
+}
+[data-handoff="leaving"] > .kos-handed {
+  animation: kos-handed 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+/* Opacity only: a transform would trap a page's pinned bar for a moment. */
+@keyframes kos-handed {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A search that opens out of a square button. */
+.kos-search {
+  position: relative;
+  display: block;
+  flex: 0 1 auto;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  cursor: pointer;
+  color: rgb(var(--kos-fg));
+  background: rgb(var(--kos-card));
+  border: 1px solid rgb(var(--kos-border));
+  border-radius: 10px;
+  transition:
+    width 0.36s cubic-bezier(0.2, 0.9, 0.25, 1),
+    border-color 0.2s ease;
+}
+.kos-search:hover {
+  border-color: rgb(var(--kos-fg) / 0.4);
+}
+.kos-search input {
+  width: 100%;
+  height: 100%;
+  padding: 0 44px 0 42px;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+  outline: none;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.2s ease 0.08s;
+}
+.kos-search input::placeholder {
+  color: rgb(var(--kos-muted));
+}
+.kos-search:focus-within,
+.kos-search[data-filled] {
+  width: min(100%, 24rem);
+  cursor: text;
+}
+.kos-search:focus-within {
+  border-color: rgb(var(--kos-primary));
+}
+.kos-search:focus-within input,
+.kos-search[data-filled] input {
+  opacity: 1;
+  cursor: text;
+}
+
+/* Big headlines come up out of the line they stand on. */
+.kos-line {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.06em 0.14em 0;
+  margin-bottom: -0.14em;
+}
+.kos-line > span {
+  display: block;
+  animation: kos-line 0.8s cubic-bezier(0.2, 0.85, 0.2, 1) both;
+}
+@keyframes kos-line {
+  from {
+    transform: translateY(105%) rotate(2.5deg);
+    transform-origin: 0 100%;
+  }
 }

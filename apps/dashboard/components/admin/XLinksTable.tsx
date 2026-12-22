@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { TableShell } from "@/components/ui";
+import { Face } from "@/components/Face";
+import { LocalDay } from "@/components/LocalDay";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { RowMenu } from "@/components/live/RowMenu";
+import { Said, StatusBadge } from "@/components/ui";
 
 interface Row {
   identityId: string;
@@ -17,16 +21,16 @@ interface Row {
 export function XLinksTable({ links }: { links: Row[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
 
   async function unlink(row: Row) {
     const label = row.xHandle ? `@${row.xHandle}` : row.xUserId;
-    if (
-      !confirm(
-        `Unlink ${label} from ${row.displayName}?\n\nTheir confirmed follow is cleared and they must connect X again to finish onboarding. The X account becomes available to another member.`,
-      )
-    )
-      return;
+    const yes = await confirmHold({
+      title: `Unlink ${label} from ${row.displayName}?`,
+      body: "They have to connect X and follow again to finish signing up. Another member can then use this X account.",
+      action: "unlink",
+    });
+    if (!yes) return;
     setBusy(row.identityId);
     setMsg(null);
     const res = await fetch(`/api/admin/x-links/${row.identityId}`, {
@@ -34,71 +38,79 @@ export function XLinksTable({ links }: { links: Row[] }) {
     });
     const body = await res.json().catch(() => ({}));
     setBusy(null);
-    setMsg(res.ok ? `Unlinked ${label}.` : (body.error ?? "Couldn't unlink."));
+    setMsg(
+      res.ok
+        ? { text: `Unlinked ${label}.`, bad: false }
+        : { text: body.error ?? "Couldn’t unlink it. Try again.", bad: true },
+    );
     if (res.ok) router.refresh();
   }
 
   return (
     <>
-      {msg && <p className="mb-3 text-sm text-kos-muted">{msg}</p>}
-      <TableShell>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs uppercase tracking-wide text-kos-muted">
-              <th className="py-2">Member</th>
-              <th className="py-2">Telegram</th>
-              <th className="py-2">X account</th>
-              <th className="py-2">Follow</th>
-              <th className="py-2">Linked</th>
-              <th className="py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {links.map((row) => (
-              <tr key={row.identityId} className="border-t border-kos-border">
-                <td className="py-2">{row.displayName}</td>
-                <td className="py-2 text-kos-muted">
-                  {row.telegramUsername ? `@${row.telegramUsername}` : "—"}
-                </td>
-                <td className="py-2">
-                  {row.xHandle ? (
-                    <a
-                      className="text-kos-accent"
-                      href={`https://x.com/${row.xHandle}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      @{row.xHandle}
-                    </a>
-                  ) : (
-                    row.xUserId
-                  )}
-                </td>
-                <td className="py-2">
-                  {row.followConfirmed ? (
-                    <span className="text-emerald-400">Confirmed</span>
-                  ) : (
-                    <span className="text-kos-muted">Not yet</span>
-                  )}
-                </td>
-                <td className="py-2 text-kos-muted">
-                  {row.linkedAt ? new Date(row.linkedAt).toLocaleDateString() : "—"}
-                </td>
-                <td className="py-2 text-right">
-                  <button
-                    type="button"
-                    onClick={() => unlink(row)}
-                    disabled={busy === row.identityId}
-                    className="rounded-lg border border-kos-border px-3 py-1 text-xs text-amber-400 disabled:opacity-50"
-                  >
-                    {busy === row.identityId ? "Unlinking…" : "Unlink"}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </TableShell>
+      {msg ? (
+        <p className="mb-4">
+          <Said bad={msg.bad}>{msg.text}</Said>
+        </p>
+      ) : null}
+      <ul className="divide-y divide-kos-border border-t border-kos-border">
+        {links.map((row) => (
+          <li
+            key={row.identityId}
+            className="flex flex-wrap items-center gap-x-5 gap-y-2 py-3"
+          >
+            <span className="flex min-w-0 flex-1 basis-56 items-center gap-3.5">
+              <Face name={row.displayName} />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">
+                  {row.displayName}
+                </span>
+                <span className="block truncate text-sm text-kos-muted">
+                  {row.telegramUsername
+                    ? `@${row.telegramUsername} on Telegram`
+                    : "No Telegram name"}
+                </span>
+              </span>
+            </span>
+            <span className="min-w-0 basis-44">
+              {row.xHandle ? (
+                <a
+                  className="kos-focus block truncate rounded font-medium underline underline-offset-4"
+                  href={`https://x.com/${row.xHandle}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  @{row.xHandle}
+                </a>
+              ) : (
+                <span className="block truncate font-medium">
+                  {row.xUserId}
+                </span>
+              )}
+              <span className="block text-sm text-kos-muted">
+                {row.linkedAt ? <LocalDay value={row.linkedAt} /> : "No date"}
+              </span>
+            </span>
+            <span className="basis-32">
+              <StatusBadge
+                status={row.followConfirmed ? "VERIFIED" : "PENDING"}
+                word={row.followConfirmed ? "Follows" : "Not following"}
+              />
+            </span>
+            <RowMenu
+              label={`Actions for ${row.displayName}`}
+              items={[
+                {
+                  label: busy === row.identityId ? "Unlinking…" : "Unlink X",
+                  danger: true,
+                  disabled: busy === row.identityId,
+                  onSelect: () => void unlink(row),
+                },
+              ]}
+            />
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

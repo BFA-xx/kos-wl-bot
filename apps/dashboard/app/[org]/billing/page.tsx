@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { AccessError, requireOrgAccess } from "@/lib/access";
-import { PageTitle, Card, SectionTitle } from "@/components/ui";
+import { PageTitle } from "@/components/ui";
+import { statusWord } from "@/lib/format";
 import { IconCheck } from "@/components/icons";
 
 export const dynamic = "force-dynamic";
@@ -12,19 +13,16 @@ const PLANS = [
     name: "Free",
     price: "$0",
     features: ["Unlimited raffles", "1 connected server", "Verifiable proofs", "Wallet collection"],
-    current: true,
   },
   {
     name: "Pro",
     price: "Coming soon",
-    features: ["Multiple servers", "Campaigns & quests", "Priority support", "Custom branding"],
-    current: false,
+    features: ["Multiple servers", "Campaigns and quests", "Priority support", "Custom branding"],
   },
   {
     name: "Scale",
     price: "Coming soon",
-    features: ["Unlimited servers", "API access", "SSO & audit exports", "Dedicated support"],
-    current: false,
+    features: ["Unlimited servers", "API access", "SSO and audit exports", "Dedicated support"],
   },
 ];
 
@@ -38,57 +36,48 @@ export default async function BillingPage({ params }: { params: { org: string } 
   }
   const sub = await prisma.subscription.findUnique({ where: { organizationId: org.id } });
 
+  const plan = statusWord(sub?.plan ?? "FREE");
+  const isYours = (name: string) => name === plan;
   return (
     <>
-      <PageTitle title="Billing" subtitle="Manage your plan and subscription." />
-
-      <Card className="mb-5">
-        <SectionTitle>Current plan</SectionTitle>
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-2xl font-semibold">{sub?.plan ?? "FREE"}</div>
-            <div className="text-sm text-kos-muted">Status: {sub?.status ?? "ACTIVE"}</div>
-          </div>
-          <span className="kos-badge border-emerald-400/30 text-emerald-500 dark:text-emerald-300/90">
-            active
-          </span>
-        </div>
-      </Card>
-
-      <div className="grid gap-4 md:grid-cols-3">
+      <PageTitle
+        title={`You’re on ${plan}`}
+        subtitle={
+          sub && sub.status !== "ACTIVE"
+            ? `Your plan is ${statusWord(sub.status).toLowerCase()}.`
+            : "Paid plans are on the way. Nothing you use today will cost you anything."
+        }
+      />
+      <div className="grid border-t border-kos-border md:grid-cols-3">
         {PLANS.map((p) => (
-          <div
+          <section
             key={p.name}
-            className={`kos-card p-5 ${p.current ? "ring-1 ring-kos-fg/30" : ""}`}
+            className="border-b border-kos-border py-7 md:border-b-0 md:border-l md:px-7 md:first:border-l-0 md:first:pl-0"
           >
-            <div className="flex items-center justify-between">
-              <div className="text-lg font-semibold">{p.name}</div>
-              {p.current ? (
-                <span className="kos-badge border-kos-border text-kos-muted">current</span>
-              ) : null}
-            </div>
-            <div className="mt-1 text-2xl font-bold">{p.price}</div>
-            <ul className="mt-4 space-y-2 text-sm">
+            <h2
+              className={`text-4xl font-semibold leading-none tracking-[-0.05em] ${isYours(p.name) ? "text-kos-primary" : ""}`}
+            >
+              {p.name}
+            </h2>
+            <p className="mt-2 text-[15px] text-kos-muted">
+              {isYours(p.name) ? "Your plan" : p.price}
+            </p>
+            <ul className="mt-6 space-y-2.5 text-[15px]">
               {p.features.map((f) => (
-                <li key={f} className="flex items-center gap-2 text-kos-muted">
-                  <IconCheck className="text-kos-fg" /> {f}
+                <li key={f} className="flex items-center gap-2.5">
+                  <IconCheck
+                    width={17}
+                    height={17}
+                    strokeWidth={2.5}
+                    className="shrink-0 text-kos-muted"
+                  />
+                  {f}
                 </li>
               ))}
             </ul>
-            <button
-              disabled
-              className="kos-btn mt-5 w-full cursor-not-allowed opacity-50"
-              title="Paid plans are coming soon"
-            >
-              {p.current ? "Your plan" : "Coming soon"}
-            </button>
-          </div>
+          </section>
         ))}
       </div>
-
-      <p className="mt-5 text-center text-xs text-kos-muted">
-        Paid plans and metered billing are on the way. You're on Free — enjoy KOS.
-      </p>
     </>
   );
 }

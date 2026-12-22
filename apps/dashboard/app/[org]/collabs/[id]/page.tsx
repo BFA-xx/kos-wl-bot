@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { CollabDetail } from "@/components/CollabDetail";
-import { Empty } from "@/components/ui";
+import { Loading } from "@/components/live/Handoff";
 
 export default function CollaborationDetailPage() {
   return (
-    <Suspense fallback={<Empty>Loading collaboration…</Empty>}>
+    <Suspense fallback={<Loading label="Loading collaboration" />}>
       <CollabDetail />
     </Suspense>
   );

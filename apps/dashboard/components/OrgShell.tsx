@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
 import { OrgProvider, type OrgClientContext } from "@/lib/org-context";
 import { OrgSidebarContent } from "./OrgSidebar";
-import { ThemeToggle } from "./ThemeToggle";
+import { KosLogo } from "./KosLogo";
+import { ThemePicker } from "./ThemePicker";
 import { AnnouncementBanner, type BannerItem } from "./AnnouncementBanner";
 import { IconMenu, IconClose, IconSearch, IconChevron } from "./icons";
+import { CommandMenu } from "./team/CommandMenu";
 import { NotificationsBell } from "./NotificationsBell";
+import { LiveColour } from "./live/LiveColour";
 
 export function OrgShell({
   ctx,
@@ -21,9 +23,8 @@ export function OrgShell({
 }) {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [q, setQ] = useState("");
-  const router = useRouter();
-  const pathname = usePathname();
+  const [searching, setSearching] = useState(false);
+  const [shortcut, setShortcut] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -34,86 +35,48 @@ export function OrgShell({
     };
   }, [open]);
 
-  function search(e: React.FormEvent) {
-    e.preventDefault();
-    const t = q.trim();
-    if (!t) return;
-    const n = t.replace(/^#/, "");
-
-    const jumps: Record<string, string> = {
-      dashboard: "dashboard",
-      home: "dashboard",
-      campaign: "campaigns",
-      campaigns: "campaigns",
-      raid: "raids",
-      raids: "raids",
-      collab: "collabs",
-      collabs: "collabs",
-      collaboration: "collabs",
-      collaborations: "collabs",
-      partner: "collabs",
-      partners: "collabs",
-      raffle: "raffles",
-      raffles: "raffles",
-      task: "tasks",
-      tasks: "tasks",
-      participant: "participants",
-      participants: "participants",
-      point: "points",
-      points: "points",
-      reward: "rewards",
-      rewards: "rewards",
-      wallet: "wallets",
-      wallets: "wallets",
-      analytic: "analytics",
-      analytics: "analytics",
-      report: "reports",
-      reports: "reports",
-      setting: "settings",
-      settings: "settings",
-      team: "team",
-      support: "support",
+  // ⌘K or Ctrl+K anywhere, and "/" when nothing is being typed.
+  useEffect(() => {
+    setShortcut(/Mac|iPhone|iPad/u.test(navigator.platform) ? "⌘K" : "Ctrl K");
+    const onKey = (event: KeyboardEvent) => {
+      const typing =
+        event.target instanceof HTMLElement &&
+        event.target.closest("input, textarea, select, [contenteditable]");
+      const command =
+        (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      const slash =
+        event.key === "/" &&
+        !typing &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        // The Collab Hub has a search of its own on this key.
+        !document.querySelector("[data-page-search]");
+      if (!command && !slash) return;
+      event.preventDefault();
+      setOpen(false);
+      setSearching((value) => (command ? !value : true));
     };
-    const jump = jumps[t.toLowerCase()];
-    if (jump) {
-      router.push(`/${ctx.slug}/${jump}`);
-    } else {
-      router.push(
-        pathname.startsWith(`/${ctx.slug}/collabs`)
-          ? `/${ctx.slug}/collabs?q=${encodeURIComponent(t)}`
-          : /^\d+$/.test(n)
-            ? `/${ctx.slug}/raffles/${n}`
-            : `/${ctx.slug}/raffles?q=${encodeURIComponent(t)}`,
-      );
-    }
-    setOpen(false);
-  }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <OrgProvider value={ctx}>
       <div className="min-h-screen">
+        <LiveColour src={ctx.logoUrl} name={ctx.name} level={0} />
         {/* Desktop sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-30 hidden border-r border-white/[0.08] bg-[#0A0A0A]/85 px-4 py-5 backdrop-blur-2xl transition-all duration-300 lg:block ${
+          className={`fixed inset-y-0 left-0 z-30 hidden border-r border-kos-border px-4 py-5 transition-all duration-300 lg:block ${
             collapsed ? "w-24" : "w-72"
           }`}
         >
-          <div className="mb-5 flex items-center justify-between gap-2">
-            {collapsed ? (
-              <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-violet-500 text-xs font-black text-white">
-                K
-              </div>
-            ) : (
-              <div>
-                <div className="text-sm font-semibold tracking-tight">KOS</div>
-                <div className="text-[11px] uppercase tracking-[0.22em] text-kos-muted">
-                  Command Center
-                </div>
-              </div>
-            )}
+          <div
+            className={`mb-5 flex items-center gap-3 ${collapsed ? "flex-col" : "justify-between pl-1"}`}
+          >
+            <KosLogo />
             <button
               onClick={() => setCollapsed((v) => !v)}
-              className="kos-btn hidden h-8 w-8 p-0 lg:inline-flex"
+              className="kos-focus hidden h-9 w-9 items-center justify-center rounded-lg text-kos-muted transition-colors hover:bg-white/[0.06] hover:text-kos-fg lg:inline-flex"
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
               <IconChevron
@@ -128,24 +91,17 @@ export function OrgShell({
         {open ? (
           <div className="fixed inset-0 z-50 lg:hidden">
             <div
-              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/60"
               onClick={() => setOpen(false)}
             />
-            <div className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-1rem))] flex-col border-r border-white/[0.08] bg-[#0A0A0A] px-4 py-4 shadow-2xl">
-              <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
-                <div>
-                  <div className="text-sm font-semibold tracking-tight">
-                    KOS
-                  </div>
-                  <div className="text-[10px] uppercase tracking-[0.22em] text-kos-muted">
-                    Command Center
-                  </div>
-                </div>
+            <div className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-1rem))] flex-col border-r border-kos-border bg-kos-bg px-4 py-4">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-kos-border pb-4">
+                <KosLogo />
                 <div className="flex items-center gap-1">
-                  <ThemeToggle />
+                  <ThemePicker />
                   <button
                     onClick={() => setOpen(false)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg"
+                    className="kos-focus flex h-11 w-11 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg"
                     aria-label="Close menu"
                   >
                     <IconClose />
@@ -163,41 +119,38 @@ export function OrgShell({
         <div
           className={`transition-all duration-300 ${collapsed ? "lg:pl-24" : "lg:pl-72"}`}
         >
-          <header className="sticky top-0 z-20 border-b border-white/[0.08] bg-[#0A0A0A]/70 backdrop-blur-2xl">
+          <header className="kos-bar sticky top-0 z-20 border-b border-kos-border">
             <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
               <button
                 onClick={() => setOpen(true)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg lg:hidden"
+                className="kos-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.05] hover:text-kos-fg lg:hidden"
                 aria-label="Open menu"
               >
                 <IconMenu />
               </button>
-              <form
-                onSubmit={search}
-                className="relative min-w-0 max-w-md flex-1"
+              <button
+                type="button"
+                onClick={() => setSearching(true)}
+                aria-haspopup="dialog"
+                className="kos-focus flex h-11 min-w-0 max-w-md flex-1 items-center gap-2.5 rounded-xl border border-kos-border bg-kos-panel px-3 text-left text-sm text-kos-muted transition-colors hover:border-white/25"
               >
-                <IconSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-kos-muted" />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search raffle #, project, raid, or jump…"
-                  className="kos-input h-10 pl-9"
-                />
-                <span className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-white/[0.08] px-1.5 py-0.5 text-[10px] text-kos-muted sm:block">
-                  /
-                </span>
-              </form>
+                <IconSearch className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">Search</span>
+                <kbd className="hidden font-sans text-xs sm:block">
+                  {shortcut}
+                </kbd>
+              </button>
               <div className="ml-auto flex items-center gap-2">
                 <NotificationsBell />
                 <Link
                   href="/me"
                   className="kos-btn hidden h-10 px-3 text-xs sm:inline-flex"
                 >
-                  My profile
+                  Member view
                 </Link>
                 <Link
-                  href="/me"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.10] bg-white/[0.04] text-[11px] font-bold text-kos-fg transition-colors hover:border-white/[0.18] hover:bg-white/[0.07]"
+                  href="/me/profile"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-kos-border bg-kos-card text-xs font-semibold text-kos-fg transition-colors hover:border-white/25"
                   aria-label="Open My KOS profile"
                   title="My KOS profile"
                 >
@@ -213,7 +166,7 @@ export function OrgShell({
                   )}
                 </Link>
                 <div className="hidden sm:block">
-                  <ThemeToggle />
+                  <ThemePicker />
                 </div>
               </div>
             </div>
@@ -224,6 +177,7 @@ export function OrgShell({
             <div className="kos-fade">{children}</div>
           </main>
         </div>
+        {searching ? <CommandMenu onClose={() => setSearching(false)} /> : null}
       </div>
     </OrgProvider>
   );

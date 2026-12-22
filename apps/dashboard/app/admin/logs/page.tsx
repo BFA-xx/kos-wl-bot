@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { PageTitle, Card, SectionTitle } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { LogsView } from "@/components/admin/LogsView";
+import { PageTitle } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,60 +22,22 @@ export default async function AdminLogsPage() {
     <>
       <PageTitle
         title="Logs"
-        subtitle="Platform audit trail and bot activity."
+        subtitle="The last 100 things teams did, and the last 100 the bot did."
       />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <SectionTitle>Organization audit log</SectionTitle>
-          <div className="max-h-[520px] space-y-1.5 overflow-y-auto">
-            {audit.length === 0 ? (
-              <p className="text-sm text-kos-muted">No audit entries yet.</p>
-            ) : (
-              audit.map((a) => (
-                <div
-                  key={a.id}
-                  className="rounded-lg border border-kos-border/60 bg-kos-panel/40 px-3 py-2 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="font-medium">{a.action}</span>
-                    <span className="text-kos-muted">
-                      {fmtDate(a.createdAt)}
-                    </span>
-                  </div>
-                  <div className="text-kos-muted">
-                    {a.organization.name} · actor {a.actorId ?? "system"}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-
-        <Card>
-          <SectionTitle>Bot activity</SectionTitle>
-          <div className="max-h-[520px] space-y-1.5 overflow-y-auto">
-            {botLogs.length === 0 ? (
-              <p className="text-sm text-kos-muted">No bot logs yet.</p>
-            ) : (
-              botLogs.map((l) => (
-                <div
-                  key={l.id}
-                  className="rounded-lg border border-kos-border/60 bg-kos-panel/40 px-3 py-2 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    <span className="font-medium">{l.action}</span>
-                    <span className="text-kos-muted">
-                      {fmtDate(l.createdAt)}
-                    </span>
-                  </div>
-                  <div className="truncate text-kos-muted">{l.message}</div>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-      </div>
+      <LogsView
+        teams={audit.map((row) => ({
+          id: row.id,
+          action: row.action,
+          detail: `${row.organization.name}, ${row.actorId ? `by ${row.actorId}` : "by KOS itself"}`,
+          at: row.createdAt.toISOString(),
+        }))}
+        bot={botLogs.map((row) => ({
+          id: String(row.id),
+          action: row.action,
+          detail: row.message ?? "",
+          at: row.createdAt.toISOString(),
+        }))}
+      />
     </>
   );
 }

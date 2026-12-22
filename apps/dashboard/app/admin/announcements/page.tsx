@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { PageTitle, Card } from "@/components/ui";
+import { PageTitle } from "@/components/ui";
 import { AnnouncementsManager } from "@/components/admin/AnnouncementsManager";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +15,7 @@ export default async function AdminAnnouncementsPage() {
 
   return (
     <>
-      <PageTitle title="Announcements" subtitle="Broadcast to all orgs or target a single one." />
-      <Card>
+      <PageTitle title="Announcements" subtitle="A line at the top of the dashboard, for every team or just one." />
         <AnnouncementsManager
           orgs={orgs}
           initial={items.map((a) => ({
@@ -29,7 +28,6 @@ export default async function AdminAnnouncementsPage() {
             createdAt: a.createdAt.toISOString(),
           }))}
         />
-      </Card>
     </>
   );
 }

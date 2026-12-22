@@ -2,30 +2,33 @@
 
 import useSWR from "swr";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
-import {
-  Empty,
-  PageTitle,
-  SectionTitle,
-  StatCard,
-  TableShell,
-} from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { Face } from "@/components/Face";
+import { Empty, Figures, PageTitle, Said, SectionTitle } from "@/components/ui";
+import { ago, plural, signed } from "@/lib/format";
+import { Loading } from "@/components/live/Handoff";
+import { Rolling } from "@/components/live/Rolling";
+import { useMore } from "@/components/live/useMore";
+import { WorkButton } from "@/components/live/WorkButton";
+import { useNow } from "@/components/member/useMemberRaffles";
+import { Field } from "@/components/team/BuilderFields";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
+
+interface Ranked {
+  rank: number;
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  points: number;
+  events: number;
+}
 
 interface PointsData {
   totalPoints: number;
   eventCount: number;
-  leaderboard: {
-    rank: number;
-    userId: string;
-    name: string;
-    avatarUrl: string | null;
-    points: number;
-    events: number;
-  }[];
+  leaderboard: Ranked[];
   recent: {
     id: string;
     userId: string;
@@ -53,10 +56,10 @@ export default function PointsPage() {
     <>
       <PageTitle
         title="Points"
-        subtitle="A live ledger of member points earned from verified tasks. Campaigns and rewards build on this balance."
+        subtitle="Members earn points for tasks you can check, and spend them on rewards."
         action={
-          <Link href={`/${org}/rewards`} className="kos-btn-primary">
-            Manage rewards
+          <Link href={`/${org}/rewards`} className="kos-btn kos-focus min-h-11">
+            Open rewards
           </Link>
         }
       />
@@ -65,113 +68,18 @@ export default function PointsPage() {
         <Empty>{data.error}</Empty>
       ) : (
         <>
-          <div className="mb-6 grid gap-3 sm:grid-cols-3">
-            <StatCard
-              accent
-              label="Total points"
-              value={data?.totalPoints ?? "—"}
-            />
-            <StatCard label="Award events" value={data?.eventCount ?? "—"} />
-            <StatCard
-              label="Members ranked"
-              value={data?.leaderboard.length ?? "—"}
-            />
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-[1fr_24rem]">
-            <div>
-              <SectionTitle>Leaderboard</SectionTitle>
-              {!data ? (
-                <Empty>Loading points…</Empty>
-              ) : data.leaderboard.length === 0 ? (
-                <Empty>
-                  No points have been awarded yet. Add points to tasks and let
-                  members verify them.
-                </Empty>
-              ) : (
-                <TableShell>
-                  <table className="kos-table">
-                    <thead>
-                      <tr>
-                        <th>Rank</th>
-                        <th>Member</th>
-                        <th className="text-right">Points</th>
-                        <th className="text-right">Events</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.leaderboard.map((row) => (
-                        <tr key={row.userId}>
-                          <td className="text-kos-muted">#{row.rank}</td>
-                          <td>
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Avatar name={row.name} src={row.avatarUrl} />
-                              <Link
-                                href={`/${org}/participants/${row.userId}`}
-                                className="min-w-0 hover:text-blue-300"
-                              >
-                                <span className="block truncate font-medium">
-                                  {row.name}
-                                </span>
-                                <span className="block truncate text-[10px] text-kos-muted">
-                                  {row.userId}
-                                </span>
-                              </Link>
-                            </div>
-                          </td>
-                          <td className="text-right font-semibold">
-                            {row.points}
-                          </td>
-                          <td className="text-right text-kos-muted">
-                            {row.events}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </TableShell>
-              )}
-            </div>
-
-            <div>
-              <PointsChannelCard org={org} data={data} mutate={mutate} />
-
-              <SectionTitle>Recent awards</SectionTitle>
-              {!data ? (
-                <Empty>Loading…</Empty>
-              ) : data.recent.length === 0 ? (
-                <Empty>No award events yet.</Empty>
-              ) : (
-                <div className="grid gap-2">
-                  {data.recent.map((row) => (
-                    <div
-                      key={row.id}
-                      className="kos-card flex items-center gap-3 p-3"
-                    >
-                      <Avatar name={row.name} src={row.avatarUrl} />
-                      <Link
-                        href={`/${org}/participants/${row.userId}`}
-                        className="min-w-0 flex-1 hover:text-blue-300"
-                      >
-                        <div className="truncate text-sm font-medium">
-                          {row.name}
-                        </div>
-                        <div className="truncate text-xs text-kos-muted">
-                          {row.reason}
-                        </div>
-                      </Link>
-                      <div className="shrink-0 text-right">
-                        <div className="text-sm font-semibold text-emerald-400">
-                          +{row.delta}
-                        </div>
-                        <div className="text-[10px] text-kos-muted">
-                          {fmtDate(row.createdAt)}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+          <Figures
+            items={[
+              { label: "Points held", value: data?.totalPoints },
+              { label: "Awards", value: data?.eventCount },
+              { label: "Members ranked", value: data?.leaderboard.length },
+            ]}
+          />
+          <div className="grid gap-x-14 gap-y-12 xl:grid-cols-[1.35fr_1fr]">
+            <Leaderboard org={org} people={data?.leaderboard} />
+            <div className="min-w-0 space-y-10">
+              <Recent org={org} awards={data?.recent} />
+              <PointsChannel org={org} data={data} mutate={mutate} />
             </div>
           </div>
         </>
@@ -180,7 +88,157 @@ export default function PointsPage() {
   );
 }
 
-function PointsChannelCard({
+function Leaderboard({ org, people }: { org: string; people?: Ranked[] }) {
+  const top = people?.slice(0, 3) ?? [];
+  const { shown, more } = useMore(people?.slice(3) ?? [], 12);
+  const most = Math.max(1, people?.[0]?.points ?? 1);
+  return (
+    <section className="min-w-0">
+      <SectionTitle>Leaderboard</SectionTitle>
+      {!people ? (
+        <Loading label="Loading points" rows={7} />
+      ) : people.length === 0 ? (
+        <Empty
+          action={
+            <Link href={`/${org}/tasks`} className="kos-btn">
+              Open tasks
+            </Link>
+          }
+        >
+          Nobody has points yet. Give a task some points and members earn them
+          when it’s checked.
+        </Empty>
+      ) : (
+        <>
+          <ol className="grid grid-cols-3 gap-4 pb-7 pt-2 sm:gap-6">
+            {top.map((person) => (
+              <li key={person.userId} className="min-w-0">
+                <Link
+                  href={`/${org}/participants/${person.userId}`}
+                  className="kos-focus group block rounded-xl"
+                >
+                  <Face
+                    name={person.name}
+                    src={person.avatarUrl}
+                    className={`transition-transform duration-300 group-hover:-translate-y-1 ${person.rank === 1 ? "h-20 w-20 sm:h-28 sm:w-28" : "mt-4 h-16 w-16 sm:mt-8 sm:h-20 sm:w-20"}`}
+                  />
+                  <span className="mt-3 block truncate font-semibold underline-offset-4 group-hover:underline">
+                    {person.name}
+                  </span>
+                  <span
+                    className={`block font-semibold leading-tight tracking-[-0.04em] ${person.rank === 1 ? "text-3xl text-kos-primary sm:text-4xl" : "text-2xl"}`}
+                  >
+                    <Rolling value={person.points} />
+                  </span>
+                  <span className="block text-sm text-kos-muted">
+                    {["1st", "2nd", "3rd"][person.rank - 1]}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+          {shown.length > 0 ? (
+            <ol className="divide-y divide-kos-border border-t border-kos-border">
+              {shown.map((person) => (
+                <li key={person.userId}>
+                  <Link
+                    href={`/${org}/participants/${person.userId}`}
+                    className="kos-focus group flex min-h-16 items-center gap-3.5 rounded-xl py-2"
+                  >
+                    <span className="w-6 shrink-0 text-right text-[15px] tabular-nums text-kos-muted">
+                      {person.rank}
+                    </span>
+                    <Face name={person.name} src={person.avatarUrl} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium underline-offset-4 group-hover:underline">
+                        {person.name}
+                      </span>
+                      <span className="block text-sm text-kos-muted">
+                        {plural(person.events, "award")}
+                      </span>
+                    </span>
+                    <span
+                      aria-hidden
+                      className="kos-share hidden w-28 shrink-0 sm:block"
+                      style={
+                        {
+                          "--share": `${Math.max(2, (person.points / most) * 100)}%`,
+                        } as CSSProperties
+                      }
+                    >
+                      <span />
+                    </span>
+                    <span className="w-16 shrink-0 text-right text-lg font-semibold tabular-nums tracking-[-0.02em]">
+                      {person.points.toLocaleString("en-US")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {more}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Recent({
+  org,
+  awards,
+}: {
+  org: string;
+  awards?: PointsData["recent"];
+}) {
+  const now = useNow(30_000);
+  const { shown, more } = useMore(awards ?? [], 8);
+  return (
+    <section>
+      <SectionTitle>Latest</SectionTitle>
+      {!awards ? (
+        <Loading label="Loading awards" />
+      ) : awards.length === 0 ? (
+        <Empty>No points have moved yet.</Empty>
+      ) : (
+        <>
+          <ul className="divide-y divide-kos-border border-t border-kos-border">
+            {shown.map((award) => (
+              <li key={award.id}>
+                <Link
+                  href={`/${org}/participants/${award.userId}`}
+                  className="kos-focus group flex min-h-16 items-center gap-3.5 rounded-xl py-2"
+                >
+                  <Face name={award.name} src={award.avatarUrl} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium underline-offset-4 group-hover:underline">
+                      {award.name}
+                    </span>
+                    <span className="block truncate text-sm text-kos-muted">
+                      {award.reason}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span
+                      className={`block text-lg font-semibold tabular-nums tracking-[-0.02em] ${award.delta < 0 ? "text-kos-muted" : "text-kos-ok"}`}
+                    >
+                      {signed(award.delta)}
+                    </span>
+                    <span className="block text-sm text-kos-muted">
+                      {now === null ? "" : ago(award.createdAt, now)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {more}
+        </>
+      )}
+    </section>
+  );
+}
+
+function PointsChannel({
   org,
   data,
   mutate,
@@ -198,6 +256,7 @@ function PointsChannelCard({
   );
   const [channelId, setChannelId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState<boolean | undefined>();
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
@@ -217,78 +276,80 @@ function PointsChannelCard({
       body: JSON.stringify({ guildId: current.id, pointsChannelId: channelId }),
     });
     const body = await res.json().catch(() => ({}));
+    setFailed(!res.ok);
     setSaving(false);
-    setMsg(
-      res.ok
-        ? "Points channel saved."
-        : body.error || "Could not save channel.",
-    );
+    setMsg(res.ok ? "Saved." : body.error || "Couldn’t save the channel.");
     if (res.ok) mutate();
   }
 
+  if (!data) return null;
   return (
-    <div className="kos-card mb-5 p-4">
-      <SectionTitle>Points channel</SectionTitle>
+    <section className="border-t border-kos-border pt-6">
+      <SectionTitle>Where updates are posted</SectionTitle>
       {guilds.length === 0 ? (
-        <p className="text-sm text-kos-muted">
-          Connect a Discord server before hosting points in a channel.
-        </p>
+        <Empty
+          action={
+            <Link href={`/${org}/settings#servers`} className="kos-btn">
+              Open settings
+            </Link>
+          }
+        >
+          Connect a Discord server first, then pick a channel for points.
+        </Empty>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {guilds.length > 1 ? (
-            <select
-              className="kos-input"
-              value={guildId}
-              onChange={(e) => setGuildId(e.target.value)}
-            >
-              {guilds.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </select>
+            <Field label="Server">
+              {(id) => (
+                <select
+                  id={id}
+                  className="kos-input min-h-11"
+                  value={guildId}
+                  onChange={(e) => setGuildId(e.target.value)}
+                >
+                  {guilds.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           ) : null}
-          <select
-            className="kos-input"
-            value={channelId}
-            onChange={(e) => setChannelId(e.target.value)}
+          <Field
+            label="Channel"
+            hint="New points, claimed rewards and /points panel go here."
           >
-            <option value="">No points channel</option>
-            {(meta?.channels ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.name}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs leading-5 text-kos-muted">
-            KOS posts task awards, reward redemptions, and `/points panel`
-            updates here.
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              className="kos-btn-primary text-xs"
+            {(id) => (
+              <select
+                id={id}
+                className="kos-input min-h-11"
+                value={channelId}
+                onChange={(e) => setChannelId(e.target.value)}
+              >
+                <option value="">Don’t post</option>
+                {(meta?.channels ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    #{c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <WorkButton
+              busy={saving}
+              failed={failed}
+              busyLabel="Saving…"
+              className="kos-btn-primary min-h-11"
               onClick={save}
-              disabled={saving}
             >
-              {saving ? "Saving…" : "Save channel"}
-            </button>
-            {msg ? <span className="text-xs text-kos-muted">{msg}</span> : null}
+              Save channel
+            </WorkButton>
+            {msg ? <Said bad={failed}>{msg}</Said> : null}
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Avatar({ name, src }: { name: string; src: string | null }) {
-  return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/[0.06] text-[10px] font-bold">
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="h-full w-full object-cover" />
-      ) : (
-        name.slice(0, 2).toUpperCase()
-      )}
-    </span>
+    </section>
   );
 }

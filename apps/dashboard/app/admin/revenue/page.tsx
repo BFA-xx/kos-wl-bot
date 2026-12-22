@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { PageTitle, StatCard, Card, SectionTitle } from "@/components/ui";
+import { AmountBars } from "@/components/admin/AmountBars";
+import { Figures, PageTitle, SectionTitle } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,31 +26,33 @@ export default async function AdminRevenuePage() {
 
   return (
     <>
-      <PageTitle title="Revenue" subtitle="Subscription overview (placeholder pricing)." />
+      <PageTitle
+        title="Revenue"
+        subtitle="A guess, not money received. Nobody is charged yet, and these prices are placeholders."
+      />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard accent label="Est. MRR" value={`$${mrr.toLocaleString()}`} hint="active subscriptions" />
-        <StatCard label="Free" value={byPlan.FREE} />
-        <StatCard label="Pro" value={byPlan.PRO} />
-        <StatCard label="Scale" value={byPlan.SCALE} />
-      </div>
+      <Figures
+        items={[
+          {
+            label: "If they paid, a month",
+            value: `$${mrr.toLocaleString("en-US")}`,
+          },
+          { label: "Free", value: byPlan.FREE },
+          { label: "Pro", value: byPlan.PRO },
+          { label: "Scale", value: byPlan.SCALE },
+        ]}
+      />
 
-      <Card>
-        <SectionTitle>Plans</SectionTitle>
-        <div className="space-y-2 text-sm">
-          {Object.entries(PRICE).map(([plan, price]) => (
-            <div key={plan} className="flex items-center justify-between rounded-xl border border-kos-border bg-kos-panel/50 px-4 py-3">
-              <span className="font-medium">{plan}</span>
-              <span className="text-kos-muted">
-                {byPlan[plan] ?? 0} orgs · ${price}/mo
-              </span>
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-xs text-kos-muted">
-          Real billing (Stripe) isn't wired yet — figures use placeholder pricing.
-        </p>
-      </Card>
+      <section className="max-w-3xl">
+        <SectionTitle>Communities on each plan</SectionTitle>
+        <AmountBars
+          rows={Object.entries(PRICE).map(([plan, price]) => ({
+            name: plan.charAt(0) + plan.slice(1).toLowerCase(),
+            about: price === 0 ? "No charge" : `$${price} a month`,
+            value: byPlan[plan] ?? 0,
+          }))}
+        />
+      </section>
     </>
   );
 }

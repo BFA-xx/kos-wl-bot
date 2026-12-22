@@ -328,7 +328,7 @@ export async function evaluateWebGates(
       ok: false,
       reason:
         telegram.reasons[0] ?? "Telegram eligibility could not be verified.",
-      url: "/me",
+      url: "/me/profile",
     });
   }
 

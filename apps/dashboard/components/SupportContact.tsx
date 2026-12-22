@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { CopyText } from "@/components/live/CopyText";
 
 const EMAIL = "Theonlyrealoutis@gmail.com";
 const GMAIL = `https://mail.google.com/mail/?view=cm&fs=1&to=${EMAIL}&su=${encodeURIComponent(
@@ -8,31 +8,33 @@ const GMAIL = `https://mail.google.com/mail/?view=cm&fs=1&to=${EMAIL}&su=${encod
 )}`;
 
 export function SupportContact() {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(EMAIL);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* ignore */
-    }
-  }
-
   return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      {/* Gmail compose opens reliably in the browser (mailto can no-op with no
-          desktop mail client). */}
-      <a href={GMAIL} target="_blank" rel="noreferrer" className="kos-btn-primary">
-        Email support
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* Gmail opens reliably in the browser; mailto does nothing without a
+          mail app. */}
+      <a
+        href={GMAIL}
+        target="_blank"
+        rel="noreferrer"
+        className="kos-btn-primary min-h-11"
+      >
+        Write an email
       </a>
-      <button onClick={copy} className="kos-btn">
-        {copied ? "Copied ✓" : `Copy ${EMAIL}`}
-      </button>
-      <a href="https://x.com/Tosincrypt" target="_blank" rel="noreferrer" className="kos-btn">
-        DM @Tosincrypt on X ↗
+      <a
+        href="https://x.com/Tosincrypt"
+        target="_blank"
+        rel="noreferrer"
+        className="kos-btn min-h-11"
+      >
+        Message @Tosincrypt on X
       </a>
+      <CopyText
+        text={EMAIL}
+        label={`Copy ${EMAIL}`}
+        className="min-h-11 px-2 text-[15px] font-medium underline-offset-4 hover:underline"
+      >
+        {EMAIL}
+      </CopyText>
     </div>
   );
 }

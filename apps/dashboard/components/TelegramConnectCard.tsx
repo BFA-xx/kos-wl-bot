@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { WorkButton } from "@/components/live/WorkButton";
+import { AccountRow } from "@/components/member/AccountRow";
+import { Said } from "@/components/ui";
 
 export function TelegramConnectCard({
   linked,
@@ -25,60 +29,62 @@ export function TelegramConnectCard({
     const body = await response.json().catch(() => ({}));
     setBusy(false);
     if (!response.ok || !body.url) {
-      setMessage(body.error ?? "Telegram linking could not be started.");
+      setMessage(body.error ?? "Couldn’t open Telegram. Try again.");
       return;
     }
     window.location.assign(body.url);
   }
 
   async function unlink() {
-    if (!confirm("Unlink this Telegram account from KOS?")) return;
+    const yes = await confirmHold({
+      title: "Disconnect Telegram?",
+      body: "You can connect it again at any time.",
+      action: "disconnect",
+      danger: false,
+    });
+    if (!yes) return;
     setBusy(true);
     const response = await fetch("/api/me/connections/telegram", {
       method: "DELETE",
     });
     setBusy(false);
     if (!response.ok) {
-      setMessage("Telegram could not be unlinked.");
+      setMessage("Couldn’t disconnect Telegram. Try again.");
       return;
     }
     router.refresh();
   }
 
   return (
-    <div className="kos-card p-5">
-      <div className="flex flex-col items-stretch justify-between gap-3 min-[440px]:flex-row min-[440px]:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#229ED9]/30 bg-[#229ED9]/10 text-sm font-black text-[#7dd3fc]">
-            TG
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold">Telegram</div>
-            {linked ? (
-              <div className="truncate text-sm text-kos-muted">
-                {linked.handle
-                  ? `@${linked.handle}`
-                  : linked.displayName || "Connected"}
-                <span className="ml-2 text-[11px] text-kos-muted/70">
-                  linked {linked.since}
-                </span>
-              </div>
-            ) : (
-              <div className="text-sm text-kos-muted">
-                Connect for Telegram raffle entry and community activities.
-              </div>
-            )}
-          </div>
-        </div>
-        <button
-          onClick={linked ? unlink : connect}
-          disabled={busy}
-          className={`${linked ? "kos-btn" : "kos-btn-primary"} w-full whitespace-nowrap text-xs min-[440px]:w-auto`}
-        >
-          {busy ? "Working..." : linked ? "Unlink" : "Connect Telegram"}
-        </button>
-      </div>
-      {message ? <p className="mt-3 text-sm text-red-400">{message}</p> : null}
-    </div>
+    <AccountRow
+      mark={
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M21.6 3.2 2.9 10.4c-1 .4-1 1.7 0 2l4.7 1.5 1.8 5.6c.3.8 1.3 1 1.9.4l2.6-2.5 4.8 3.5c.7.5 1.6.1 1.8-.7L23.4 4.6c.2-1-.8-1.8-1.8-1.4ZM9.6 13.6l8.2-6.3c.3-.2.6.2.4.4l-6.7 6.6-.3 3Z" />
+        </svg>
+      }
+      name="Telegram"
+      detail={
+        linked
+          ? `${linked.handle ? `@${linked.handle}` : linked.displayName || "Connected"}, since ${linked.since}`
+          : "To enter raffles and earn KOS points there"
+      }
+      below={
+        message ? (
+          <p className="mt-2">
+            <Said bad>{message}</Said>
+          </p>
+        ) : null
+      }
+    >
+      <WorkButton
+        type="button"
+        busy={busy}
+        busyLabel="Working…"
+        onClick={linked ? unlink : connect}
+        className={`${linked ? "kos-btn" : "kos-btn-primary"} min-h-11 shrink-0`}
+      >
+        {linked ? "Disconnect" : "Connect"}
+      </WorkButton>
+    </AccountRow>
   );
 }

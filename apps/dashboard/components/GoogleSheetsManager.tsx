@@ -5,6 +5,14 @@ import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { useCan, useOrg } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
+import { Face } from "@/components/Face";
+import { Empty, Said } from "@/components/ui";
+import { ago } from "@/lib/format";
+import { Loading } from "@/components/live/Handoff";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { RowMenu } from "@/components/live/RowMenu";
+import { WorkButton } from "@/components/live/WorkButton";
+import { Field } from "@/components/team/BuilderFields";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -19,20 +27,17 @@ interface GoogleStatus {
 }
 
 const CALLBACK_MESSAGES: Record<string, string> = {
-  connected: "Google account connected.",
-  cancelled: "Google sign-in was cancelled.",
+  connected: "Your Google account is connected.",
+  cancelled: "You closed the Google sign-in, so nothing was connected.",
   missing_scope:
-    "Google signed you in but did not grant permission to create files, so no sheet could be built. Connect again and tick the Google Drive permission — and check drive.file is listed under Data Access in the Cloud console.",
-  invalid_state:
-    "That sign-in link expired before it came back. Start the connection again.",
-  no_code: "Google did not return an authorization code.",
+    "Google signed you in, but we weren’t allowed to create files. Connect again and tick the Google Drive box. If there is no box, the drive.file permission is missing under Data Access in the Google Cloud console.",
+  invalid_state: "That sign-in took too long. Start again.",
+  no_code: "Google didn’t finish the sign-in. Start again.",
   exchange_failed:
-    "Google rejected the sign-in. If you have connected before, remove KOS Raffles from your Google account's third-party access and try again.",
-  forbidden:
-    "You do not have permission to change this organization's settings.",
-  not_configured:
-    "Google Sheets is not configured on this server — GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are unset.",
-  error: "Something went wrong connecting Google.",
+    "Google said no. If you connected before, remove KOS Raffles under third-party access in your Google account and try again.",
+  forbidden: "You’re not allowed to change this team’s settings.",
+  not_configured: "Google Sheets isn’t set up on this site yet.",
+  error: "Something went wrong with Google. Try again.",
 };
 
 /**
@@ -51,6 +56,7 @@ export function GoogleSheetsManager() {
   const [editors, setEditors] = useState("");
   const [busy, setBusy] = useState<"save" | "disconnect" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [failed, setFailed] = useState<boolean | undefined>();
 
   const connection = data?.connection ?? null;
 
@@ -60,7 +66,9 @@ export function GoogleSheetsManager() {
 
   useEffect(() => {
     const status = searchParams?.get("google");
-    if (status) setMsg(CALLBACK_MESSAGES[status] ?? CALLBACK_MESSAGES.error!);
+    if (!status) return;
+    setFailed(status !== "connected");
+    setMsg(CALLBACK_MESSAGES[status] ?? CALLBACK_MESSAGES.error!);
   }, [searchParams]);
 
   async function saveEditors() {
@@ -77,133 +85,131 @@ export function GoogleSheetsManager() {
       }),
     });
     const body = await res.json().catch(() => ({}));
+    setFailed(!res.ok);
     setBusy(null);
-    setMsg(
-      res.ok ? "Editors saved." : (body.error ?? "Couldn't save editors."),
-    );
+    setMsg(res.ok ? "Saved." : (body.error ?? "Couldn’t save that."));
     if (res.ok) void mutate();
   }
 
   async function disconnect() {
-    if (
-      !confirm(
-        "Disconnect Google? Sheets already created stay in that account's Drive and keep working, but no new ones can be created until you reconnect.",
-      )
-    ) {
-      return;
-    }
+    const yes = await confirmHold({
+      title: "Disconnect Google?",
+      body: "Sheets you already have stay in that account’s Drive and keep working. New ones need a connected account.",
+      action: "disconnect",
+    });
+    if (!yes) return;
     setBusy("disconnect");
     setMsg(null);
     const res = await fetch(`/api/${slug}/integrations/google`, {
       method: "DELETE",
     });
     setBusy(null);
-    setMsg(res.ok ? "Google disconnected." : "Couldn't disconnect.");
+    setFailed(!res.ok);
+    setMsg(res.ok ? "Google is disconnected." : "Couldn’t disconnect it.");
     void mutate();
   }
 
-  if (!data) {
-    return <p className="text-sm text-kos-muted">Loading…</p>;
-  }
-
-  if (!data.configured) {
+  if (!data) return <Loading label="Loading Google Sheets" rows={1} />;
+  if (!data.configured)
     return (
-      <p className="text-sm text-kos-muted">
-        Google Sheets is not configured on this server. Set{" "}
-        <code className="text-kos-text">GOOGLE_CLIENT_ID</code> and{" "}
-        <code className="text-kos-text">GOOGLE_CLIENT_SECRET</code>, then
-        redeploy.
-      </p>
+      <Empty>
+        Google Sheets isn’t set up on this site yet. It needs GOOGLE_CLIENT_ID
+        and GOOGLE_CLIENT_SECRET on the server.
+      </Empty>
     );
-  }
 
+  const connect = `/api/${slug}/integrations/google/start`;
   return (
-    <div className="space-y-4">
-      <p className="text-sm leading-6 text-kos-muted">
-        Winner lists open as a Google Sheet instead of downloading. Sheets are
-        created in the connected account&apos;s Drive, so that account keeps
-        ownership. Anyone with the link can view; only the accounts below can
-        edit.
-      </p>
-
-      {connection && !connection.hasDriveAccess ? (
-        <p className="rounded-2xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-3 text-sm leading-6 text-amber-200">
-          <strong>{connection.email}</strong> is signed in but did not grant
-          permission to create files, so winner sheets cannot be built. Click
-          Reconnect and tick the Google Drive permission on the consent screen.
-        </p>
-      ) : null}
-
+    <div className="max-w-3xl space-y-7">
       {connection ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <div className="min-w-0">
-            <div className="truncate font-medium">{connection.email}</div>
-            <div className="mt-1 text-xs text-kos-muted">
-              Connected {new Date(connection.connectedAt).toLocaleString()}
-            </div>
+        <div className="flex items-center gap-3.5 border-y border-kos-border py-3">
+          <Face name={connection.email} className="h-11 w-11" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{connection.email}</p>
+            <p className="text-sm text-kos-muted">
+              Connected {ago(connection.connectedAt, Date.now())}
+            </p>
           </div>
           {canEdit ? (
-            <div className="flex shrink-0 gap-2">
-              <a
-                className="kos-btn"
-                href={`/api/${slug}/integrations/google/start`}
-              >
-                Reconnect
-              </a>
-              <button
-                className="kos-btn"
-                onClick={disconnect}
-                disabled={busy !== null}
-              >
-                {busy === "disconnect" ? "Disconnecting…" : "Disconnect"}
-              </button>
-            </div>
+            <RowMenu
+              label="Actions for the Google account"
+              items={[
+                { label: "Connect again", href: connect, download: true },
+                {
+                  label: "Disconnect",
+                  danger: true,
+                  disabled: busy !== null,
+                  onSelect: () => void disconnect(),
+                },
+              ]}
+            />
           ) : null}
         </div>
       ) : canEdit ? (
         <a
-          className="kos-btn-primary inline-flex"
-          href={`/api/${slug}/integrations/google/start`}
+          className="kos-btn-primary inline-flex min-h-11"
+          data-magnetic
+          href={connect}
         >
-          Connect Google account
+          Connect a Google account
         </a>
       ) : (
-        <p className="text-sm text-kos-muted">
+        <Empty>
           No Google account is connected. An admin can connect one here.
-        </p>
+        </Empty>
       )}
 
-      {connection ? (
+      {connection && !connection.hasDriveAccess ? (
         <div>
-          <label className="kos-label" htmlFor="google-editors">
-            Google accounts that can edit (one per line)
-          </label>
-          <textarea
-            id="google-editors"
-            className="kos-input min-h-[110px] font-mono text-xs"
-            placeholder={"teammate@gmail.com\npartner@project.xyz"}
-            value={editors}
-            disabled={!canEdit}
-            onChange={(event) => setEditors(event.target.value)}
-          />
-          <p className="mt-2 text-xs leading-5 text-kos-muted">
-            These must be Google accounts — a Gmail address, or a Workspace
-            address. Editors are applied when a sheet is created or rewritten,
-            so add people before you hand a link over.
+          <p className="max-w-xl text-[15px] text-kos-warn">
+            We’re not allowed to create files in this account yet, so there are
+            no sheets. Connect it again and tick the Google Drive box.
           </p>
           {canEdit ? (
-            <button
-              className="kos-btn mt-2"
-              onClick={saveEditors}
-              disabled={busy !== null}
-            >
-              {busy === "save" ? "Saving…" : "Save editors"}
-            </button>
+            <a className="kos-btn mt-3 min-h-11" href={connect}>
+              Connect again
+            </a>
           ) : null}
         </div>
       ) : null}
 
-      {msg ? <p className="text-sm text-kos-muted">{msg}</p> : null}
+      {connection ? (
+        <div>
+          <Field
+            label="Who can edit the sheets"
+            hint="One Google address on each line. Add people before you share a sheet: it takes effect when a sheet is made or refreshed."
+          >
+            {(id) => (
+              <textarea
+                id={id}
+                className="kos-input min-h-28"
+                placeholder={"teammate@gmail.com\npartner@project.xyz"}
+                value={editors}
+                disabled={!canEdit}
+                onChange={(event) => setEditors(event.target.value)}
+              />
+            )}
+          </Field>
+          {canEdit ? (
+            <WorkButton
+              busy={busy === "save"}
+              failed={failed}
+              busyLabel="Saving…"
+              className="kos-btn-primary mt-4 min-h-11"
+              onClick={saveEditors}
+              disabled={busy !== null}
+            >
+              Save
+            </WorkButton>
+          ) : null}
+        </div>
+      ) : null}
+
+      {msg ? (
+        <p>
+          <Said bad={failed}>{msg}</Said>
+        </p>
+      ) : null}
     </div>
   );
 }

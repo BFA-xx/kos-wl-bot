@@ -231,7 +231,12 @@ export async function linkTelegramAccount(
       {
         reply_markup: {
           inline_keyboard: [
-            [{ text: "Open KOS profile", url: `${dashboardOrigin()}/me` }],
+            [
+              {
+                text: "Open KOS profile",
+                url: `${dashboardOrigin()}/me/profile`,
+              },
+            ],
           ],
         },
       },

@@ -2,13 +2,21 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { Reveal } from "@/components/live/Reveal";
+import { RowMenu } from "@/components/live/RowMenu";
+import { WorkButton } from "@/components/live/WorkButton";
+import { Field } from "@/components/team/BuilderFields";
+import { Said } from "@/components/ui";
 
 export function UserAdminToggle({
   id,
+  name,
   isSuperAdmin,
   isSelf,
 }: {
   id: string;
+  name: string;
   isSuperAdmin: boolean;
   isSelf: boolean;
 }) {
@@ -16,6 +24,16 @@ export function UserAdminToggle({
   const [busy, setBusy] = useState(false);
 
   async function toggle() {
+    const yes = await confirmHold({
+      title: isSuperAdmin
+        ? `Take super admin away from ${name}?`
+        : `Make ${name} a super admin?`,
+      body: isSuperAdmin
+        ? "They keep their own teams."
+        : "They’ll see and change every community on KOS.",
+      action: isSuperAdmin ? "take it away" : "make them admin",
+    });
+    if (!yes) return;
     setBusy(true);
     await fetch(`/api/admin/users/${id}`, {
       method: "POST",
@@ -26,35 +44,37 @@ export function UserAdminToggle({
     router.refresh();
   }
 
-  if (isSelf && isSuperAdmin) {
-    return <span className="text-xs text-kos-muted">you</span>;
-  }
+  if (isSelf && isSuperAdmin)
+    return <span className="text-sm text-kos-muted">You</span>;
   return (
-    <button
-      onClick={toggle}
-      disabled={busy}
-      className={`rounded-lg border px-2.5 py-1 text-xs ${
-        isSuperAdmin
-          ? "border-red-500/30 text-red-400 hover:bg-red-500/10"
-          : "border-kos-border text-kos-muted hover:bg-kos-fg/5 hover:text-kos-fg"
-      }`}
-    >
-      {isSuperAdmin ? "Revoke admin" : "Make admin"}
-    </button>
+    <RowMenu
+      label={`Actions for ${name}`}
+      items={[
+        {
+          label: isSuperAdmin ? "Take away super admin" : "Make super admin",
+          danger: isSuperAdmin,
+          disabled: busy,
+          onSelect: () => void toggle(),
+        },
+      ]}
+    />
   );
 }
 
 export function AddSuperAdmin() {
   const router = useRouter();
   const [id, setId] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
     if (!/^\d{5,25}$/.test(id.trim())) {
-      setMsg("Enter a valid Discord user ID.");
+      setMsg({ text: "That isn’t a Discord user ID.", bad: true });
       return;
     }
+    setBusy(true);
     const res = await fetch(`/api/admin/users/${id.trim()}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -62,26 +82,59 @@ export function AddSuperAdmin() {
     });
     if (res.ok) {
       setId("");
-      setMsg("Added. They'll have Super Admin on their next login.");
+      setMsg({ text: "Done. It works from their next sign-in.", bad: false });
       router.refresh();
     } else {
       const b = await res.json().catch(() => ({}));
-      setMsg(b.error ?? "Failed.");
+      setMsg({ text: b.error ?? "That didn’t work. Try again.", bad: true });
     }
+    setBusy(false);
   }
 
   return (
-    <form onSubmit={add} className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-      <input
-        className="kos-input sm:max-w-[280px]"
-        placeholder="Discord user ID to make super-admin"
-        value={id}
-        onChange={(e) => setId(e.target.value)}
-      />
-      <button type="submit" className="kos-btn-primary whitespace-nowrap">
-        Add super-admin
+    <div className="mb-8">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="new-admin"
+        onClick={() => setOpen((now) => !now)}
+        className="kos-btn min-h-11"
+      >
+        {open ? "Close" : "Add a super admin"}
       </button>
-      {msg ? <span className="text-sm text-kos-muted">{msg}</span> : null}
-    </form>
+      <Reveal id="new-admin" open={open} focus>
+        <form
+          onSubmit={add}
+          className="flex max-w-2xl flex-wrap items-end gap-x-4 gap-y-3 pt-5"
+        >
+          <Field
+            label="Their Discord user ID"
+            hint="In Discord, right-click them and choose Copy User ID."
+            className="flex-1 basis-64"
+          >
+            {(field) => (
+              <input
+                id={field}
+                className="kos-input min-h-12 tabular-nums"
+                inputMode="numeric"
+                value={id}
+                onChange={(e) => setId(e.target.value)}
+              />
+            )}
+          </Field>
+          <WorkButton
+            type="submit"
+            busy={busy}
+            failed={msg?.bad ?? false}
+            busyLabel="Adding…"
+            disabled={!busy && !id.trim()}
+            className="kos-btn-primary mb-7 min-h-12 px-7"
+          >
+            Add
+          </WorkButton>
+        </form>
+        {msg ? <Said bad={msg.bad}>{msg.text}</Said> : null}
+      </Reveal>
+    </div>
   );
 }
