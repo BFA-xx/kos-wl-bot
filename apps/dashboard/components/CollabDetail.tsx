@@ -5,18 +5,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { upload as uploadBlob } from "@vercel/blob/client";
 import useSWR from "swr";
-import { Empty, SectionTitle } from "./ui";
 import { NewRaffleModal } from "./NewRaffleModal";
-import { PartnerMark, RaffleBanner } from "./CollabMedia";
-import {
-  IconCheck,
-  IconClose,
-  IconDoc,
-  IconPlus,
-  IconTicket,
-  IconUsers,
-  IconWallet,
-} from "./icons";
+import { RaffleBanner } from "./CollabMedia";
+import { LiveColour } from "./live/LiveColour";
+import { IconBack, IconCheck, IconClose } from "./icons";
 import { useCan } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
 import { publicRafflePath } from "@/lib/raffle-share";
@@ -29,11 +21,12 @@ import {
   COLLAB_PRIORITY_LABELS,
   COLLAB_STATUSES,
   COLLAB_STATUS_LABELS,
-  collabStatusTone,
   displayCollabStatus,
   type CollabStatus,
 } from "@/lib/collab-shared";
-import { WALLET_CHAINS } from "@/lib/wallet-validation";
+import { WALLET_CHAINS, walletChainLabel } from "@/lib/wallet-validation";
+import { WorkButton } from "@/components/live/WorkButton";
+import { Loading } from "@/components/live/Handoff";
 
 const fetcher = (url: string) => fetch(url).then((response) => response.json());
 
@@ -209,8 +202,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "timeline", label: "Timeline" },
   { id: "requirements", label: "Requirements" },
-  { id: "wallets", label: "Wallet collection" },
-  { id: "raffles", label: "Raffles & proof" },
+  { id: "wallets", label: "Wallets" },
+  { id: "raffles", label: "Raffles" },
   { id: "contacts", label: "Contacts" },
   { id: "notes", label: "Notes" },
   { id: "files", label: "Files" },
@@ -259,7 +252,7 @@ export function CollabDetail() {
     });
     const response = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setMessage(response.error ?? "Couldn't save changes.");
+      setMessage(response.error ?? "Couldn’t save that.");
       return false;
     }
     setMessage(success);
@@ -273,12 +266,26 @@ export function CollabDetail() {
       method: "DELETE",
     });
     if (res.ok) router.push(`/${org}/collabs`);
-    else setMessage("Couldn't archive this collaboration.");
+    else setMessage("Couldn’t archive this collab.");
   }
 
-  if (error) return <Empty>Could not load this collaboration.</Empty>;
-  if (!data) return <DetailSkeleton />;
+  if (error || (data && !data.collaboration))
+    return <Nothing>Couldn’t load this collab.</Nothing>;
+  if (!data) return <Loading label="Loading the collab" rows={6} art />;
   const collaboration = data.collaboration;
+  const { partner } = collaboration;
+  const counts: Partial<Record<Tab, number>> = {
+    wallets: collaboration.wallets.length,
+    raffles: collaboration.raffles.length,
+    contacts: collaboration.contacts.length,
+    notes: collaboration.notes.length,
+    files: collaboration.attachments.length,
+    comments: collaboration.comments.length,
+  };
+  const nextDate =
+    collaboration.walletSubmissionDeadline ??
+    collaboration.collaborationDeadline ??
+    collaboration.hostAt;
 
   return (
     <>
@@ -288,11 +295,8 @@ export function CollabDetail() {
           prefill={{
             projectName: collaboration.projectName,
             description: collaboration.requirements ?? undefined,
-            bannerUrl:
-              collaboration.partner.bannerUrl ??
-              collaboration.partner.logoUrl ??
-              undefined,
-            externalUrl: collaboration.partner.websiteUrl ?? undefined,
+            bannerUrl: partner.bannerUrl ?? partner.logoUrl ?? undefined,
+            externalUrl: partner.websiteUrl ?? undefined,
             spots: Math.max(1, collaboration.whitelistAllocation),
           }}
           onClose={() => setShowRaffle(false)}
@@ -301,173 +305,164 @@ export function CollabDetail() {
 
       <Link
         href={`/${org}/collabs`}
-        className="mb-4 inline-flex items-center gap-2 text-sm text-kos-muted hover:text-white"
+        className="kos-focus -ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-2 text-[15px] text-kos-muted hover:text-kos-fg"
       >
-        ← Back to Collab Hub
+        <IconBack width={20} height={20} /> Collab Hub
       </Link>
-      <div className="overflow-hidden rounded-[2rem] border border-white/[0.09] bg-gradient-to-br from-white/[0.06] via-white/[0.025] to-transparent shadow-[0_32px_100px_-60px_rgba(59,130,246,0.65)]">
+
+      <header className="mt-2 flex flex-col gap-5 md:flex-row md:gap-7">
+        <LiveColour
+          src={
+            partner.bannerUrl ??
+            partner.logoUrl ??
+            collaboration.raffles.find(({ raffle }) => raffle.bannerUrl)?.raffle
+              .bannerUrl
+          }
+          name={collaboration.projectName}
+        />
         <RaffleBanner
           name={collaboration.projectName}
-          src={collaboration.partner.bannerUrl}
+          src={partner.bannerUrl ?? partner.logoUrl}
           fallbackSources={collaboration.raffles
             .map(({ raffle }) => raffle.bannerUrl)
             .filter((value): value is string => Boolean(value))}
-          className="h-32 w-full sm:h-40"
+          className="kos-cut h-44 w-full shrink-0 md:h-48 md:w-72"
         />
-        <div className="p-5 sm:p-7">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              <PartnerMark
-                name={collaboration.projectName}
-                src={collaboration.partner.logoUrl}
-                className="-mt-12 h-16 w-16 rounded-2xl border-2 border-[#141416] text-lg shadow-xl sm:-mt-14 sm:h-20 sm:w-20"
-              />
-              <div className="min-w-0">
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`kos-badge ${collabStatusTone(collaboration.status)}`}
-                  >
-                    {displayCollabStatus(collaboration.status)}
-                  </span>
-                  <span className="kos-badge text-kos-muted">
-                    {
-                      COLLAB_PRIORITY_LABELS[
-                        collaboration.priority as keyof typeof COLLAB_PRIORITY_LABELS
-                      ]
-                    }{" "}
-                    priority
-                  </span>
-                </div>
-                <div className="flex min-w-0 items-center gap-2">
-                  <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-4xl">
-                    {collaboration.projectName}
-                  </h1>
-                  {collaboration.partner.xVerified ? (
-                    <span
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-500 text-[11px] font-bold text-white"
-                      title="Verified on X"
-                    >
-                      ✓
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-2 text-sm text-kos-muted">
-                  {collaborationDescriptor(
-                    collaboration.raffles,
-                    collaboration.partner,
-                  ) || "Community collaboration"}
-                </p>
-                {collaboration.partner.bio ? (
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-300">
-                    {collaboration.partner.bio}
-                  </p>
-                ) : null}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {collaboration.tags.map(({ tag }) => (
-                    <span
-                      key={tag.id}
-                      className="rounded-full border border-white/[0.09] px-2.5 py-1 text-xs text-kos-muted"
-                    >
-                      {tag.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canEdit ? (
-                <select
-                  className="kos-input h-10 w-auto min-w-44 py-1"
-                  value={collaboration.status}
-                  onChange={(event) =>
-                    void patch(
-                      { status: event.target.value },
-                      `Moved to ${displayCollabStatus(event.target.value)}.`,
-                    )
-                  }
-                >
-                  {COLLAB_STATUSES.map((status) => (
-                    <option key={status} value={status}>
-                      {COLLAB_STATUS_LABELS[status]}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-              {canCreateRaffle ? (
-                <button
-                  className="kos-btn-primary h-10"
-                  onClick={() => setShowRaffle(true)}
-                >
-                  <IconTicket /> Create raffle
-                </button>
-              ) : null}
-              {canArchive ? (
-                <button className="kos-btn h-10 text-red-300" onClick={archive}>
-                  Archive
-                </button>
-              ) : null}
-            </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h1 className="break-words text-3xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-5xl">
+            {collaboration.projectName}
+            {partner.xVerified ? (
+              <span
+                role="img"
+                aria-label="Verified on X"
+                title="Verified on X"
+                className="ml-2.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-kos-primary align-middle text-kos-on"
+              >
+                <IconCheck className="h-3.5 w-3.5" strokeWidth={3} />
+              </span>
+            ) : null}
+          </h1>
+          <p className="mt-2 text-[15px] text-kos-muted">
+            {[
+              collaborationDescriptor(collaboration.raffles, partner).replace(
+                " · ",
+                ", ",
+              ),
+              ["HIGH", "URGENT"].includes(collaboration.priority)
+                ? `${
+                    COLLAB_PRIORITY_LABELS[
+                      collaboration.priority as keyof typeof COLLAB_PRIORITY_LABELS
+                    ]
+                  } priority`
+                : null,
+              ...collaboration.tags.map(({ tag }) => tag.name),
+            ]
+              .filter(Boolean)
+              .join(", ") || "Community collab"}
+          </p>
+          {partner.bio ? (
+            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed">
+              {partner.bio}
+            </p>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2 md:mt-auto md:pt-4">
+            {canEdit ? (
+              <select
+                aria-label="Status"
+                className="kos-input min-h-11 w-full sm:w-auto sm:min-w-52"
+                value={collaboration.status}
+                onChange={(event) =>
+                  void patch(
+                    { status: event.target.value },
+                    `Moved to ${displayCollabStatus(event.target.value)}.`,
+                  )
+                }
+              >
+                {COLLAB_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {COLLAB_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="mr-2 text-[15px] font-semibold">
+                {displayCollabStatus(collaboration.status)}
+              </span>
+            )}
+            {canCreateRaffle ? (
+              <button
+                className="kos-btn-primary kos-focus min-h-11 flex-1 whitespace-nowrap sm:flex-none"
+                onClick={() => setShowRaffle(true)}
+              >
+                Create raffle
+              </button>
+            ) : null}
+            {canArchive ? (
+              <button className="kos-btn kos-focus min-h-11" onClick={archive}>
+                Archive
+              </button>
+            ) : null}
           </div>
         </div>
+      </header>
 
-        <div className="grid grid-cols-2 gap-px border-t border-white/[0.08] bg-white/[0.08] sm:grid-cols-3 lg:grid-cols-6">
-          <HeaderMetric
-            label="WL allocation"
-            value={collaboration.whitelistAllocation}
-          />
-          <HeaderMetric
-            label="Wallets collected"
-            value={`${data.walletProgress.collected}/${data.walletProgress.total}`}
-          />
-          <HeaderMetric
-            label="Submitted"
-            value={data.walletProgress.submitted}
-          />
-          <HeaderMetric
-            label="Attached raffles"
-            value={collaboration.raffles.length}
-          />
-          <HeaderMetric
-            label="Hosted by"
-            value={
-              data.team.find((person) => person.id === collaboration.ownerId)
-                ?.name ?? "Unassigned"
-            }
-            small
-          />
-          <HeaderMetric
-            label="Next deadline"
-            value={shortDate(
-              collaboration.walletSubmissionDeadline ??
-                collaboration.collaborationDeadline ??
-                collaboration.hostAt,
-            )}
-            small
-          />
-        </div>
-      </div>
+      <Numbers
+        items={[
+          ["Spots", collaboration.whitelistAllocation.toLocaleString("en-US")],
+          [
+            "Wallets in",
+            data.walletProgress.total
+              ? `${data.walletProgress.collected} of ${data.walletProgress.total}`
+              : "None yet",
+          ],
+          ["Wallets sent", data.walletProgress.submitted],
+          [
+            "Hosted by",
+            data.team.find((person) => person.id === collaboration.ownerId)
+              ?.name ?? "No one yet",
+          ],
+          ["Next date", shortDate(nextDate)],
+        ]}
+      />
 
       {message ? (
-        <div className="mt-4 flex items-center justify-between rounded-2xl border border-blue-400/20 bg-blue-400/10 px-4 py-3 text-sm text-blue-100">
-          <span>{message}</span>
+        <div
+          role="status"
+          className="mt-5 flex items-center justify-between gap-4 border-l-4 border-kos-primary bg-kos-card py-1 pl-4 pr-1 text-[15px]"
+        >
+          <span className="py-2">{message}</span>
           <button
             onClick={() => setMessage(null)}
-            className="text-blue-200/70 hover:text-white"
+            aria-label="Dismiss message"
+            className="kos-focus flex h-11 w-11 shrink-0 items-center justify-center text-kos-muted hover:text-kos-fg"
           >
             <IconClose className="h-4 w-4" />
           </button>
         </div>
       ) : null}
 
-      <div className="mt-6 overflow-x-auto border-b border-white/[0.08]">
-        <div className="flex min-w-max gap-1 pb-2">
+      <div className="mt-7 overflow-x-auto overscroll-x-contain border-b border-kos-border">
+        <div className="flex min-w-max gap-6">
           {TABS.map((item) => (
             <button
               key={item.id}
-              onClick={() => setTab(item.id)}
-              className={`rounded-xl px-3 py-2 text-sm transition-colors ${tab === item.id ? "bg-white text-black" : "text-kos-muted hover:bg-white/[0.05] hover:text-white"}`}
+              aria-pressed={tab === item.id}
+              onClick={() => {
+                setTab(item.id);
+                setMessage(null);
+              }}
+              className={`kos-focus min-h-11 border-b-2 text-[15px] font-medium focus-visible:ring-inset ${
+                tab === item.id
+                  ? "border-kos-primary text-kos-fg"
+                  : "border-transparent text-kos-muted hover:text-kos-fg"
+              }`}
             >
               {item.label}
+              {counts[item.id] ? (
+                <span className="ml-1.5 font-normal text-kos-muted tabular-nums">
+                  {counts[item.id]}
+                </span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -614,19 +609,14 @@ function OverviewTab({
           ]),
         ),
       },
-      "Collaboration details saved.",
+      "Details saved.",
     );
     if (ok) setEditing(false);
   }
   if (editing && canEdit) {
     return (
-      <div className="kos-card p-5 sm:p-6">
-        <div className="mb-5 flex items-center justify-between">
-          <SectionTitle>Edit overview</SectionTitle>
-          <button className="kos-btn h-9" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        </div>
+      <div className="max-w-4xl">
+        <Heading>Edit details</Heading>
         <div className="grid gap-4 md:grid-cols-2">
           <Input
             label="Project name"
@@ -634,12 +624,12 @@ function OverviewTab({
             onChange={(value) => set("projectName", value)}
           />
           <Input
-            label="Project logo URL"
+            label="Logo link"
             value={form.logoUrl}
             onChange={(value) => set("logoUrl", value)}
           />
           <Input
-            label="Project banner URL"
+            label="Banner link"
             value={form.bannerUrl}
             onChange={(value) => set("bannerUrl", value)}
           />
@@ -669,13 +659,13 @@ function OverviewTab({
             onChange={(value) => set("category", value)}
           />
           <Input
-            label="Whitelist allocation"
+            label="Spots"
             type="number"
             value={form.whitelistAllocation}
             onChange={(value) => set("whitelistAllocation", value)}
           />
-          <div>
-            <label className="kos-label">Priority</label>
+          <label className="block">
+            <span className="kos-label">Priority</span>
             <select
               className="kos-input"
               value={form.priority}
@@ -687,7 +677,7 @@ function OverviewTab({
                 </option>
               ))}
             </select>
-          </div>
+          </label>
           <Input
             label="Tags"
             value={form.tags}
@@ -701,31 +691,31 @@ function OverviewTab({
             onChange={(value) => set("hostAt", value)}
           />
           <Input
-            label="Hosting deadline"
+            label="Host before"
             type="datetime-local"
             value={form.hostingDeadline}
             onChange={(value) => set("hostingDeadline", value)}
           />
           <Input
-            label="Wallet submission deadline"
+            label="Wallets due"
             type="datetime-local"
             value={form.walletSubmissionDeadline}
             onChange={(value) => set("walletSubmissionDeadline", value)}
           />
           <Input
-            label="Collaboration deadline"
+            label="Collab ends"
             type="datetime-local"
             value={form.collaborationDeadline}
             onChange={(value) => set("collaborationDeadline", value)}
           />
           <Input
-            label="Follow-up reminder"
+            label="Follow up on"
             type="datetime-local"
             value={form.followUpAt}
             onChange={(value) => set("followUpAt", value)}
           />
           <Input
-            label="Inactive reminder after (days)"
+            label="Remind us after this many quiet days"
             type="number"
             value={form.noResponseDays}
             onChange={(value) => set("noResponseDays", value)}
@@ -733,13 +723,13 @@ function OverviewTab({
           {canAssign ? (
             <>
               <TeamSelect
-                label="Hosting admin"
+                label="Hosted by"
                 value={form.ownerId}
                 team={data.team}
                 onChange={(value) => set("ownerId", value)}
               />
               <TeamSelect
-                label="Assigned teammate"
+                label="Teammate"
                 value={form.assignedToId}
                 team={data.team}
                 allowEmpty
@@ -754,146 +744,145 @@ function OverviewTab({
               />
             </>
           ) : null}
-          <div>
-            <label className="kos-label">Internal trust rating</label>
+          <label className="block">
+            <span className="kos-label">
+              How much we trust them{" "}
+              <span className="font-normal text-kos-muted">
+                {form.trustRating
+                  ? `${form.trustRating} out of 5`
+                  : "Not rated yet"}
+              </span>
+            </span>
             <input
-              className="kos-input"
+              className="kos-range"
+              style={
+                {
+                  "--share": `${((Number(form.trustRating || "3") - 1) / 4) * 100}%`,
+                } as React.CSSProperties
+              }
               type="range"
               min="1"
               max="5"
               value={form.trustRating || "3"}
               onChange={(event) => set("trustRating", event.target.value)}
             />
-            <div className="mt-1 text-xs text-kos-muted">
-              {form.trustRating || "Not rated"} / 5
-            </div>
-          </div>
-          <div className="md:col-span-2">
-            <label className="kos-label">Partner private notes</label>
+          </label>
+          <label className="block md:col-span-2">
+            <span className="kos-label">Private notes about the partner</span>
             <textarea
               className="kos-input min-h-28"
               value={form.privateNotes}
               onChange={(event) => set("privateNotes", event.target.value)}
             />
-          </div>
+          </label>
         </div>
-        <button className="kos-btn-primary mt-5" onClick={save}>
-          <IconCheck /> Save changes
-        </button>
+        <div className="mt-6 flex gap-2">
+          <button className="kos-btn-primary" onClick={save}>
+            Save details
+          </button>
+          <button className="kos-btn" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </div>
       </div>
     );
   }
+  const personName = (personId: string | null) =>
+    data.team.find((person) => person.id === personId)?.name ?? "No one yet";
+  const links = [
+    ["Website", c.partner.websiteUrl],
+    ["Discord", c.partner.discordUrl],
+    ["X profile", c.partner.xUrl],
+  ].filter((link): link is [string, string] => Boolean(link[1]));
+  const reminders = c.reminders.filter((item) => !item.completedAt);
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="kos-card p-5 lg:col-span-2">
-        <SectionTitle
+    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[1.6fr_1fr]">
+      <section>
+        <Heading
           action={
             canEdit ? (
-              <button
-                className="kos-btn h-8 px-3 text-xs"
-                onClick={() => setEditing(true)}
-              >
-                Edit overview
+              <button className="kos-btn" onClick={() => setEditing(true)}>
+                Edit details
               </button>
             ) : undefined
           }
         >
-          Collaboration brief
-        </SectionTitle>
-        <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          <Detail label="Project" value={c.projectName} />
-          <Detail
-            label="Chain / Category"
-            value={collaborationDescriptor(c.raffles, c.partner) || "Not set"}
-          />
-          <Detail
-            label="Hosted by"
-            value={
-              data.team.find((person) => person.id === c.ownerId)?.name ??
-              "Unassigned"
-            }
-          />
-          <Detail
-            label="Assigned teammate"
-            value={
-              data.team.find((person) => person.id === c.assignedToId)?.name ??
-              "Unassigned"
-            }
-          />
-          <Detail
-            label="Reviewer"
-            value={
-              data.team.find((person) => person.id === c.reviewerId)?.name ??
-              "Not set"
-            }
-          />
-          <Detail
-            label="Submission status"
-            value={c.submissionStatus.replaceAll("_", " ")}
-          />
-          <Detail label="Hosting date" value={fullDate(c.hostAt)} />
-          <Detail
-            label="Wallet deadline"
-            value={fullDate(c.walletSubmissionDeadline)}
-          />
-          <Detail
-            label="Collaboration deadline"
-            value={fullDate(c.collaborationDeadline)}
-          />
-          <Detail label="Follow up" value={fullDate(c.followUpAt)} />
-        </div>
-      </div>
-      <div className="space-y-4">
-        <div className="kos-card p-5">
-          <SectionTitle>Partner links</SectionTitle>
-          <div className="space-y-2">
-            {[
-              ["Website", c.partner.websiteUrl],
-              ["Discord", c.partner.discordUrl],
-              ["X profile", c.partner.xUrl],
-            ].map(([label, url]) =>
-              url ? (
-                <a
-                  key={label}
-                  className="kos-btn w-full justify-between"
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <span>{label}</span>
-                  <span>↗</span>
-                </a>
-              ) : null,
-            )}
-            {!c.partner.websiteUrl &&
-            !c.partner.discordUrl &&
-            !c.partner.xUrl ? (
-              <p className="text-sm text-kos-muted">No public links added.</p>
-            ) : null}
-          </div>
-        </div>
-        <div className="kos-card p-5">
-          <SectionTitle>Open reminders</SectionTitle>
-          <div className="space-y-2">
-            {c.reminders
-              .filter((item) => !item.completedAt)
-              .slice(0, 5)
-              .map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-2xl border border-white/[0.07] p-3"
-                >
-                  <div className="text-sm font-medium">{item.title}</div>
-                  <div className="mt-1 text-xs text-kos-muted">
-                    {fullDate(item.dueAt)}
-                  </div>
-                </div>
+          Details
+        </Heading>
+        <dl className="border-b border-kos-border">
+          {(
+            [
+              ["Teammate", personName(c.assignedToId)],
+              ["Reviewer", personName(c.reviewerId)],
+              [
+                "Wallet list",
+                SUBMISSION_LABELS[c.submissionStatus] ?? "Not started",
+              ],
+              ["Hosting date", fullDate(c.hostAt)],
+              ["Wallets due", fullDate(c.walletSubmissionDeadline)],
+              ["Collab ends", fullDate(c.collaborationDeadline)],
+              ["Follow up on", fullDate(c.followUpAt)],
+            ] as const
+          ).map(([label, value]) => (
+            <div
+              key={label}
+              className="flex items-baseline justify-between gap-6 border-t border-kos-border py-3 text-[15px]"
+            >
+              <dt className="text-kos-muted">{label}</dt>
+              <dd
+                className={`text-right font-medium ${value === "Not set" || value === "No one yet" ? "text-kos-muted" : ""}`}
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <div className="space-y-10">
+        <section>
+          <Heading>Links</Heading>
+          {links.length ? (
+            <ul className="border-b border-kos-border">
+              {links.map(([label, url]) => (
+                <li key={label} className="border-t border-kos-border">
+                  <a
+                    className="kos-focus flex min-h-12 items-center justify-between gap-4 text-[15px] font-medium underline-offset-4 hover:underline"
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {label}
+                    <span className="truncate font-normal text-kos-muted">
+                      {url.replace(/^https?:\/\/(www\.)?/u, "")}
+                    </span>
+                  </a>
+                </li>
               ))}
-            {c.reminders.filter((item) => !item.completedAt).length === 0 ? (
-              <p className="text-sm text-kos-muted">No open reminders.</p>
-            ) : null}
-          </div>
-        </div>
+            </ul>
+          ) : (
+            <Nothing>No links yet.</Nothing>
+          )}
+        </section>
+        <section>
+          <Heading>Reminders</Heading>
+          {reminders.length ? (
+            <ul className="border-b border-kos-border">
+              {reminders.slice(0, 5).map((item) => (
+                <li
+                  key={item.id}
+                  className="border-t border-kos-border py-3 text-[15px]"
+                >
+                  <span className="block font-medium">{item.title}</span>
+                  <span className="text-sm text-kos-muted">
+                    {fullDate(item.dueAt)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Nothing>Nothing to chase.</Nothing>
+          )}
+        </section>
       </div>
     </div>
   );
@@ -911,26 +900,27 @@ function RequirementsTab({
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   return (
-    <div className="kos-card p-5 sm:p-6">
-      <SectionTitle>Requirements & deliverables</SectionTitle>
+    <section className="max-w-3xl">
+      <Heading>Requirements</Heading>
       {canEdit ? (
         <>
           <textarea
-            className="kos-input min-h-72 resize-y text-sm leading-6"
+            aria-label="Requirements"
+            className="kos-input min-h-72 resize-y text-[15px] leading-7"
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Document every role requirement, social action, wallet rule, deliverable, and partner constraint here."
+            placeholder="Roles, social tasks, wallet rules and anything else the partner asked for"
           />
           <button className="kos-btn-primary mt-4" onClick={() => onSave(text)}>
-            <IconCheck /> Save requirements
+            Save requirements
           </button>
         </>
       ) : (
-        <div className="whitespace-pre-wrap text-sm leading-7 text-kos-muted">
-          {text || "No requirements documented."}
-        </div>
+        <p className="whitespace-pre-wrap text-[15px] leading-7">
+          {text || "Nothing written down yet."}
+        </p>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -963,7 +953,7 @@ function WalletsTab({
     );
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      return setMessage(body.error ?? "Export failed.");
+      return setMessage(body.error ?? "Couldn’t download the wallets.");
     }
     const blob = await res.blob();
     const disposition = res.headers.get("content-disposition") ?? "";
@@ -975,7 +965,7 @@ function WalletsTab({
     link.download = filename;
     link.click();
     URL.revokeObjectURL(url);
-    setMessage("Wallets exported and marked submitted.");
+    setMessage("Wallets downloaded and marked as sent.");
     await mutate();
   }
   async function setStatus(walletId: string, status: string) {
@@ -1005,7 +995,7 @@ function WalletsTab({
     setImportBusy(false);
     setImportErrors(Array.isArray(body.errors) ? body.errors : []);
     if (!res.ok) {
-      setMessage(body.error ?? "Wallet import failed.");
+      setMessage(body.error ?? "Couldn’t import those wallets.");
       return;
     }
     setMessage(
@@ -1015,90 +1005,87 @@ function WalletsTab({
     await mutate();
   }
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <Mini label="Allocated" value={c.whitelistAllocation} />
-        <Mini label="Collected" value={data.walletProgress.collected} />
-        <Mini label="Submitted" value={data.walletProgress.submitted} />
-        <Mini label="Remaining" value={data.walletProgress.remaining} />
-        <Mini label="Rejected" value={data.walletProgress.rejected} />
-      </div>
-      <div className="kos-card p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <SectionTitle>Collection progress</SectionTitle>
-            <div className="text-3xl font-semibold">
-              {data.walletProgress.percent}%
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {canEdit ? (
-              <button
-                className="kos-btn"
-                onClick={() => setImportOpen((value) => !value)}
-              >
-                <IconPlus /> Import list
+    <div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <p className="mr-auto text-[15px]">
+          <span className="text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+            {data.walletProgress.percent}%
+          </span>{" "}
+          <span className="text-kos-muted">
+            of wallets in. {data.walletProgress.remaining} still to come
+            {data.walletProgress.rejected
+              ? `, ${data.walletProgress.rejected} rejected`
+              : ""}
+            .
+          </span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {canEdit ? (
+            <button
+              className="kos-btn"
+              aria-expanded={importOpen}
+              onClick={() => setImportOpen((value) => !value)}
+            >
+              Import a list
+            </button>
+          ) : null}
+          {canExport ? (
+            <>
+              <button className="kos-btn" onClick={() => exportWallets("csv")}>
+                CSV
               </button>
-            ) : null}
-            {canExport ? (
-              <>
-                <button
-                  className="kos-btn"
-                  onClick={() => exportWallets("csv")}
-                >
-                  CSV
-                </button>
-                <button
-                  className="kos-btn"
-                  onClick={() => exportWallets("xlsx")}
-                >
-                  Excel
-                </button>
-                <button
-                  className="kos-btn-primary"
-                  onClick={() => exportWallets("txt")}
-                >
-                  TXT addresses
-                </button>
-              </>
-            ) : null}
-          </div>
-        </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-blue-500 via-violet-500 to-emerald-400"
-            style={{ width: `${data.walletProgress.percent}%` }}
-          />
+              <button className="kos-btn" onClick={() => exportWallets("xlsx")}>
+                Excel
+              </button>
+              <button
+                className="kos-btn-primary"
+                onClick={() => exportWallets("txt")}
+              >
+                Addresses only
+              </button>
+            </>
+          ) : null}
         </div>
       </div>
+      <div className="mt-4 h-1.5 bg-kos-border">
+        <div
+          className="h-full bg-kos-primary"
+          style={{ width: `${data.walletProgress.percent}%` }}
+        />
+      </div>
+      {canExport ? (
+        <p className="mt-2 text-sm text-kos-muted">
+          Downloading the wallets marks them as sent.
+        </p>
+      ) : null}
       {canEdit && importOpen ? (
-        <div className="kos-card p-5 sm:p-6">
-          <SectionTitle>Import registered wallet list</SectionTitle>
-          <p className="mb-4 max-w-3xl text-sm leading-6 text-kos-muted">
-            Paste CSV/TXT rows as <code>discord_id,wallet_address</code>, or
-            include a <code>chain</code> column. For member safety, an imported
-            address must already match that user's encrypted KOS wallet; this
-            tool never overwrites their profile.
+        <section className="mt-6 rounded-xl border border-kos-border p-4 sm:p-5">
+          <Heading>Import a wallet list</Heading>
+          <p className="mb-5 max-w-3xl text-[15px] leading-relaxed text-kos-muted">
+            One person per line: Discord ID, then wallet address. Add a chain
+            column if the list mixes chains. Each address has to match the
+            wallet that person already saved, and nobody’s saved wallet is
+            changed.
           </p>
-          <div className="grid gap-3 lg:grid-cols-[180px_1fr]">
-            <label className="text-xs font-medium text-kos-muted">
-              Default chain
+          <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
+            <label>
+              <span className="kos-label">Chain</span>
               <select
-                className="kos-input mt-2"
+                className="kos-input"
                 value={importChain}
                 onChange={(event) => setImportChain(event.target.value)}
               >
                 {WALLET_CHAINS.map((chain) => (
                   <option key={chain} value={chain}>
-                    {chain}
+                    {walletChainLabel(chain)}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="text-xs font-medium text-kos-muted">
-              Wallet rows
+            <label>
+              <span className="kos-label">List</span>
               <textarea
-                className="kos-input mt-2 min-h-36 resize-y font-mono text-xs leading-6"
+                className="kos-input min-h-36 resize-y font-mono leading-6"
                 value={importText}
                 onChange={(event) => setImportText(event.target.value)}
                 placeholder={
@@ -1107,93 +1094,102 @@ function WalletsTab({
               />
             </label>
           </div>
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="kos-btn w-fit cursor-pointer">
-              Choose CSV/TXT
+          <div className="mt-4 flex flex-wrap gap-2">
+            <WorkButton
+              type="submit"
+              busy={Boolean(importBusy)}
+              busyLabel="Checking…"
+              className="kos-btn-primary"
+              disabled={importBusy || !importText.trim()}
+              onClick={importWallets}
+            >
+              Check and import
+            </WorkButton>
+            <label className="kos-btn cursor-pointer focus-within:ring-2 focus-within:ring-kos-primary">
+              Choose a file
               <input
                 type="file"
                 accept=".csv,.txt,text/csv,text/plain"
-                className="hidden"
+                className="sr-only"
                 onChange={async (event) => {
                   const file = event.target.files?.[0];
                   if (file) setImportText(await file.text());
                 }}
               />
             </label>
-            <button
-              className="kos-btn-primary"
-              disabled={importBusy || !importText.trim()}
-              onClick={importWallets}
-            >
-              {importBusy ? "Validating…" : "Validate and import"}
-            </button>
           </div>
           {importErrors.length ? (
-            <div className="mt-4 max-h-44 overflow-auto rounded-2xl border border-amber-400/20 bg-amber-400/[0.06] p-3 text-xs text-amber-100">
+            <div
+              role="alert"
+              className="mt-5 max-h-52 overflow-auto border-l-4 border-kos-warn pl-4 text-sm"
+            >
               {importErrors.slice(0, 25).map((item, index) => (
                 <div key={`${item.row}-${index}`} className="py-1">
                   Row {item.row}: {item.error}
                 </div>
               ))}
               {importErrors.length > 25 ? (
-                <div className="pt-2 text-amber-200/70">
-                  + {importErrors.length - 25} more validation errors
+                <div className="py-1 text-kos-muted">
+                  And {importErrors.length - 25} more.
                 </div>
               ) : null}
             </div>
           ) : null}
-        </div>
+        </section>
       ) : null}
       {c.wallets.length ? (
-        <div className="kos-card overflow-hidden">
-          <div className="divide-y divide-white/[0.07]">
-            {c.wallets.map((wallet) => (
-              <div
+        <ul className="mt-6 border-b border-kos-border">
+          {c.wallets.map((wallet) => {
+            const name = wallet.user.globalName ?? wallet.user.username;
+            return (
+              <li
                 key={wallet.id}
-                className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
+                className="flex items-center gap-3.5 border-t border-kos-border py-2.5"
               >
                 <Avatar
                   person={{
                     id: wallet.userId,
-                    name: wallet.user.globalName ?? wallet.user.username,
+                    name,
                     avatarUrl: wallet.user.avatarUrl,
                   }}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {wallet.user.globalName ?? wallet.user.username}
-                  </div>
-                  <div className="text-xs text-kos-muted">
-                    {wallet.userId} · {wallet.chain ?? "No wallet yet"}
+                  <div className="truncate text-[15px] font-medium">{name}</div>
+                  <div className="truncate text-sm text-kos-muted">
+                    {collaborationChainText([], wallet.chain) ||
+                      "No wallet yet"}
                   </div>
                 </div>
-                <span
-                  className={`kos-badge ${wallet.status === "SUBMITTED" ? "border-emerald-400/25 text-emerald-300" : wallet.status === "REJECTED" ? "border-red-400/25 text-red-300" : wallet.status === "COLLECTED" ? "border-blue-400/25 text-blue-300" : "text-kos-muted"}`}
-                >
-                  {wallet.status.toLowerCase()}
-                </span>
                 {canEdit ? (
                   <select
-                    className="kos-input h-9 w-auto py-1 text-xs"
+                    aria-label={`Wallet status for ${name}`}
+                    className={`kos-input w-auto ${WALLET_TONES[wallet.status] ?? ""}`}
                     value={wallet.status}
                     onChange={(event) =>
                       setStatus(wallet.id, event.target.value)
                     }
                   >
-                    <option value="WAITING">Waiting</option>
-                    <option value="COLLECTED">Collected</option>
-                    <option value="SUBMITTED">Submitted</option>
-                    <option value="REJECTED">Rejected</option>
+                    {Object.entries(WALLET_LABELS).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        </div>
+                ) : (
+                  <span
+                    className={`text-sm font-medium ${WALLET_TONES[wallet.status] ?? ""}`}
+                  >
+                    {WALLET_LABELS[wallet.status] ?? wallet.status}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
-        <Empty>
-          Winner wallets appear automatically after an attached raffle ends.
-        </Empty>
+        <Nothing className="mt-6">
+          Winners show up here on their own once a linked raffle ends.
+        </Nothing>
       )}
     </div>
   );
@@ -1230,9 +1226,9 @@ function RafflesTab({
       },
     );
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) return setMessage(body.error ?? "Couldn't attach raffle.");
+    if (!res.ok) return setMessage(body.error ?? "Couldn’t link that raffle.");
     setRaffleId("");
-    setMessage("Raffle attached.");
+    setMessage("Raffle linked.");
     await mutate();
   }
   async function detach(id: number) {
@@ -1243,141 +1239,136 @@ function RafflesTab({
     });
     mutate();
   }
+  const link =
+    "font-medium underline decoration-kos-muted underline-offset-4 hover:decoration-kos-fg";
   return (
-    <div className="space-y-4">
-      <div className="kos-card p-5">
-        <SectionTitle
-          action={
-            canCreate ? (
-              <button className="kos-btn-primary h-9" onClick={onCreate}>
-                <IconPlus /> Create from collaboration
-              </button>
-            ) : undefined
-          }
-        >
-          Attach raffle
-        </SectionTitle>
-        {canEdit ? (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <select
-              className="kos-input"
-              value={raffleId}
-              onChange={(event) => setRaffleId(event.target.value)}
-            >
-              <option value="">Choose an existing raffle…</option>
-              {data.availableRaffles.map((raffle) => (
-                <option key={raffle.id} value={raffle.id}>
-                  #{raffle.id} · {raffle.projectName} · {raffle.status}
-                </option>
-              ))}
-            </select>
-            <button className="kos-btn" disabled={!raffleId} onClick={attach}>
-              Attach
-            </button>
-          </div>
-        ) : null}
-      </div>
+    <div>
       {data.collaboration.raffles.length ? (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {data.collaboration.raffles.map(({ raffle }) => (
-            <div key={raffle.id} className="kos-card overflow-hidden">
-              <RaffleBanner
-                name={raffle.projectName}
-                src={raffle.bannerUrl}
-                className="aspect-[16/6] w-full border-b border-white/[0.07]"
-              />
-              <div className="p-4">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">
-                      #{raffle.id} · {raffle.projectName}
-                    </span>
-                    <span className="kos-badge text-kos-muted">
-                      {raffle.status}
-                    </span>
-                  </div>
-                  <p className="mt-1 truncate text-sm text-kos-muted">
-                    {raffle.title}
-                  </p>
-                  <p className="mt-2 text-xs text-kos-muted">
-                    {raffle.entryCount} entries · {raffle._count.winners}{" "}
-                    winners
-                  </p>
-                  <p className="mt-1 text-xs text-kos-muted">
-                    {collaborationChainText([{ raffle }]) ||
-                      "No wallet chain configured"}
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2 border-t border-white/[0.07] p-3">
-                <Link
-                  className="kos-btn h-9 text-xs"
-                  href={`/${org}/raffles/${raffle.id}`}
-                >
-                  Open raffle
-                </Link>
-                <Link
-                  className="kos-btn h-9 text-xs"
-                  href={publicRafflePath({
-                    raffleId: raffle.id,
-                    organizationSlug: org,
-                    projectName: raffle.projectName,
-                  })}
-                >
-                  Public page
-                </Link>
-                {raffle.proof?.messageLink ? (
-                  <a
-                    className="kos-btn h-9 text-xs"
-                    href={raffle.proof.messageLink}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Proof report ↗
-                  </a>
-                ) : null}
-                {raffle.proof?.artifactsStoredAt ? (
-                  <>
-                    <a
-                      className="kos-btn h-9 text-xs"
-                      href={`/api/${org}/collaborations/${data.collaboration.id}/artifacts/${raffle.id}/pdf`}
+        <ul className="border-b border-kos-border">
+          {data.collaboration.raffles.map(({ raffle }) => {
+            const files = `/api/${org}/collaborations/${data.collaboration.id}/artifacts/${raffle.id}`;
+            return (
+              <li
+                key={raffle.id}
+                className="flex flex-col gap-4 border-t border-kos-border py-5 first:border-t-0 first:pt-0 sm:flex-row"
+              >
+                <RaffleBanner
+                  name={raffle.projectName}
+                  src={raffle.bannerUrl}
+                  compact
+                  className="kos-cut h-36 w-full shrink-0 sm:h-28 sm:w-44"
+                />
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-lg font-semibold tracking-[-0.02em]">
+                    <Link
+                      className="kos-focus underline-offset-4 hover:underline"
+                      href={`/${org}/raffles/${raffle.id}`}
                     >
-                      PDF
-                    </a>
-                    <a
-                      className="kos-btn h-9 text-xs"
-                      href={`/api/${org}/collaborations/${data.collaboration.id}/artifacts/${raffle.id}/card`}
+                      {raffle.projectName}
+                    </Link>
+                  </h3>
+                  <p className="mt-0.5 text-[15px] text-kos-muted">
+                    {raffle.title}.{" "}
+                    {raffle.status.charAt(0) +
+                      raffle.status.slice(1).toLowerCase()}
+                    , {raffle.entryCount.toLocaleString("en-US")}{" "}
+                    {raffle.entryCount === 1 ? "entry" : "entries"},{" "}
+                    {raffle._count.winners}{" "}
+                    {raffle._count.winners === 1 ? "winner" : "winners"}.{" "}
+                    {collaborationChainText([{ raffle }]) || "No chain set"}.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
+                    <Link
+                      className={link}
+                      href={publicRafflePath({
+                        raffleId: raffle.id,
+                        organizationSlug: org,
+                        projectName: raffle.projectName,
+                      })}
                     >
-                      Winner card
-                    </a>
-                    {canExport ? (
+                      Public page
+                    </Link>
+                    {raffle.proof?.messageLink ? (
                       <a
-                        className="kos-btn h-9 text-xs"
-                        href={`/api/${org}/collaborations/${data.collaboration.id}/artifacts/${raffle.id}/csv`}
+                        className={link}
+                        href={raffle.proof.messageLink}
+                        target="_blank"
+                        rel="noreferrer"
                       >
-                        Winners CSV
+                        Proof post
                       </a>
                     ) : null}
-                  </>
-                ) : null}
-                {canEdit ? (
-                  <button
-                    className="ml-auto text-xs text-red-300"
-                    onClick={() => detach(raffle.id)}
-                  >
-                    Detach
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ))}
-        </div>
+                    {raffle.proof?.artifactsStoredAt ? (
+                      <>
+                        <a className={link} href={`${files}/pdf`}>
+                          Proof PDF
+                        </a>
+                        <a className={link} href={`${files}/card`}>
+                          Winner card
+                        </a>
+                        {canExport ? (
+                          <a className={link} href={`${files}/csv`}>
+                            Winners CSV
+                          </a>
+                        ) : null}
+                      </>
+                    ) : null}
+                    {canEdit ? (
+                      <button
+                        className="text-kos-muted hover:text-kos-bad"
+                        onClick={() => detach(raffle.id)}
+                      >
+                        Unlink
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
-        <Empty>
-          No raffles attached. Create one here or attach an existing raffle to
-          start automated wallet tracking.
-        </Empty>
+        <Nothing>
+          No raffles yet. Link one and its winners’ wallets are tracked here.
+        </Nothing>
       )}
+      {canEdit || canCreate ? (
+        <section className="mt-8">
+          <Heading>Link another raffle</Heading>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            {canEdit ? (
+              <>
+                <select
+                  aria-label="Raffle to link"
+                  className="kos-input sm:max-w-md"
+                  value={raffleId}
+                  onChange={(event) => setRaffleId(event.target.value)}
+                >
+                  <option value="">Choose a raffle</option>
+                  {data.availableRaffles.map((raffle) => (
+                    <option key={raffle.id} value={raffle.id}>
+                      {raffle.projectName}, #{raffle.id},{" "}
+                      {raffle.status.toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="kos-btn whitespace-nowrap"
+                  disabled={!raffleId}
+                  onClick={attach}
+                >
+                  Link raffle
+                </button>
+              </>
+            ) : null}
+            {canCreate ? (
+              <button className="kos-btn whitespace-nowrap" onClick={onCreate}>
+                Create a new one
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -1458,147 +1449,158 @@ function ContactsTab({
     mutate();
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="space-y-3 lg:col-span-2">
-        {data.collaboration.contacts.map((contact) => (
-          <div key={contact.id} className="kos-card p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold">{contact.name}</h3>
-                  {contact.isPrimary ? (
-                    <span className="kos-badge border-blue-400/25 text-blue-300">
-                      Primary
-                    </span>
+    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[1.6fr_1fr]">
+      <div>
+        {data.collaboration.contacts.length ? (
+          <ul className="border-b border-kos-border">
+            {data.collaboration.contacts.map((contact) => (
+              <li
+                key={contact.id}
+                className="border-t border-kos-border py-5 first:border-t-0 first:pt-0"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold tracking-[-0.02em]">
+                      {contact.name}
+                    </h3>
+                    <p className="text-[15px] text-kos-muted">
+                      {[
+                        contact.role ?? "Contact",
+                        contact.isPrimary ? "main contact" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  </div>
+                  {canEdit ? (
+                    <div className="flex shrink-0 gap-4">
+                      <button
+                        className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-fg"
+                        onClick={() => edit(contact)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-bad"
+                        onClick={() => remove(contact.id)}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   ) : null}
                 </div>
-                <p className="text-sm text-kos-muted">
-                  {contact.role ?? "Contact"}
-                </p>
-              </div>
-              {canEdit ? (
-                <div className="flex gap-3">
-                  <button
-                    className="text-xs text-blue-300"
-                    onClick={() => edit(contact)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="text-xs text-red-300"
-                    onClick={() => remove(contact.id)}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-              {contact.discord ? (
-                <Detail label="Discord" value={contact.discord} />
-              ) : null}
-              {contact.telegram ? (
-                <Detail label="Telegram" value={contact.telegram} />
-              ) : null}
-              {contact.email ? (
-                <Detail label="Email" value={contact.email} />
-              ) : null}
-              {contact.xUrl ? (
-                <a
-                  className="text-blue-300"
-                  href={contact.xUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  X profile ↗
-                </a>
-              ) : null}
-            </div>
-            {contact.notes ? (
-              <p className="mt-4 whitespace-pre-wrap rounded-2xl bg-white/[0.03] p-3 text-sm text-kos-muted">
-                {contact.notes}
-              </p>
-            ) : null}
-            {contact.conversation ? (
-              <div className="mt-3">
-                <div className="kos-label">Conversation history</div>
-                <p className="whitespace-pre-wrap text-sm leading-6 text-kos-muted">
-                  {contact.conversation}
-                </p>
-              </div>
-            ) : null}
-          </div>
-        ))}
-        {!data.collaboration.contacts.length ? (
-          <Empty>No contacts yet.</Empty>
-        ) : null}
+                <dl className="mt-3 grid gap-x-6 gap-y-2 text-[15px] sm:grid-cols-2">
+                  {(
+                    [
+                      ["Discord", contact.discord],
+                      ["Telegram", contact.telegram],
+                      ["Email", contact.email],
+                    ] as const
+                  ).map(([label, value]) =>
+                    value ? (
+                      <div key={label} className="flex min-w-0 gap-2">
+                        <dt className="shrink-0 text-kos-muted">{label}</dt>
+                        <dd className="truncate">{value}</dd>
+                      </div>
+                    ) : null,
+                  )}
+                  {contact.xUrl ? (
+                    <div className="flex min-w-0 gap-2">
+                      <dt className="shrink-0 text-kos-muted">X</dt>
+                      <dd className="truncate">
+                        <a
+                          className="underline decoration-kos-muted underline-offset-4 hover:decoration-kos-fg"
+                          href={contact.xUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {contact.xUrl.replace(/^https?:\/\/(www\.)?/u, "")}
+                        </a>
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+                {contact.notes ? (
+                  <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed">
+                    {contact.notes}
+                  </p>
+                ) : null}
+                {contact.conversation ? (
+                  <details className="mt-3">
+                    <summary className="kos-focus min-h-9 w-fit cursor-pointer text-sm font-medium text-kos-muted hover:text-kos-fg">
+                      What we’ve said so far
+                    </summary>
+                    <p className="mt-1 whitespace-pre-wrap text-[15px] leading-relaxed">
+                      {contact.conversation}
+                    </p>
+                  </details>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Nothing>No contacts yet.</Nothing>
+        )}
       </div>
       {canEdit ? (
-        <div className="kos-card h-fit p-5">
-          <SectionTitle
+        <section>
+          <Heading
             action={
               editingId ? (
-                <button className="text-xs text-kos-muted" onClick={reset}>
+                <button
+                  className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-fg"
+                  onClick={reset}
+                >
                   Cancel
                 </button>
               ) : undefined
             }
           >
-            {editingId ? "Edit contact" : "Add contact"}
-          </SectionTitle>
-          <div className="space-y-3">
-            <Input
-              label="Name"
-              value={form.name}
-              onChange={(value) => set("name", value)}
-            />
-            <Input
-              label="Role"
-              value={form.role}
-              onChange={(value) => set("role", value)}
-            />
-            <Input
-              label="Discord"
-              value={form.discord}
-              onChange={(value) => set("discord", value)}
-            />
-            <Input
-              label="Telegram"
-              value={form.telegram}
-              onChange={(value) => set("telegram", value)}
-            />
-            <Input
-              label="X profile"
-              value={form.xUrl}
-              onChange={(value) => set("xUrl", value)}
-            />
-            <Input
-              label="Email"
-              value={form.email}
-              onChange={(value) => set("email", value)}
-            />
-            <textarea
-              className="kos-input min-h-20"
-              placeholder="Private notes"
-              value={form.notes}
-              onChange={(event) => set("notes", event.target.value)}
-            />
-            <textarea
-              className="kos-input min-h-24"
-              placeholder="Conversation history"
-              value={form.conversation}
-              onChange={(event) => set("conversation", event.target.value)}
-            />
+            {editingId ? "Edit contact" : "Add a contact"}
+          </Heading>
+          <div className="space-y-4">
+            {(
+              [
+                ["name", "Name"],
+                ["role", "Role"],
+                ["discord", "Discord"],
+                ["telegram", "Telegram"],
+                ["xUrl", "X profile"],
+                ["email", "Email"],
+              ] as const
+            ).map(([key, label]) => (
+              <Input
+                key={key}
+                label={label}
+                value={form[key]}
+                onChange={(value) => set(key, value)}
+              />
+            ))}
+            <label className="block">
+              <span className="kos-label">Private notes</span>
+              <textarea
+                className="kos-input min-h-20"
+                value={form.notes}
+                onChange={(event) => set("notes", event.target.value)}
+              />
+            </label>
+            <label className="block">
+              <span className="kos-label">What you’ve said so far</span>
+              <textarea
+                className="kos-input min-h-24"
+                value={form.conversation}
+                onChange={(event) => set("conversation", event.target.value)}
+              />
+            </label>
             <button
-              className="kos-btn-primary w-full"
+              className="kos-btn-primary"
               disabled={!form.name.trim()}
               onClick={add}
             >
-              {editingId ? <IconCheck /> : <IconPlus />}{" "}
               {editingId ? "Save contact" : "Add contact"}
             </button>
           </div>
-        </div>
+        </section>
       ) : null}
     </div>
   );
@@ -1656,14 +1658,14 @@ function NotesTab({
     mutate();
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div className="max-w-3xl">
       {canEdit ? (
-        <div className="kos-card h-fit p-5">
-          <SectionTitle
+        <section className="mb-10">
+          <Heading
             action={
               editingId ? (
                 <button
-                  className="text-xs text-kos-muted"
+                  className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-fg"
                   onClick={() => {
                     setEditingId(null);
                     setBody("");
@@ -1675,84 +1677,82 @@ function NotesTab({
               ) : undefined
             }
           >
-            {editingId ? "Edit internal note" : "New internal note"}
-          </SectionTitle>
+            {editingId ? "Edit note" : "New note"}
+          </Heading>
           <RichTextEditor
             key={editingId ?? "new-note"}
             value={body}
             onChange={setBody}
           />
-          <label className="mt-3 flex items-center gap-2 text-sm text-kos-muted">
-            <input
-              type="checkbox"
-              checked={pinned}
-              onChange={(event) => setPinned(event.target.checked)}
-            />{" "}
-            Pin this note
-          </label>
-          <button
-            className="kos-btn-primary mt-3 w-full"
-            disabled={richTextIsEmpty(body)}
-            onClick={add}
-          >
-            {editingId ? "Update note" : "Save note"}
-          </button>
-        </div>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex min-h-11 items-center gap-2.5 text-[15px]">
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                checked={pinned}
+                onChange={(event) => setPinned(event.target.checked)}
+              />
+              Keep it at the top
+            </label>
+            <button
+              className="kos-btn-primary"
+              disabled={richTextIsEmpty(body)}
+              onClick={add}
+            >
+              {editingId ? "Save changes" : "Save note"}
+            </button>
+          </div>
+        </section>
       ) : null}
-      <div
-        className={`space-y-3 ${canEdit ? "lg:col-span-2" : "lg:col-span-3"}`}
-      >
-        {data.collaboration.notes.map((note) => (
-          <div
-            key={note.id}
-            className={`kos-card p-5 ${note.pinned ? "border-amber-400/20 bg-amber-400/[0.035]" : ""}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2">
+      {data.collaboration.notes.length ? (
+        <ul className="border-b border-kos-border">
+          {data.collaboration.notes.map((note) => (
+            <li key={note.id} className="border-t border-kos-border py-5">
+              <div className="flex items-center gap-3">
                 <Avatar person={people.get(note.authorId)} />
-                <div>
-                  <div className="text-sm font-medium">
+                <div className="mr-auto min-w-0">
+                  <div className="truncate text-[15px] font-medium">
                     {people.get(note.authorId)?.name ?? "Team member"}
                   </div>
-                  <div className="text-[11px] text-kos-muted">
+                  <div className="text-sm text-kos-muted">
+                    {note.pinned ? "Pinned, " : ""}
                     {relative(note.updatedAt)}
                   </div>
                 </div>
+                {canEdit ? (
+                  <div className="flex shrink-0 gap-4">
+                    <button
+                      className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-fg"
+                      onClick={() => {
+                        setEditingId(note.id);
+                        setBody(note.body);
+                        setPinned(note.pinned);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-fg"
+                      onClick={() => update(note.id, { pinned: !note.pinned })}
+                    >
+                      {note.pinned ? "Unpin" : "Pin"}
+                    </button>
+                    <button
+                      className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-bad"
+                      onClick={() => remove(note.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                ) : null}
               </div>
-              {canEdit ? (
-                <div className="flex gap-2">
-                  <button
-                    className="text-xs text-blue-300"
-                    onClick={() => {
-                      setEditingId(note.id);
-                      setBody(note.body);
-                      setPinned(note.pinned);
-                    }}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="text-xs text-kos-muted hover:text-amber-300"
-                    onClick={() => update(note.id, { pinned: !note.pinned })}
-                  >
-                    {note.pinned ? "Unpin" : "Pin"}
-                  </button>
-                  <button
-                    className="text-xs text-red-300"
-                    onClick={() => remove(note.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <RichText value={note.body} />
-          </div>
-        ))}
-        {!data.collaboration.notes.length ? (
-          <Empty>No internal notes yet.</Empty>
-        ) : null}
-      </div>
+              <RichText value={note.body} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Nothing>No notes yet. Only your team can see them.</Nothing>
+      )}
     </div>
   );
 }
@@ -1806,11 +1806,16 @@ function FilesTab({
         },
       );
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error ?? "Upload failed.");
-      setMessage("File attached securely.");
+      if (!res.ok)
+        throw new Error(body.error ?? "That didn’t upload. Try again.");
+      setMessage("File added.");
       await mutate();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Upload failed.");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "That didn’t upload. Try again.",
+      );
     } finally {
       setBusy(false);
       setProgress(0);
@@ -1828,63 +1833,58 @@ function FilesTab({
     mutate();
   }
   return (
-    <div className="space-y-4">
+    <div className="max-w-3xl">
       {canEdit ? (
-        <label className="flex cursor-pointer flex-col items-center justify-center rounded-3xl border border-dashed border-white/[0.14] bg-white/[0.025] px-6 py-10 text-center transition-colors hover:bg-white/[0.045]">
-          <IconDoc className="h-8 w-8 text-blue-300" />
-          <span className="mt-3 font-medium">
-            {busy ? `Uploading… ${progress}%` : "Drop or choose a file"}
+        <label className="mb-8 flex cursor-pointer flex-col items-center rounded-xl border border-dashed border-kos-muted px-6 py-8 text-center focus-within:ring-2 focus-within:ring-kos-primary hover:bg-kos-card">
+          <span className="text-[15px] font-semibold">
+            {busy ? `Uploading, ${progress}% done` : "Choose a file to add"}
           </span>
-          <span className="mt-1 text-xs text-kos-muted">
-            Images, PDF, CSV, Excel, Word, screenshots and wallet lists · 15 MB
-            max
+          <span className="mt-1 text-sm text-kos-muted">
+            Images, PDF, Word, Excel or CSV, up to 15 MB
           </span>
           <input
             type="file"
-            className="hidden"
+            className="sr-only"
             disabled={busy}
             onChange={(event) => upload(event.target.files?.[0])}
           />
         </label>
       ) : null}
       {data.collaboration.attachments.length ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="border-b border-kos-border">
           {data.collaboration.attachments.map((file) => (
-            <div key={file.id} className="kos-card p-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-300">
-                  <IconDoc />
+            <li
+              key={file.id}
+              className="flex items-center justify-between gap-4 border-t border-kos-border py-3"
+            >
+              <div className="min-w-0">
+                <a
+                  href={`/api/${org}/collaborations/${data.collaboration.id}/attachments?attachmentId=${file.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="kos-focus block truncate text-[15px] font-medium underline-offset-4 hover:underline"
+                >
+                  {file.name}
+                </a>
+                <div className="truncate text-sm text-kos-muted">
+                  {formatBytes(file.size)}, added {relative(file.createdAt)} by{" "}
+                  {people.get(file.uploadedById)?.name ?? "a team member"}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <a
-                    href={`/api/${org}/collaborations/${data.collaboration.id}/attachments?attachmentId=${file.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block truncate text-sm font-medium hover:text-blue-300"
-                  >
-                    {file.name}
-                  </a>
-                  <div className="mt-1 text-[11px] text-kos-muted">
-                    {formatBytes(file.size)} · {relative(file.createdAt)}
-                  </div>
-                  <div className="text-[11px] text-kos-muted">
-                    by {people.get(file.uploadedById)?.name ?? "Team member"}
-                  </div>
-                </div>
-                {canEdit ? (
-                  <button
-                    className="text-xs text-red-300"
-                    onClick={() => remove(file.id)}
-                  >
-                    ×
-                  </button>
-                ) : null}
               </div>
-            </div>
+              {canEdit ? (
+                <button
+                  className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-bad"
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => remove(file.id)}
+                >
+                  Remove
+                </button>
+              ) : null}
+            </li>
           ))}
-        </div>
+        </ul>
       ) : (
-        <Empty>No files attached.</Empty>
+        <Nothing>No files yet.</Nothing>
       )}
     </div>
   );
@@ -1931,20 +1931,19 @@ function CommentsTab({
     mutate();
   }
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="max-w-3xl">
       {canEdit ? (
-        <div className="kos-card p-4">
+        <div className="mb-8">
           <textarea
-            className="kos-input min-h-24"
+            aria-label="Comment"
+            className="kos-input min-h-24 text-[15px]"
             value={body}
             onChange={(event) => setBody(event.target.value)}
-            placeholder="Share an update. Mention a teammate with @DiscordID."
+            placeholder="Share an update"
           />
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-xs text-kos-muted">
-              {editingId
-                ? "Editing an existing team comment."
-                : "Mentions create an in-app notification."}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-kos-muted">
+              Type @ and a Discord ID to notify a teammate.
             </span>
             <div className="flex gap-2">
               {editingId ? (
@@ -1963,31 +1962,32 @@ function CommentsTab({
                 disabled={!body.trim()}
                 onClick={add}
               >
-                {editingId ? "Update comment" : "Comment"}
+                {editingId ? "Save changes" : "Comment"}
               </button>
             </div>
           </div>
         </div>
       ) : null}
-      <div className="space-y-3">
-        {data.collaboration.comments.map((comment) => (
-          <div key={comment.id} className="kos-card p-4">
-            <div className="flex items-start gap-3">
+      {data.collaboration.comments.length ? (
+        <ul className="border-b border-kos-border">
+          {data.collaboration.comments.map((comment) => (
+            <li
+              key={comment.id}
+              className="flex items-start gap-3 border-t border-kos-border py-4"
+            >
               <Avatar person={people.get(comment.authorId)} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-sm font-medium">
-                      {people.get(comment.authorId)?.name ?? "Team member"}
-                    </span>
-                    <span className="ml-2 text-[11px] text-kos-muted">
-                      {relative(comment.createdAt)}
-                    </span>
-                  </div>
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-[15px] font-medium">
+                    {people.get(comment.authorId)?.name ?? "Team member"}
+                  </span>
+                  <span className="mr-auto text-sm text-kos-muted">
+                    {relative(comment.createdAt)}
+                  </span>
                   {canEdit ? (
-                    <div className="flex gap-3">
+                    <span className="flex gap-4">
                       <button
-                        className="text-xs text-blue-300"
+                        className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-fg"
                         onClick={() => {
                           setEditingId(comment.id);
                           setBody(comment.body);
@@ -1996,25 +1996,24 @@ function CommentsTab({
                         Edit
                       </button>
                       <button
-                        className="text-xs text-red-300"
+                        className="kos-focus min-h-9 text-sm font-medium text-kos-muted hover:text-kos-bad"
                         onClick={() => remove(comment.id)}
                       >
                         Delete
                       </button>
-                    </div>
+                    </span>
                   ) : null}
                 </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6">
+                <p className="whitespace-pre-wrap break-words text-[15px] leading-relaxed">
                   {comment.body}
                 </p>
               </div>
-            </div>
-          </div>
-        ))}
-        {!data.collaboration.comments.length ? (
-          <Empty>No comments yet.</Empty>
-        ) : null}
-      </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Nothing>No comments yet.</Nothing>
+      )}
     </div>
   );
 }
@@ -2026,81 +2025,103 @@ function ActivityTimeline({
   items: DetailData["collaboration"]["activities"];
   people: Map<string, Person>;
 }) {
-  if (!items.length) return <Empty>No activity yet.</Empty>;
+  if (!items.length) return <Nothing>Nothing has happened yet.</Nothing>;
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="relative space-y-1 before:absolute before:bottom-6 before:left-[19px] before:top-6 before:w-px before:bg-white/[0.10]">
-        {items.map((item) => (
-          <div
-            key={item.id}
-            className="relative flex gap-4 rounded-2xl p-3 hover:bg-white/[0.025]"
+    <ol className="max-w-3xl border-b border-kos-border">
+      {items.map((item) => (
+        <li
+          key={item.id}
+          className="grid gap-x-6 border-t border-kos-border py-3.5 first:border-t-0 first:pt-0 sm:grid-cols-[170px_1fr]"
+        >
+          <time
+            dateTime={item.createdAt}
+            className="text-sm leading-6 text-kos-muted"
           >
-            <div className="z-10 mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.10] bg-[#111] text-blue-300">
-              <IconCheck className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1 pb-4">
-              <div className="text-sm font-medium">{item.title}</div>
-              {item.body ? (
-                <p className="mt-1 text-sm leading-6 text-kos-muted">
-                  {item.body}
-                </p>
-              ) : null}
-              <div className="mt-1 text-[11px] text-kos-muted">
-                {item.actorId
-                  ? (people.get(item.actorId)?.name ?? "Team member")
-                  : "KOS automation"}{" "}
-                · {fullDate(item.createdAt)}
-              </div>
+            {fullDate(item.createdAt)}
+          </time>
+          <div>
+            <div className="text-[15px] font-medium">{item.title}</div>
+            {item.body ? (
+              <p className="text-[15px] leading-relaxed text-kos-muted">
+                {item.body}
+              </p>
+            ) : null}
+            <div className="text-sm text-kos-muted">
+              {item.actorId
+                ? (people.get(item.actorId)?.name ?? "Team member")
+                : "KOSraffles"}
             </div>
           </div>
-        ))}
-      </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Heading({
+  children,
+  action,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold tracking-[-0.02em]">{children}</h2>
+      {action}
     </div>
   );
 }
 
-function HeaderMetric({
-  label,
-  value,
-  small = false,
+function Nothing({
+  children,
+  className = "",
 }: {
-  label: string;
-  value: ReactNode;
-  small?: boolean;
+  children: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0 bg-[#111] px-4 py-4">
-      <div
-        className={`${small ? "truncate text-sm" : "text-xl"} font-semibold`}
-      >
-        {value}
-      </div>
-      <div className="mt-1 text-[10px] uppercase tracking-[0.14em] text-kos-muted">
-        {label}
-      </div>
-    </div>
+    <p className={`text-[15px] text-kos-muted ${className}`}>{children}</p>
   );
 }
-function Mini({ label, value }: { label: string; value: ReactNode }) {
+
+function Numbers({ items }: { items: [label: string, value: ReactNode][] }) {
   return (
-    <div className="kos-card p-4">
-      <div className="text-2xl font-semibold">{value}</div>
-      <div className="mt-1 text-[10px] uppercase tracking-[0.14em] text-kos-muted">
-        {label}
-      </div>
-    </div>
+    <dl className="mt-7 flex flex-wrap gap-x-10 gap-y-4 border-y border-kos-border py-4">
+      {items.map(([label, value]) => (
+        <div key={label} className="min-w-[7rem]">
+          <dt className="text-sm text-kos-muted">{label}</dt>
+          <dd className="mt-1 text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+            {value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
-function Detail({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div>
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-kos-muted">
-        {label}
-      </div>
-      <div className="mt-1 text-sm capitalize">{value}</div>
-    </div>
-  );
-}
+
+const SUBMISSION_LABELS: Record<string, string> = {
+  NOT_STARTED: "Not started",
+  COLLECTING: "Collecting",
+  READY: "Ready to send",
+  SUBMITTED: "Sent",
+  ACCEPTED: "Accepted",
+  REJECTED: "Rejected",
+};
+
+const WALLET_LABELS: Record<string, string> = {
+  WAITING: "Waiting",
+  COLLECTED: "Collected",
+  SUBMITTED: "Sent",
+  REJECTED: "Rejected",
+};
+
+const WALLET_TONES: Record<string, string> = {
+  SUBMITTED: "text-kos-ok",
+  REJECTED: "text-kos-bad",
+  WAITING: "text-kos-muted",
+};
+
 function Input({
   label,
   value,
@@ -2115,8 +2136,8 @@ function Input({
   placeholder?: string;
 }) {
   return (
-    <div>
-      <label className="kos-label">{label}</label>
+    <label className="block">
+      <span className="kos-label">{label}</span>
       <input
         className="kos-input"
         type={type}
@@ -2124,7 +2145,7 @@ function Input({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
       />
-    </div>
+    </label>
   );
 }
 function TeamSelect({
@@ -2141,26 +2162,26 @@ function TeamSelect({
   allowEmpty?: boolean;
 }) {
   return (
-    <div>
-      <label className="kos-label">{label}</label>
+    <label className="block">
+      <span className="kos-label">{label}</span>
       <select
         className="kos-input"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
-        {allowEmpty ? <option value="">Unassigned</option> : null}
+        {allowEmpty ? <option value="">No one</option> : null}
         {team.map((person) => (
           <option key={person.id} value={person.id}>
-            {person.name} · {person.role}
+            {person.name}, {person.role}
           </option>
         ))}
       </select>
-    </div>
+    </label>
   );
 }
 function Avatar({ person }: { person?: Person }) {
   return (
-    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/[0.08] bg-white/[0.05] text-[10px] font-bold">
+    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-kos-border text-xs font-semibold">
       {person?.avatarUrl ? (
         <img
           src={person.avatarUrl}
@@ -2197,15 +2218,15 @@ function RichTextEditor({
     ["Italic", "italic", undefined, "I"],
     ["Underline", "underline", undefined, "U"],
     ["Heading", "formatBlock", "h3", "H"],
-    ["Bullet list", "insertUnorderedList", undefined, "• List"],
-    ["Numbered list", "insertOrderedList", undefined, "1. List"],
-    ["Quote", "formatBlock", "blockquote", "❝"],
+    ["Bullet list", "insertUnorderedList", undefined, "List"],
+    ["Numbered list", "insertOrderedList", undefined, "1, 2, 3"],
+    ["Quote", "formatBlock", "blockquote", "Quote"],
     ["Clear formatting", "removeFormat", undefined, "Clear"],
   ] as const;
   return (
-    <div className="overflow-hidden rounded-2xl border border-white/[0.10] bg-black/20 focus-within:border-blue-400/45">
+    <div className="overflow-hidden rounded-xl border border-kos-border bg-kos-panel focus-within:border-kos-primary">
       <div
-        className="flex flex-wrap gap-1 border-b border-white/[0.08] bg-white/[0.025] p-2"
+        className="flex flex-wrap gap-1 border-b border-kos-border p-1.5"
         role="toolbar"
         aria-label="Note formatting"
       >
@@ -2215,7 +2236,7 @@ function RichTextEditor({
             type="button"
             title={label}
             aria-label={label}
-            className="h-8 rounded-lg px-2 text-xs text-kos-muted transition-colors hover:bg-white/[0.08] hover:text-white"
+            className="kos-focus h-10 min-w-10 rounded-lg px-2.5 text-sm font-medium text-kos-muted hover:bg-white/[0.08] hover:text-kos-fg"
             onMouseDown={(event) => {
               event.preventDefault();
               command(name, commandValue);
@@ -2231,8 +2252,8 @@ function RichTextEditor({
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"
-        data-placeholder="Write context, updates, or negotiation notes…"
-        className="min-h-48 px-4 py-3 text-sm leading-7 outline-none empty:before:pointer-events-none empty:before:text-kos-muted empty:before:content-[attr(data-placeholder)] [&_blockquote]:border-l-2 [&_blockquote]:border-blue-400/40 [&_blockquote]:pl-3 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_ul]:list-disc"
+        data-placeholder="What should the team know?"
+        className="min-h-40 px-4 py-3 text-[15px] leading-7 outline-none empty:before:pointer-events-none empty:before:text-kos-muted empty:before:content-[attr(data-placeholder)] [&_blockquote]:border-l-2 [&_blockquote]:border-kos-primary [&_blockquote]:pl-3 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_ul]:list-disc"
         onInput={(event) => onChange(event.currentTarget.innerHTML)}
       />
     </div>
@@ -2242,7 +2263,7 @@ function RichTextEditor({
 function RichText({ value }: { value: string }) {
   return (
     <div
-      className="mt-4 whitespace-pre-wrap text-sm leading-7 [&_a]:text-blue-300 [&_a]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-blue-400/40 [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-white/[0.07] [&_code]:px-1 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_pre]:overflow-auto [&_pre]:rounded-xl [&_pre]:bg-black/40 [&_pre]:p-3 [&_ul]:list-disc"
+      className="mt-3 whitespace-pre-wrap text-[15px] leading-7 [&_a]:underline [&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-kos-primary [&_blockquote]:pl-3 [&_code]:rounded [&_code]:bg-white/[0.07] [&_code]:px-1 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:text-lg [&_h3]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_pre]:overflow-auto [&_pre]:rounded-xl [&_pre]:bg-kos-panel [&_pre]:p-3 [&_ul]:list-disc"
       dangerouslySetInnerHTML={{ __html: value }}
     />
   );
@@ -2294,7 +2315,7 @@ async function itemRequest(
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, error: data.error ?? "Action failed." };
+  return { ok: res.ok, error: data.error ?? "That didn’t work. Try again." };
 }
 
 function dateInput(value: string | null) {
@@ -2338,13 +2359,4 @@ function formatBytes(value: number | null) {
   if (value < 1024) return `${value} B`;
   if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
   return `${(value / 1024 / 1024).toFixed(1)} MB`;
-}
-function DetailSkeleton() {
-  return (
-    <div className="space-y-5">
-      <div className="h-64 animate-pulse rounded-[2rem] bg-white/[0.035]" />
-      <div className="h-12 animate-pulse rounded-2xl bg-white/[0.035]" />
-      <div className="h-96 animate-pulse rounded-3xl bg-white/[0.035]" />
-    </div>
-  );
 }

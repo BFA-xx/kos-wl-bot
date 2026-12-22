@@ -44,6 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
           spots: true,
           status: true,
           createdByName: true,
+          bannerUrl: true,
         },
       }),
       prisma.raffle.aggregate({ where: rScope, _sum: { entryCount: true }, _count: true }),
@@ -69,6 +70,9 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
         const from = start + i * size;
         return {
           value: 0,
+          // The page writes the dates in the viewer's own time.
+          from: new Date(from).toISOString(),
+          to: new Date(from + size).toISOString(),
           label: new Date(from + size / 2).toLocaleDateString(undefined, { month: "numeric", day: "numeric" }),
         };
       });

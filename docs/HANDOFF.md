@@ -1,9 +1,207 @@
 # Engineering Handoff
 
-Last updated: 2026-11-09
+Last updated: 2026-12-22
 Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
+
+## Every remaining page restyled (2026-12-22)
+
+- No page uses the old layout any more. This pass covered the team pages
+  (raffles list, Points, Rewards, Campaigns, Raids, Tasks, Participants, Wallets,
+  Team Wallet Pool, Analytics, Reports, Team, Settings, Guide), the member pages
+  (Points, Rewards, Campaigns, Communities, Tasks, History, Profile, Wallets),
+  onboarding, invites, `/c/:slug`, `/connect/x/telegram` and all of `/admin`.
+- Copying a raffle, starting one from a collab and editing one now open the same
+  sheet, `components/team/RaffleDialog`, filled with the steps of the raffle
+  builder (`BuilderSteps`). `lib/raffle-draft.ts` is the only place that checks
+  and sends a raffle. The sheet opens after the page has loaded, because a portal
+  drawn during hydration makes React throw.
+- More shared pieces: `Figures`, `StatusBadge`, `PageTitle`, `Section` and `Empty`
+  in `components/ui.tsx`; `Face` and `Crest` for people and communities; `RowMenu`,
+  `PickRow`, `Toggle`, `MoreList`, `LinkTabs`, `CopyText` and `useWindowKeys`
+  (focus, Tab and Escape for a window over the page) in `components/live/`.
+- Changes in what the pages do, all small:
+  - `/me/tasks` sends people to Points, or to the raffle a link names.
+  - Confirming a task updates the points total at the top straight away.
+  - `/billing` marks the plan a team is on, instead of always Free.
+  - Settings says so when the Discord session has run out, with a button to sign
+    in again. It used to show an empty list.
+  - Telegram and picture upload errors are sentences instead of codes.
+- `components/CollabCreatePanel.tsx` is not used anywhere. It was already unused
+  and was left alone.
+- Checked on a production build with sample data: 428 dashboard and 71 bot tests,
+  the ten member, collab and community browser tests, every page in all five
+  themes at 1280px and 390px for contrast, overflow and errors, and the changed
+  forms, menus and windows by pressing them.
+- Bot tests need `DISCORD_TOKEN`, `DISCORD_CLIENT_ID` and `DATABASE_URL` set to
+  any sample value.
+- Not checked: Safari, Firefox, a real phone, real banners from outside hosts, a
+  real picture upload, and anything the bot does after a form is sent. The
+  screenshots in `e2e/__screenshots__` show the old design and have to be made
+  again once this is live, because the GitHub check compares the live site.
+
+## Home page, blended background and interactions (2026-12-22)
+
+- `/` is now public. Visitors get `components/landing/Landing`; signed-in people
+  are still sent to their first org's dashboard or to `/me`. Every other page
+  still redirects to `/login?next=`.
+- The example raffle on the home page (`TryRaffle`) runs in the browser. It
+  calls no API and saves nothing.
+- `.kos-blend` in the root layout is the background: `--kos-blend`,
+  `--kos-spark` and `--kos-deep` from the theme. It moves only when the artwork
+  changes, so a page that is being read costs nothing. `/r/:id` has its own copy,
+  faded to black. Bars that content scrolls under use `.kos-bar`.
+- After changing `liveTokens`, copy the new values into the Live block of
+  `globals.css`; `lib/themes.test.ts` fails until they match.
+- Shared interactions live in `components/live/`:
+  - `confirmHold()` replaces every browser `confirm()`. `HoldButton` is the same
+    thing in place. Both work with a held Enter or Space, and a screen reader's
+    press asks twice.
+  - `WorkButton` turns into its own progress bar. It shows a tick only when it is
+    given `failed`; without it the button goes straight back to its label.
+  - `Handoff`, `Loading` and `Bone` draw outlines that dissolve into the content.
+    They only fade, because a transform would trap a page's pinned bar.
+  - `usePop` makes menus grow out of what opened them. `SearchField` opens out of
+    a square button. `CardStack` and `useThrow` are the cards that can be thrown.
+    `Magnet` pulls anything marked `data-magnetic` towards a mouse.
+- The sign-in page no longer says anyone can check a draw. The seed is made when
+  the draw runs and only its hash is published, so that was not yet true.
+- Checked on a production build with sample data: 424 dashboard and 71 bot
+  tests, the six member and collab browser tests, the home page by mouse, touch
+  and keyboard, and the main screens in all five themes at desktop and phone
+  sizes. The blend made no measurable difference to load time or frame rate.
+- Not checked: Safari, Firefox, a real phone, and real banners from outside
+  hosts. The screenshots in `e2e/__screenshots__` still show the old design.
+
+## Live theme and movement (2026-12-22)
+
+- Live is the default theme. `lib/live-colour.ts` works out twelve
+  theme variables from a picture, with lightness fixed so text stays readable; its
+  test checks every hue. `lib/live-paint.ts` applies them. A screen says what
+  it shows with `<LiveColour src name />`; with no artwork the colours follow
+  the hour. The last colours are kept in `kos-live` for the next page.
+- An old saved "dark" now opens as Live. The four fixed themes are unchanged.
+- Banners are read in the browser through a canvas. If an image host does not
+  allow that, the colours come from the project's name.
+- `DrawnArt` draws a picture from the project's name when there is no banner or
+  it fails to load.
+- `RaffleDeck` on the member home is a stack of raffles to drag, swipe or step
+  through. `EntryTicket` lands after entering. `Rolling` animates numbers and
+  gives screen readers the plain text. All movement stops with the system's
+  reduced motion setting.
+- `/r/:id` takes the artwork's accent, but its background stays black.
+- The login page was rebuilt, so it is no longer in the earlier layout.
+- Not checked: real banners from outside hosts, and Safari and Firefox.
+
+## Collab Hub (2026-12-22)
+
+- `CollabHub`, `CollabDetail` and `CollabMedia` use the new layout. Requests,
+  permissions, the saved view (`kos-collab-view:<slug>`) and the ten
+  `?tab=` names on the detail page are the same.
+- The numbers at the top filter the list. Table columns now start with status,
+  spots and host. Phones get a list instead of the table, and the board has a
+  status menu there because dragging does not work by touch.
+- The row menu renders in `document.body`, since the table would cut it off.
+- Fixed: in the spots and date cells, Escape saved the typed value, and a cell
+  could write an old number over a teammate's newer one.
+- Display names only: "Wallets Submitted" reads "Wallets sent", and submitted
+  wallets read "Sent". The stored statuses are unchanged.
+- `CollabCreatePanel.tsx` is not used anywhere and was left alone.
+- `e2e/member-and-collab.spec.ts` was checking for text that had already left
+  the page. It now matches, and passes on sample data without comparing
+  pictures. The saved pictures in `e2e/__screenshots__` show the old design.
+- The visual regression workflow runs against `raffle.koslabs.app`, so it will
+  fail on the redesign's pull request until that is live. Update the pictures
+  after release.
+- Not checked: a real signed-in team, uploading a file, and reading a project's
+  X profile.
+- Still in the earlier layout, with the new colours and font: community pages
+  (points, rewards, campaigns, raids, tasks, participants), wallets, analytics,
+  reports, settings, member earn and profile pages, onboarding, `/c/:slug` and
+  admin.
+
+## Raffle pages (2026-12-22)
+
+- `/r/:id` uses the member raffle layout, always dark. `PublicEntry` in
+  `components/public/` shows the static steps to visitors and the live checks
+  once someone signs in.
+- The team raffle page is titled by project and puts a failed post or held
+  results first. On phones the order is winners, actions, entries, Telegram.
+- `RaffleActions`, `ParticipantsLive`, `TelegramPublicationManager` and
+  `NewRaffleModal` were restyled; their requests and permissions are the same.
+- The team wallet window now renders in `document.body`. Inside `.kos-fade`, a
+  fixed window is placed against the page and can open off screen.
+- Checked in all four themes, including reserving team wallets.
+
+## Team screens (2026-12-22)
+
+- The team home (`components/team/TeamHome.tsx`) opens with what is waiting for
+  the team: failed Discord posts, held results, winners without a wallet,
+  missing banners, task and raid proofs, and rewards. `GET /api/[org]/needs`
+  returns them, each checked against the member's permissions; the wording is
+  in `lib/team-needs.ts`. A failed post is read from the bot's `PUBLISH_FAILED`
+  log line, so changing that line's prefix hides it here.
+- `/[org]/raffles/new` is a four-step builder with Website, Discord and
+  Telegram previews. The rules are in `lib/raffle-draft.ts`. The Discord and
+  Telegram previews copy the bot's layout by hand, so change them together with
+  `raffleEmbed.ts` and `telegramService.ts`.
+- An unfinished raffle is kept in the browser only. A `DRAFT` row in the
+  database is picked up and posted by the bot, so it cannot be used for saving.
+- `?from=:id` starts from a past raffle and publishes through the existing
+  duplicate route. `NewRaffleModal` is still used by the Duplicate menu and the
+  Collab Hub.
+- `/[org]/calendar` shows two weeks of raffles, raids and campaigns from
+  `GET /api/[org]/calendar`. Phones get a list of days.
+- Search is a dialog on Cmd/Ctrl+K and `/`, backed by `GET /api/[org]/search`.
+  The Collab Hub keeps `/` for its own search, and now reads `?q=`.
+- No migration, new permission or environment variable.
+- Checked with sample data in a separate copy, not signed in to a real team.
+  The Playwright specs were not run.
+
+## New member screens (2026-12-22)
+
+- `/me` is now a home screen: the raffle closing soonest that can still be
+  entered, then the member's other raffles, unclaimed wins first. The old
+  profile page moved to `/me/profile`. `/me?x=...` still forwards there, and X
+  linking, the entry checks and most Telegram buttons point to it directly.
+- Member navigation is four tabs (`lib/me-nav.ts`), a bar at the bottom of the
+  screen on phones. Sign out and the team dashboard link are on the profile
+  page there.
+- `/me/raffles` is a filtered list. Each raffle has its own screen at
+  `/me/raffles/:id`, with one list of steps and the enter button. Links using
+  `/me/raffles?raffle=:id`, including those already sent by the bots, forward.
+- A winner sees a card they can share as an image. `lib/winner-image.ts` draws
+  it in the browser; it carries no username and no wallet.
+- `GET /api/me/tasks` also returns upcoming raffles and the member's own win.
+  `?raffle=N` returns the whole raffle and answers 404 for drafts.
+- Fixed: `/me` and `/me/history` counted a win as soon as it was drawn, even
+  while the team held the results. Use `memberWinWhere` from
+  `lib/member-raffles.ts` for any member-facing query on winners.
+- Not built, because the data does not exist yet: ticket numbers, the live
+  draw, and the "check this draw" page. The last one needs the draw seed
+  committed when the raffle is posted; today the bot creates it at draw time.
+- `lib/telegram/raffles.ts` still links "Connect profile" to `/me`. The home
+  screen shows a Connect Telegram prompt, so it still works.
+
+## Four themes, Geist and the grouped sidebar (2026-12-22)
+
+- The dashboard has four themes: Blackout (default), Daylight, Oxblood and
+  Cobalt. The picker in the header replaces the sun/moon toggle. A saved
+  `kos-theme` of `dark` or `light` still works, as Blackout or Daylight.
+- Colours live in `apps/dashboard/app/globals.css` under `[data-theme]`.
+  `tailwind.config.ts` points `white`, `blue`, `amber`, `red` and the other
+  stock colours at them, so existing classes follow the theme. Use an arbitrary
+  value such as `text-[#fff]` for a colour that must not change.
+- To add a theme, add it to `lib/themes.ts` and add its block in `globals.css`.
+  `lib/themes.test.ts` fails if any text falls below 4.5:1.
+- Geist replaces Inter through the `geist` package. The team sidebar is grouped
+  in `lib/org-nav.ts`; every earlier page is still linked.
+- `/r/:id` stays dark for every saved theme.
+- The visual baselines in `apps/dashboard/e2e/__screenshots__` predate this
+  change and need regenerating. The Collab Hub fixture in
+  `member-and-collab.spec.ts` also lacks `attachments`, `fcfsSpots` and
+  `raffle._count`, which the page now reads.
 
 ## Manual raffle replacements (2026-11-09)
 

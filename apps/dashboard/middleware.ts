@@ -5,7 +5,7 @@ const SESSION_COOKIE = "kos_session";
 
 /**
  * Gate every page/route behind a signed session (issued by Discord OAuth or the
- * password login). The login page and auth API are always reachable. If
+ * password login). The home and login pages and the auth API are always reachable. If
  * DASHBOARD_SESSION_TOKEN is unset, auth is disabled (trusted network only).
  */
 export async function middleware(req: NextRequest) {
@@ -39,6 +39,8 @@ export async function middleware(req: NextRequest) {
   const isBotInternal = pathname.startsWith("/api/internal/");
 
   if (
+    // The home page introduces KOS to visitors and sends members on.
+    pathname === "/" ||
     pathname.startsWith("/login") ||
     pathname === "/about" ||
     pathname === "/privacy" ||

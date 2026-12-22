@@ -99,7 +99,7 @@ export async function GET() {
               id: link.id,
               kind: "RAFFLE" as const,
               sourceId: String(link.raffleId),
-              title: `${link.raffle.projectName} · ${link.raffle.title}`,
+              title: `${link.raffle.projectName}, ${link.raffle.title}`,
               description: `Enter this ${link.raffle.status.toLowerCase()} raffle`,
               required: link.required,
               done: doneById.get(link.id) ?? false,

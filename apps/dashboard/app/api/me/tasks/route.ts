@@ -1,9 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { raffleResultsVisible } from "@kos/db";
 import { prisma } from "@/lib/db";
 import { AccessError, requireUser } from "@/lib/access";
 import { memberCommunityGuildIds, memberRaffleWhere } from "@/lib/communities";
 import { fetchMemberGuilds } from "@/lib/member-guilds";
+import { decryptSecret } from "@/lib/crypto";
+import { maskAddress, type MemberWin } from "@/lib/member-raffles";
 import { TASK_TYPE_LABELS, taskActionUrl, type TaskConfig } from "@/lib/verify";
+import { selectConfiguredWallet } from "@/lib/winner-wallet";
 import type { CompletionStatus, Prisma, TaskDefinition } from "@prisma/client";
 import {
   getLegacyRaffleTasks,
@@ -19,13 +23,14 @@ export const runtime = "nodejs";
  * Tasks for the signed-in participant.
  *
  * - Without a query param, this returns the profile Tasks hub: standalone
- *   earning tasks, live raffles, and a separate recent-ended raffle collection,
- *   all with the caller's completion state. Raffles are scoped to the
+ *   earning tasks, live and upcoming raffles, and a separate recent-ended
+ *   raffle collection, all with the caller's completion state and, once the
+ *   results are out, their own win. Raffles are scoped to the
  *   communities the caller is in (their own Discord guild list, the same rule
  *   as the Communities directory) plus any raffle they already entered; when
  *   that list can't be read, `membershipKnown` is false and only entered
  *   raffles come back.
- * - With ?raffle=N, it returns the task list for one raffle.
+ * - With ?raffle=N, it returns one raffle with its task list.
  *
  * Participants aren't org members, so this is user-auth only — it exposes just
  * public raffle/task metadata plus the caller's own completion status.
@@ -88,32 +93,8 @@ export async function GET(req: NextRequest) {
             take: 100,
           })
         : [];
-      const raffleSelect = {
-        id: true,
-        guildId: true,
-        projectName: true,
-        title: true,
-        description: true,
-        status: true,
-        endAt: true,
-        spots: true,
-        entryCount: true,
-        hideEntries: true,
-        holdResults: true,
-        resultsPublishedAt: true,
-        bannerUrl: true,
-        requirements: true,
-        participants: {
-          where: { userId: user.id },
-          select: { enteredAt: true },
-          take: 1,
-        },
-        RaffleTask: {
-          include: { task: true },
-          orderBy: { id: "asc" },
-        },
-      } satisfies Prisma.RaffleSelect;
-      const [raffles, endedRaffles] = guildIds.length
+      const raffleSelect = memberRaffleSelect(user.id);
+      const [raffles, endedRaffles, upcomingRaffles] = guildIds.length
         ? await Promise.all([
             prisma.raffle.findMany({
               where: { ...visibleRaffleWhere, status: "LIVE" },
@@ -127,9 +108,16 @@ export async function GET(req: NextRequest) {
               take: 30,
               select: raffleSelect,
             }),
+            prisma.raffle.findMany({
+              where: { ...visibleRaffleWhere, status: "UPCOMING" },
+              orderBy: { startAt: "asc" },
+              take: 20,
+              select: raffleSelect,
+            }),
           ])
-        : [[], []];
-      const visibleRaffles = [...raffles, ...endedRaffles];
+        : [[], [], []];
+      const visibleRaffles = [...raffles, ...endedRaffles, ...upcomingRaffles];
+      const profileWallets = await savedWalletsFor(user.id, visibleRaffles);
 
       const taskIds = [
         ...standaloneTasks.map((task) => task.id),
@@ -187,46 +175,15 @@ export async function GET(req: NextRequest) {
         }),
       );
 
-      const raffleRow = (
-        raffle: (typeof visibleRaffles)[number],
-        historical: boolean,
-      ) => ({
-        id: raffle.id,
-        org: orgByGuild.get(raffle.guildId) ?? null,
-        projectName: raffle.projectName,
-        title: raffle.title,
-        description: raffle.description,
-        status: raffle.status,
-        endAt: raffle.endAt,
-        spots: raffle.spots,
-        entryCount: raffle.hideEntries ? null : raffle.entryCount,
-        bannerUrl: raffle.bannerUrl,
-        resultsPending: Boolean(
-          raffle.holdResults && !raffle.resultsPublishedAt,
-        ),
-        entered: raffle.participants.length > 0,
-        enteredAt: raffle.participants[0]?.enteredAt ?? null,
-        tasks: [
-          ...raffle.RaffleTask.filter((rt) => historical || rt.task.active).map(
-            (rt) => ({
-              ...taskRow(
-                rt.task,
-                byTask.get(rt.taskId),
-                clickedTaskIds.has(rt.taskId),
-                rt.required,
-              ),
-              source: "RAFFLE",
-            }),
-          ),
-          ...getLegacyRaffleTasks(raffle.id, raffle.requirements).map((task) =>
-            legacyTaskRow(
-              task,
-              socialByTask.get(task.key) ??
-                (task.sharedKey ? socialByTask.get(task.sharedKey) : undefined),
-            ),
-          ),
-        ],
-      });
+      const raffleRow = (raffle: SelectedRaffle, historical: boolean) =>
+        memberRaffleRow(raffle, {
+          org: orgByGuild.get(raffle.guildId) ?? null,
+          historical,
+          byTask,
+          clickedTaskIds,
+          socialByTask,
+          profileWallets,
+        });
 
       return NextResponse.json({
         xLinked,
@@ -259,6 +216,9 @@ export async function GET(req: NextRequest) {
           .filter((group) => group.tasks.length > 0),
         raffles: raffles.map((raffle) => raffleRow(raffle, false)),
         endedRaffles: endedRaffles.map((raffle) => raffleRow(raffle, true)),
+        upcomingRaffles: upcomingRaffles.map((raffle) =>
+          raffleRow(raffle, false),
+        ),
       });
     }
 
@@ -272,29 +232,28 @@ export async function GET(req: NextRequest) {
 
     const raffle = await prisma.raffle.findUnique({
       where: { id: raffleId },
-      select: {
-        id: true,
-        guildId: true,
-        projectName: true,
-        title: true,
-        status: true,
-        requirements: true,
-        RaffleTask: {
-          include: { task: true },
-          orderBy: { id: "asc" },
-        },
-      },
+      select: memberRaffleSelect(user.id),
     });
-    if (!raffle)
+    // Drafts belong to the team until they are scheduled.
+    if (!raffle || raffle.status === "DRAFT")
       return NextResponse.json({ error: "Raffle not found." }, { status: 404 });
 
+    const org = await prisma.organization.findFirst({
+      where: {
+        suspendedAt: null,
+        guildConnections: { some: { guildId: raffle.guildId } },
+      },
+      select: { id: true, slug: true, name: true, logoUrl: true },
+    });
+    const profileWallets = await savedWalletsFor(user.id, [raffle]);
     const taskIds = raffle.RaffleTask.map((rt) => rt.taskId);
     const completions = taskIds.length
       ? await prisma.taskCompletion.findMany({
           where: { userId: user.id, taskId: { in: taskIds } },
+          select: { taskId: true, status: true },
         })
       : [];
-    const byTask = new Map(completions.map((c) => [c.taskId, c]));
+    const byTask = new Map(completions.map((c) => [c.taskId, c.status]));
     const taskClickLogs = taskIds.length
       ? await prisma.log.findMany({
           where: {
@@ -330,41 +289,167 @@ export async function GET(req: NextRequest) {
       : [];
     const socialByTask = socialStatusMap(socialLogs);
 
-    return NextResponse.json({
-      raffle: {
-        id: raffle.id,
-        projectName: raffle.projectName,
-        title: raffle.title,
-        status: raffle.status,
-      },
-      xLinked,
-      tasks: [
-        ...raffle.RaffleTask.map((rt) => {
-          const c = byTask.get(rt.taskId);
-          return {
-            ...taskRow(
-              rt.task,
-              c?.status,
-              clickedTaskIds.has(rt.taskId),
-              rt.required,
-            ),
-            source: "RAFFLE",
-          };
-        }),
-        ...socialTasks.map((task) =>
-          legacyTaskRow(
-            task,
-            socialByTask.get(task.key) ??
-              (task.sharedKey ? socialByTask.get(task.sharedKey) : undefined),
-          ),
-        ),
-      ],
+    const { tasks, ...detail } = memberRaffleRow(raffle, {
+      org,
+      historical: raffle.status !== "LIVE",
+      byTask,
+      clickedTaskIds,
+      socialByTask,
+      profileWallets,
     });
+    return NextResponse.json({ raffle: detail, xLinked, tasks });
   } catch (err) {
     if (err instanceof AccessError)
       return NextResponse.json({ error: err.message }, { status: err.status });
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
+}
+
+const memberRaffleSelect = (userId: string) =>
+  ({
+    id: true,
+    guildId: true,
+    projectName: true,
+    title: true,
+    description: true,
+    status: true,
+    startAt: true,
+    endAt: true,
+    spots: true,
+    entryCount: true,
+    hideEntries: true,
+    holdResults: true,
+    resultsPublishedAt: true,
+    drawnAt: true,
+    collectWallets: true,
+    requireWallet: true,
+    walletChains: true,
+    bannerUrl: true,
+    requirements: true,
+    participants: {
+      where: { userId },
+      select: { enteredAt: true },
+      take: 1,
+    },
+    winners: {
+      where: { userId, replaced: false },
+      select: {
+        position: true,
+        wallet: { select: { chain: true, address: true } },
+      },
+      take: 1,
+    },
+    RaffleTask: {
+      include: { task: true },
+      orderBy: { id: "asc" },
+    },
+  }) satisfies Prisma.RaffleSelect;
+
+type SelectedRaffle = Prisma.RaffleGetPayload<{
+  select: ReturnType<typeof memberRaffleSelect>;
+}>;
+type StoredWallet = { chain: string; address: string };
+
+/** Saved wallets, read only when a win or an entry rule could use one. */
+async function savedWalletsFor(
+  userId: string,
+  raffles: SelectedRaffle[],
+): Promise<StoredWallet[]> {
+  if (!raffles.some((r) => r.winners.length > 0 || r.requireWallet)) return [];
+  return prisma.walletProfile.findMany({
+    where: { userId },
+    select: { chain: true, address: true },
+  });
+}
+
+/** The member's own win, or null until the team lets the results out. */
+function memberWin(
+  raffle: SelectedRaffle,
+  profileWallets: StoredWallet[],
+): MemberWin | null {
+  const winner = raffle.winners[0];
+  if (!winner || !raffleResultsVisible(raffle)) return null;
+  const wallet = selectConfiguredWallet(
+    winner.wallet,
+    profileWallets,
+    raffle.walletChains,
+  );
+  return {
+    position: winner.position,
+    needsWallet:
+      raffle.collectWallets && raffle.walletChains.length > 0 && !wallet,
+    chains: raffle.walletChains,
+    wallet: wallet
+      ? {
+          chain: wallet.chain,
+          address: maskAddress(decryptSecret(wallet.address)),
+        }
+      : null,
+  };
+}
+
+function memberRaffleRow(
+  raffle: SelectedRaffle,
+  context: {
+    org: {
+      id: string;
+      slug: string;
+      name: string;
+      logoUrl: string | null;
+    } | null;
+    /** Finished raffles keep showing steps that were later switched off. */
+    historical: boolean;
+    byTask: Map<string, CompletionStatus>;
+    clickedTaskIds: Set<string>;
+    socialByTask: ReturnType<typeof socialStatusMap>;
+    profileWallets: StoredWallet[];
+  },
+) {
+  const { byTask, clickedTaskIds, socialByTask } = context;
+  return {
+    id: raffle.id,
+    org: context.org,
+    projectName: raffle.projectName,
+    title: raffle.title,
+    description: raffle.description,
+    status: raffle.status,
+    startAt: raffle.startAt,
+    endAt: raffle.endAt,
+    spots: raffle.spots,
+    entryCount: raffle.hideEntries ? null : raffle.entryCount,
+    bannerUrl: raffle.bannerUrl,
+    resultsPending: !raffleResultsVisible(raffle),
+    drawn: raffle.drawnAt !== null,
+    won: memberWin(raffle, context.profileWallets),
+    entered: raffle.participants.length > 0,
+    walletMissing:
+      raffle.requireWallet &&
+      raffle.walletChains.length > 0 &&
+      !context.profileWallets.some((wallet) =>
+        raffle.walletChains.some((chain) => chain === wallet.chain),
+      ),
+    enteredAt: raffle.participants[0]?.enteredAt ?? null,
+    tasks: [
+      ...raffle.RaffleTask.filter(
+        (rt) => context.historical || rt.task.active,
+      ).map((rt) => ({
+        ...taskRow(
+          rt.task,
+          byTask.get(rt.taskId),
+          clickedTaskIds.has(rt.taskId),
+          rt.required,
+        ),
+        source: "RAFFLE",
+      })),
+      ...getLegacyRaffleTasks(raffle.id, raffle.requirements).map((task) =>
+        legacyTaskRow(
+          task,
+          socialByTask.get(task.key) ??
+            (task.sharedKey ? socialByTask.get(task.sharedKey) : undefined),
+        ),
+      ),
+    ],
+  };
 }
 
 function taskRow(

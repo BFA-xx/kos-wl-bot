@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
+import { Toggle } from "@/components/live/Toggle";
 
 const fetcher = (url: string) => fetch(url).then((response) => response.json());
 
@@ -70,128 +71,128 @@ export function TelegramPublicationManager({
     setMessage(
       response.ok
         ? "Telegram publication queued."
-        : (body.error ?? "Telegram publication failed."),
+        : (body.error ?? "It didn’t reach Telegram. Try again."),
     );
     if (response.ok) await mutate();
   }
 
-  return (
-    <div className="kos-card mt-4 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-kos-muted">
-            Telegram
-          </h3>
-          <p className="mt-1 text-xs text-kos-muted">
-            {data?.publications.length
-              ? `${data.publications.length} connected publication${data.publications.length === 1 ? "" : "s"}`
-              : "Not published to Telegram"}
-          </p>
-        </div>
-        {data?.publications.map((publication) => (
-          <span
-            key={publication.id}
-            className="kos-badge border-[#229ED9]/30 text-[#7dd3fc]"
-          >
-            {data.communities.find(
-              (community) => community.id === publication.communityId,
-            )?.communityName ?? "Telegram"}
-          </span>
-        ))}
-      </div>
+  const names = (data?.publications ?? []).map(
+    (publication) =>
+      data?.communities.find(
+        (community) => community.id === publication.communityId,
+      )?.communityName ?? "Telegram",
+  );
 
-      {canPublish ? (
-        !data ? (
-          <p className="mt-4 text-sm text-kos-muted">
-            Loading Telegram options...
-          </p>
-        ) : data.communities.length === 0 ? (
-          <p className="mt-4 text-sm text-kos-muted">
-            Connect a Telegram community in{" "}
-            <Link
-              className="text-blue-300 hover:underline"
-              href={`/${orgSlug}/settings`}
-            >
-              Settings
-            </Link>{" "}
-            first.
-          </p>
+  return (
+    <section>
+      <h2 className="text-lg font-semibold tracking-[-0.02em]">Telegram</h2>
+      <p className="mt-1 text-[15px] text-kos-muted">
+        {!data
+          ? "Loading…"
+          : names.length
+            ? `Posted in ${names.join(", ")}`
+            : "Not posted to Telegram"}
+      </p>
+
+      {canPublish && data ? (
+        data.communities.length === 0 ? (
+          <Link
+            href={`/${orgSlug}/settings#telegram`}
+            className="kos-focus inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4"
+          >
+            Connect a Telegram group
+          </Link>
         ) : (
-          <div className="mt-4 grid gap-3 border-t border-kos-border pt-4 lg:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto] lg:items-end">
-            <label className="text-xs text-kos-muted">
-              Community
-              <select
-                className="kos-input mt-1"
-                value={communityId}
-                onChange={(event) => setCommunityId(event.target.value)}
-              >
-                {data.communities.map((community) => (
-                  <option key={community.id} value={community.id}>
-                    {community.communityName}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex h-10 items-center gap-2 text-xs text-kos-muted">
-              <input
-                type="checkbox"
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label>
+                <span className="kos-label">Post to</span>
+                <select
+                  className="kos-input"
+                  value={communityId}
+                  onChange={(event) => setCommunityId(event.target.value)}
+                >
+                  {data.communities.map((community) => (
+                    <option key={community.id} value={community.id}>
+                      {community.communityName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="kos-label">Show winners as</span>
+                <select
+                  className="kos-input"
+                  value={winnerVisibility}
+                  onChange={(event) =>
+                    setWinnerVisibility(
+                      event.target.value as typeof winnerVisibility,
+                    )
+                  }
+                >
+                  <option value="PUBLIC">Names</option>
+                  <option value="ANONYMOUS">Anonymous</option>
+                  <option value="ADMIN_ONLY">Admins only</option>
+                </select>
+              </label>
+            </div>
+            <div className="border-b border-kos-border">
+              <Check
+                label="Only group members can enter"
                 checked={membershipRequired}
-                onChange={(event) =>
-                  setMembershipRequired(event.target.checked)
-                }
+                onChange={setMembershipRequired}
               />
-              Must be a member
-            </label>
-            <label className="flex h-10 items-center gap-2 text-xs text-kos-muted">
-              <input
-                type="checkbox"
+              <Check
+                label="Check they’re still in the group at the draw"
                 checked={remainUntilEnd}
-                onChange={(event) => setRemainUntilEnd(event.target.checked)}
+                onChange={setRemainUntilEnd}
                 disabled={!membershipRequired}
               />
-              Recheck at draw
-            </label>
-            <label className="text-xs text-kos-muted">
-              Winners
-              <select
-                className="kos-input mt-1"
-                value={winnerVisibility}
-                onChange={(event) =>
-                  setWinnerVisibility(
-                    event.target.value as typeof winnerVisibility,
-                  )
-                }
-              >
-                <option value="PUBLIC">Public</option>
-                <option value="ANONYMOUS">Anonymous</option>
-                <option value="ADMIN_ONLY">Admin only</option>
-              </select>
-            </label>
+              <Check
+                label="Send reminders and results"
+                checked={autoAnnouncements}
+                onChange={setAutoAnnouncements}
+              />
+            </div>
             <button
-              className="kos-btn-primary h-10"
+              className="kos-btn min-h-11"
               disabled={busy || !communityId}
               onClick={publish}
             >
-              {busy ? "Queuing..." : "Publish"}
+              {busy ? "Posting…" : "Post to Telegram"}
             </button>
-            <label className="flex items-center gap-2 text-xs text-kos-muted lg:col-span-5">
-              <input
-                type="checkbox"
-                checked={autoAnnouncements}
-                onChange={(event) => setAutoAnnouncements(event.target.checked)}
-              />
-              Automatic reminders and results
-            </label>
           </div>
         )
       ) : null}
       {message ? (
         <p
-          className={`mt-3 text-sm ${message.includes("queued") ? "text-emerald-400" : "text-red-400"}`}
+          role="status"
+          className={`mt-3 text-[15px] ${message.includes("queued") ? "text-kos-ok" : "text-kos-bad"}`}
         >
           {message}
         </p>
       ) : null}
-    </div>
+    </section>
+  );
+}
+
+function Check({
+  label,
+  checked,
+  onChange,
+  disabled = false,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <label
+      className={`flex min-h-12 items-center justify-between gap-3 border-t border-kos-border py-2 text-[15px] ${disabled ? "" : "cursor-pointer"}`}
+    >
+      {label}
+      <Toggle checked={checked} disabled={disabled} onChange={onChange} />
+    </label>
   );
 }

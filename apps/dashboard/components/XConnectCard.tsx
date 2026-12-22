@@ -2,24 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { WorkButton } from "@/components/live/WorkButton";
+import { AccountRow } from "@/components/member/AccountRow";
+import { Said } from "@/components/ui";
 
 const MESSAGES: Record<string, { text: string; bad?: boolean }> = {
-  linked: { text: "X account linked ✓" },
+  linked: { text: "X is connected." },
   not_configured: {
-    text: "X linking isn't configured yet — ask the KOS team.",
+    text: "X can’t be connected yet. Ask the KOS team.",
     bad: true,
   },
-  invalid_state: { text: "Linking session expired. Try again.", bad: true },
+  invalid_state: { text: "That took too long. Try again.", bad: true },
   token_exchange_failed: {
-    text: "X rejected the request. Try again.",
+    text: "X said no. Try again.",
     bad: true,
   },
   profile_fetch_failed: {
-    text: "Couldn't read your X profile. Try again.",
+    text: "Couldn’t read your X profile. Try again.",
     bad: true,
   },
   already_linked_elsewhere: {
-    text: "That X account is already linked to a different KOS user.",
+    text: "That X account belongs to someone else on KOS.",
     bad: true,
   },
 };
@@ -38,17 +42,18 @@ export function XConnectCard({
     if (code) {
       setMsg(MESSAGES[code] ?? null);
       // Clean the query so refreshes don't re-show it.
-      window.history.replaceState({}, "", "/me");
+      window.history.replaceState({}, "", "/me/profile");
     }
   }, []);
 
   async function unlink() {
-    if (
-      !confirm(
-        "Unlink your X account? Task verifications tied to it stay recorded.",
-      )
-    )
-      return;
+    const yes = await confirmHold({
+      title: "Disconnect X?",
+      body: "Tasks you already confirmed with it stay confirmed.",
+      action: "disconnect",
+      danger: false,
+    });
+    if (!yes) return;
     setBusy(true);
     await fetch("/api/me/connections/x", { method: "DELETE" });
     setBusy(false);
@@ -56,61 +61,53 @@ export function XConnectCard({
   }
 
   return (
-    <div className="kos-card p-5">
-      <div className="flex flex-col items-stretch justify-between gap-3 min-[440px]:flex-row min-[440px]:items-center">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-kos-border bg-kos-panel font-bold">
-            {linked?.avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={linked.avatar}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              "𝕏"
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold">X (Twitter)</div>
-            {linked ? (
-              <div className="text-sm text-kos-muted">
-                @{linked.handle}
-                <span className="ml-2 text-[11px] text-kos-muted/70">
-                  linked {linked.since}
-                </span>
-              </div>
-            ) : (
-              <div className="text-sm text-kos-muted">
-                Link once — every KOS community can then verify your X tasks.
-              </div>
-            )}
-          </div>
-        </div>
-        {linked ? (
-          <button
-            onClick={unlink}
-            disabled={busy}
-            className="kos-btn w-full text-xs min-[440px]:w-auto"
-          >
-            {busy ? "…" : "Unlink"}
-          </button>
+    <AccountRow
+      mark={
+        linked?.avatar ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={linked.avatar}
+            alt=""
+            className="h-full w-full object-cover"
+          />
         ) : (
-          <a
-            href="/api/connect/x/start"
-            className="kos-btn-primary w-full whitespace-nowrap min-[440px]:w-auto"
-          >
-            Connect X
-          </a>
-        )}
-      </div>
-      {msg ? (
-        <p
-          className={`mt-3 text-sm ${msg.bad ? "text-red-400" : "text-emerald-400"}`}
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24h-6.657l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117Z" />
+          </svg>
+        )
+      }
+      name="X"
+      detail={
+        linked
+          ? `@${linked.handle}, since ${linked.since}`
+          : "So we can check X tasks for you"
+      }
+      below={
+        msg ? (
+          <p className="mt-2">
+            <Said bad={msg.bad}>{msg.text}</Said>
+          </p>
+        ) : null
+      }
+    >
+      {linked ? (
+        <WorkButton
+          type="button"
+          busy={busy}
+          busyLabel="Working…"
+          onClick={unlink}
+          className="kos-btn min-h-11 shrink-0"
         >
-          {msg.text}
-        </p>
-      ) : null}
-    </div>
+          Disconnect
+        </WorkButton>
+      ) : (
+        <a
+          href="/api/connect/x/start"
+          className="kos-btn-primary min-h-11 shrink-0"
+        >
+          Connect
+        </a>
+      )}
+    </AccountRow>
   );
 }

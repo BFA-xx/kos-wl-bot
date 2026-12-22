@@ -14,6 +14,7 @@ import {
 } from "@/lib/collab-shared";
 import { ImageDrop } from "./ImageDrop";
 import { IconCheck, IconClose } from "./icons";
+import { WorkButton } from "@/components/live/WorkButton";
 
 interface TeamMember {
   id: string;
@@ -114,14 +115,14 @@ export function CollabCreatePanel({
       <motion.div
         initial={{ opacity: 0, y: 24, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-[2rem] border border-white/[0.10] bg-[#101010] shadow-2xl sm:rounded-[2rem]"
+        className="flex max-h-[96dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-white/[0.10] bg-kos-card shadow-2xl sm:rounded-3xl"
         role="dialog"
         aria-modal="true"
         aria-label="Create collaboration"
       >
         <div className="flex items-start justify-between border-b border-white/[0.08] px-5 py-5 sm:px-7">
           <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">
+            <div className="text-xs font-semibold text-blue-300">
               New collaboration
             </div>
             <h2 className="mt-1 text-xl font-semibold leading-tight sm:text-2xl">
@@ -421,13 +422,16 @@ export function CollabCreatePanel({
               Continue
             </button>
           ) : (
-            <button
+            <WorkButton
+              type="submit"
+              busy={busy}
+              busyLabel="Creating…"
               className="kos-btn-primary"
               disabled={busy || !form.projectName.trim()}
               onClick={submit}
             >
-              {busy ? "Creating…" : "Create collaboration"}
-            </button>
+              Create collaboration
+            </WorkButton>
           )}
         </div>
       </motion.div>

@@ -2,26 +2,27 @@
 
 import useSWR from "swr";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useParams } from "next/navigation";
+import { Face } from "@/components/Face";
 import {
+  Empty,
   PageTitle,
-  StatCard,
-  Card,
   SectionTitle,
   Segmented,
-  Empty,
   StatusBadge,
-  TableShell,
 } from "@/components/ui";
-import { AreaChart } from "@/components/AreaChart";
-import { BarChart } from "@/components/BarChart";
+import { plural } from "@/lib/format";
+import { Bone, Loading } from "@/components/live/Handoff";
+import { LiveColour } from "@/components/live/LiveColour";
+import { RaffleArt } from "@/components/member/RaffleArt";
+import { TrendBars, type TrendPoint } from "@/components/team/TrendBars";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 interface Analytics {
-  entriesSeries: { label: string; value: number }[];
-  rafflesSeries: { label: string; value: number }[];
+  entriesSeries: TrendPoint[];
+  rafflesSeries: TrendPoint[];
   topRaffles: {
     id: number;
     projectName: string;
@@ -30,6 +31,7 @@ interface Analytics {
     spots: number;
     status: string;
     createdByName: string | null;
+    bannerUrl: string | null;
   }[];
   hosts: { name: string; raffles: number; entries: number }[];
   totalEntries: number;
@@ -38,9 +40,9 @@ interface Analytics {
 }
 
 const RANGES = [
-  { key: "7", label: "7D" },
-  { key: "30", label: "30D" },
-  { key: "90", label: "90D" },
+  { key: "7", label: "7 days" },
+  { key: "30", label: "30 days" },
+  { key: "90", label: "90 days" },
 ];
 
 export default function AnalyticsPage() {
@@ -49,121 +51,140 @@ export default function AnalyticsPage() {
   const { data } = useSWR<Analytics>(
     `/api/${org}/analytics?days=${days}`,
     fetcher,
+    { keepPreviousData: true },
   );
 
-  if (data?.error) {
+  if (data?.error)
     return (
       <>
-        <PageTitle
-          title="Analytics"
-          subtitle="Performance across your raffles."
-        />
-        <Empty>You don't have permission to view analytics.</Empty>
+        <PageTitle title="Analytics" />
+        <Empty>You don’t have permission to see analytics.</Empty>
       </>
     );
-  }
 
+  const top = data?.topRaffles[0];
   return (
     <>
+      {top ? <LiveColour src={top.bannerUrl} name={top.projectName} /> : null}
       <PageTitle
         title="Analytics"
-        subtitle="Performance across your raffles."
-        action={
-          <Segmented options={RANGES as any} value={days} onChange={setDays} />
-        }
+        action={<Segmented options={RANGES} value={days} onChange={setDays} />}
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard
-          accent
-          label="Total entries"
-          value={data?.totalEntries ?? "—"}
+      {data ? (
+        <TrendBars
+          entries={data.entriesSeries}
+          raffles={data.rafflesSeries}
+          span={`last ${days} days`}
         />
-        <StatCard label="Total raffles" value={data?.totalRaffles ?? "—"} />
-      </div>
+      ) : (
+        <div aria-hidden className="kos-outline mb-12">
+          <Bone className="h-16 w-40" />
+          <Bone className="mt-9 h-64 w-full" />
+        </div>
+      )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <SectionTitle>Entries over time</SectionTitle>
-          <AreaChart data={data?.entriesSeries ?? []} />
-        </Card>
-        <Card>
-          <SectionTitle>Raffles created</SectionTitle>
-          <BarChart data={data?.rafflesSeries ?? []} />
-        </Card>
-      </div>
+      <div className="grid gap-x-14 gap-y-12 xl:grid-cols-[1.35fr_1fr]">
+        <section className="min-w-0">
+          <SectionTitle
+            action={
+              data ? (
+                <span className="text-[15px] text-kos-muted">
+                  {plural(data.totalEntries, "entry", "entries")} and{" "}
+                  {plural(data.totalRaffles, "raffle")} in all
+                </span>
+              ) : null
+            }
+          >
+            Most entered
+          </SectionTitle>
+          {!data ? (
+            <Loading label="Loading raffles" art />
+          ) : data.topRaffles.length === 0 ? (
+            <Empty>No raffles yet.</Empty>
+          ) : (
+            <ol className="divide-y divide-kos-border border-t border-kos-border">
+              {data.topRaffles.map((raffle) => (
+                <li key={raffle.id}>
+                  <Link
+                    href={`/${org}/raffles/${raffle.id}`}
+                    className="kos-focus group flex items-center gap-4 rounded-xl py-2.5"
+                  >
+                    <RaffleArt
+                      src={raffle.bannerUrl}
+                      name={raffle.projectName}
+                      className="kos-cut h-14 w-14 shrink-0 transition-transform duration-300 [--cut:10px] group-hover:-rotate-3 group-hover:scale-105"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-baseline justify-between gap-4">
+                        <span className="truncate font-semibold underline-offset-4 group-hover:underline">
+                          {raffle.projectName}
+                        </span>
+                        <span className="shrink-0 text-xl font-semibold tabular-nums tracking-[-0.03em]">
+                          {raffle.entryCount.toLocaleString("en-US")}
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden
+                        className="kos-share mt-1.5"
+                        style={
+                          {
+                            "--share": `${top?.entryCount ? (raffle.entryCount / top.entryCount) * 100 : 0}%`,
+                          } as CSSProperties
+                        }
+                      >
+                        <span />
+                      </span>
+                      <span className="mt-1.5 flex items-center justify-between gap-4 text-sm text-kos-muted">
+                        <span className="truncate">
+                          {raffle.title}, {plural(raffle.spots, "spot")}
+                          {raffle.createdByName
+                            ? `, hosted by ${raffle.createdByName}`
+                            : ""}
+                        </span>
+                        <StatusBadge status={raffle.status} />
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-      <div className="mt-6">
-        <SectionTitle>Top raffles by entries</SectionTitle>
-        {!data ? (
-          <Empty>Loading…</Empty>
-        ) : data.topRaffles.length === 0 ? (
-          <Empty>No raffles yet.</Empty>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {data.topRaffles.map((r) => (
-              <Link
-                key={r.id}
-                href={`/${org}/raffles/${r.id}`}
-                className="kos-card kos-card-hover flex items-center justify-between p-4"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-kos-muted">#{r.id}</span>
-                    <StatusBadge status={r.status} />
-                  </div>
-                  <div className="mt-1 truncate font-medium">
-                    {r.projectName}
-                  </div>
-                  <div className="truncate text-sm text-kos-muted">
-                    {r.title}
-                  </div>
-                  {r.createdByName ? (
-                    <div className="truncate text-xs text-kos-muted/80">
-                      Hosted by {r.createdByName}
-                    </div>
-                  ) : null}
-                </div>
-                <div className="ml-3 shrink-0 text-right">
-                  <div className="text-lg font-semibold">{r.entryCount}</div>
-                  <div className="text-xs text-kos-muted">{r.spots} spots</div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6">
-        <SectionTitle>Top hosts</SectionTitle>
-        {!data ? (
-          <Empty>Loading…</Empty>
-        ) : data.hosts.length === 0 ? (
-          <Empty>No hosts yet.</Empty>
-        ) : (
-          <TableShell>
-            <table className="kos-table">
-              <thead>
-                <tr>
-                  <th className="px-4 py-3">Host</th>
-                  <th className="px-4 py-3 text-right">Raffles</th>
-                  <th className="px-4 py-3 text-right">Entries drawn</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.hosts.map((h) => (
-                  <tr key={h.name}>
-                    <td className="px-4 py-3 font-medium">{h.name}</td>
-                    <td className="px-4 py-3 text-right">{h.raffles}</td>
-                    <td className="px-4 py-3 text-right text-kos-muted">
-                      {h.entries}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableShell>
-        )}
+        <section className="min-w-0">
+          <SectionTitle>Hosts</SectionTitle>
+          {!data ? (
+            <Loading label="Loading hosts" />
+          ) : data.hosts.length === 0 ? (
+            <Empty>Nobody has hosted a raffle yet.</Empty>
+          ) : (
+            <ul className="divide-y divide-kos-border border-t border-kos-border">
+              {data.hosts.map((host) => (
+                <li
+                  key={host.name}
+                  className="flex min-h-16 items-center gap-3.5 py-2"
+                >
+                  <Face name={host.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">
+                      {host.name}
+                    </span>
+                    <span className="block text-sm text-kos-muted">
+                      {plural(host.raffles, "raffle")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-xl font-semibold tabular-nums tracking-[-0.03em]">
+                    {host.entries.toLocaleString("en-US")}
+                    <span className="block text-sm font-normal tracking-normal text-kos-muted">
+                      {host.entries === 1 ? "entry" : "entries"}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </>
   );

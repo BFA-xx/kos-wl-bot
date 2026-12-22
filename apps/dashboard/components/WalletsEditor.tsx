@@ -1,8 +1,12 @@
 "use client";
 
 import useSWR from "swr";
-import { useState } from "react";
-import { Empty } from "@/components/ui";
+import { useRef, useState } from "react";
+import { CopyText } from "@/components/live/CopyText";
+import { RowMenu } from "@/components/live/RowMenu";
+import { WorkButton } from "@/components/live/WorkButton";
+import { Field } from "@/components/team/BuilderFields";
+import { Empty, Said, SectionTitle } from "@/components/ui";
 import {
   EVM_CHAINS,
   EVM_FAMILY_KEY,
@@ -11,6 +15,9 @@ import {
   walletChainLabel,
   walletFamily,
 } from "@/lib/wallet-validation";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { Loading } from "@/components/live/Handoff";
+import { LocalDay } from "@/components/LocalDay";
 
 const fetcher = (u: string) => fetch(u).then((r) => r.json());
 
@@ -28,7 +35,7 @@ const CHAINS = [
   {
     key: EVM_FAMILY_KEY,
     label: `All EVM networks (${EVM_CHAINS.length})`,
-    hint: "0x… — saved to every EVM network at once",
+    hint: "0x…",
     evm: true,
   },
   ...CHAIN_OPTIONS,
@@ -53,7 +60,8 @@ export function WalletsEditor() {
   const [chain, setChain] = useState<string>(EVM_FAMILY_KEY);
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   const wallets = data?.wallets ?? [];
   const byChain = new Map(wallets.map((w) => [w.chain, w]));
@@ -71,19 +79,24 @@ export function WalletsEditor() {
     setBusy(false);
     if (res.ok) {
       setAddress("");
-      setMsg(
-        chain === EVM_FAMILY_KEY
-          ? `Saved to all ${EVM_CHAINS.length} EVM networks.`
-          : `${CHAINS.find((c) => c.key === chain)?.label} wallet saved.`,
-      );
+      setMsg({
+        text:
+          chain === EVM_FAMILY_KEY
+            ? `Saved for all ${EVM_CHAINS.length} EVM networks.`
+            : `${CHAINS.find((c) => c.key === chain)?.label} wallet saved.`,
+      });
       mutate();
     } else {
-      setMsg(body.error ?? "Couldn't save that address.");
+      setMsg({ text: body.error ?? "Couldn’t save that address.", bad: true });
     }
   }
 
   async function remove(label: string, chainKeys: string[]) {
-    if (!confirm(`Remove your ${label} wallet?`)) return;
+    const yes = await confirmHold({
+      title: `Remove your ${label} wallet?`,
+      action: "remove",
+    });
+    if (!yes) return;
     await Promise.all(
       chainKeys.map((c) =>
         fetch(`/api/me/wallets?chain=${c}`, { method: "DELETE" }),
@@ -92,7 +105,15 @@ export function WalletsEditor() {
     mutate();
   }
 
-  // EVM rows that share an address collapse into one card — after a
+  /** Puts a saved address back in the form, ready to replace. */
+  function change(chainKeys: string[]) {
+    setChain(chainKeys[0]!);
+    setAddress("");
+    setMsg(null);
+    form.current?.querySelector("input")?.focus();
+  }
+
+  // EVM rows that share an address collapse into one row — after a
   // save-everywhere that is all of them; a per-network override stands alone.
   const evmKeys = new Set<string>(EVM_CHAINS);
   const groups: {
@@ -120,7 +141,8 @@ export function WalletsEditor() {
     groups.push({
       key: `evm:${address}`,
       label,
-      chainKeys: chainKeys.length === EVM_CHAINS.length ? [EVM_FAMILY_KEY] : chainKeys,
+      chainKeys:
+        chainKeys.length === EVM_CHAINS.length ? [EVM_FAMILY_KEY] : chainKeys,
       address,
       updatedAt: rows.reduce(
         (latest, r) => (r.updatedAt > latest ? r.updatedAt : latest),
@@ -140,102 +162,124 @@ export function WalletsEditor() {
   }
 
   return (
-    <div className="space-y-5">
-      <form onSubmit={save} className="kos-card space-y-4 p-5">
-        <div>
-          <div className="text-xs font-semibold uppercase tracking-[0.18em] text-kos-muted">
-            Add or update a wallet
-          </div>
-          <p className="mt-1 text-sm text-kos-muted">
-            One registry powers Discord and the web. Update here and the bot
-            sees it instantly.
-          </p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
-          <select
-            className="kos-input sm:max-w-[160px]"
-            value={chain}
-            onChange={(e) => setChain(e.target.value)}
-          >
-            <option value={EVM_FAMILY_KEY}>{CHAINS[0].label}</option>
-            <optgroup label="EVM networks">
-              {EVM_OPTIONS.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label="Other networks">
-              {OTHER_OPTIONS.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-          <input
-            className="kos-input font-mono text-sm"
-            placeholder={CHAINS.find((c) => c.key === chain)?.hint}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-          <button
-            type="submit"
-            disabled={busy || !address.trim()}
-            className="kos-btn-primary whitespace-nowrap disabled:opacity-50"
-          >
-            {busy
-              ? "Saving…"
-              : chain === EVM_FAMILY_KEY
-                ? "Save everywhere"
-                : byChain.has(chain)
-                  ? "Update"
-                  : "Add wallet"}
-          </button>
-        </div>
-        {msg ? <p className="text-sm text-kos-muted">{msg}</p> : null}
-      </form>
+    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[1.2fr_1fr]">
+      <section className="min-w-0">
+        <SectionTitle>Saved</SectionTitle>
+        {!data ? (
+          <Loading label="Loading your wallets" rows={2} />
+        ) : wallets.length === 0 ? (
+          <Empty>
+            No wallets yet. Some raffles only let you in once you’ve saved one.
+          </Empty>
+        ) : (
+          <ul className="divide-y divide-kos-border border-t border-kos-border">
+            {groups.map((group) => (
+              <li key={group.key} className="flex items-start gap-3 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-lg font-semibold leading-tight tracking-[-0.02em]">
+                    {group.label}
+                  </p>
+                  <CopyText
+                    text={group.address}
+                    label={`Copy your ${group.label} address`}
+                    className="mt-1 min-h-9 hover:text-kos-primary"
+                  >
+                    <code className="break-all font-mono text-[15px]">
+                      {group.address}
+                    </code>
+                  </CopyText>
+                  <p className="mt-0.5 text-sm text-kos-muted">
+                    Saved <LocalDay value={group.updatedAt} />
+                  </p>
+                </div>
+                <RowMenu
+                  label={`Actions for your ${group.label} wallet`}
+                  items={[
+                    {
+                      label: "Change address",
+                      onSelect: () => change(group.chainKeys),
+                    },
+                    {
+                      label: "Remove",
+                      danger: true,
+                      onSelect: () =>
+                        void remove(group.label, group.chainKeys),
+                    },
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-      {!data ? (
-        <Empty>Loading…</Empty>
-      ) : wallets.length === 0 ? (
-        <Empty>
-          No wallets yet. Add one above — some raffles require it to enter.
-        </Empty>
-      ) : (
-        <div className="grid gap-3">
-          {groups.map((g) => (
-            <div
-              key={g.key}
-              className="kos-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+      <form ref={form} onSubmit={save} className="min-w-0 space-y-5">
+        <SectionTitle>Add or change one</SectionTitle>
+        <Field
+          label="Network"
+          hint={
+            chain === EVM_FAMILY_KEY
+              ? "One 0x address works on all of them."
+              : undefined
+          }
+        >
+          {(id) => (
+            <select
+              id={id}
+              className="kos-input min-h-12"
+              value={chain}
+              onChange={(e) => setChain(e.target.value)}
             >
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">{g.label}</div>
-                <code className="break-all text-xs text-kos-muted">
-                  {g.address}
-                </code>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="text-[11px] text-kos-muted">
-                  updated {new Date(g.updatedAt).toLocaleDateString()}
-                </span>
-                <button
-                  onClick={() => remove(g.label, g.chainKeys)}
-                  className="text-xs text-kos-muted hover:text-red-400"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          ))}
+              <option value={EVM_FAMILY_KEY}>{CHAINS[0]!.label}</option>
+              <optgroup label="One EVM network">
+                {EVM_OPTIONS.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Other networks">
+                {OTHER_OPTIONS.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          )}
+        </Field>
+        <Field label="Address">
+          {(id) => (
+            <input
+              id={id}
+              className="kos-input min-h-12 font-mono"
+              placeholder={CHAINS.find((c) => c.key === chain)?.hint}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+            />
+          )}
+        </Field>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+          <WorkButton
+            type="submit"
+            busy={busy}
+            failed={msg?.bad ?? false}
+            busyLabel="Saving…"
+            disabled={!address.trim() && !busy}
+            className="kos-btn-primary min-h-12 px-7 text-base"
+          >
+            {byChain.has(chain) ? "Replace wallet" : "Save wallet"}
+          </WorkButton>
+          {msg ? <Said bad={msg.bad}>{msg.text}</Said> : null}
         </div>
-      )}
-
-      <p className="text-xs text-kos-muted/70">
-        Also works in Discord with <code>/wallet register</code> — it's the same
-        registry. Addresses are encrypted at rest and only shared with the
-        community whose raffle you win.
-      </p>
+        <p className="text-sm text-kos-muted">
+          Addresses are stored encrypted. Only a team whose raffle you win gets
+          to see yours.
+        </p>
+      </form>
     </div>
   );
 }

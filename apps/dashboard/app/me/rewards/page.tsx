@@ -1,13 +1,31 @@
 "use client";
 
 import Link from "next/link";
+import { useState, type CSSProperties } from "react";
 import useSWR from "swr";
-import { useState } from "react";
-import { Empty, PageTitle, SectionTitle, StatCard } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { Crest } from "@/components/Face";
+import { RewardTicket } from "@/components/RewardTicket";
+import { Bone } from "@/components/live/Handoff";
+import { HoldButton } from "@/components/live/HoldButton";
+import { MoreList } from "@/components/live/MoreList";
+import { useNow } from "@/components/member/useMemberRaffles";
+import {
+  Empty,
+  PageTitle,
+  Said,
+  SectionTitle,
+  Segmented,
+  StatusBadge,
+} from "@/components/ui";
+import { ago, plural } from "@/lib/format";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
+interface Org {
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+}
 interface Reward {
   id: string;
   title: string;
@@ -15,170 +33,254 @@ interface Reward {
   cost: number;
   stock: number | null;
   balance: number;
-  org: { slug: string; name: string; logoUrl: string | null };
+  org: Org;
 }
-
 interface Redemption {
   id: string;
   rewardTitle: string;
-  org: { slug: string; name: string; logoUrl: string | null };
+  org: Org;
   cost: number;
   status: string;
   createdAt: string;
   fulfilledAt: string | null;
 }
-
 interface RewardsData {
   rewards: Reward[];
   redemptions: Redemption[];
   error?: string;
 }
 
+const inStock = (reward: Reward) => reward.stock === null || reward.stock > 0;
+const canClaim = (reward: Reward) =>
+  inStock(reward) && reward.balance >= reward.cost;
+
+const CLAIM_WORDS: Record<string, string> = {
+  PENDING: "On its way",
+  FULFILLED: "Sent",
+  CANCELLED: "Points returned",
+};
+
 export default function MeRewardsPage() {
   const { data, mutate } = useSWR<RewardsData>("/api/me/rewards", fetcher, {
     refreshInterval: 15000,
   });
+  const now = useNow(60_000);
+  const [view, setView] = useState<"all" | "now">("all");
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<Record<string, string>>({});
+  const [said, setSaid] = useState<
+    Record<string, { text: string; bad: boolean }>
+  >({});
 
-  async function redeem(id: string) {
+  async function claim(id: string) {
     setBusy(id);
     const res = await fetch(`/api/me/rewards/${id}/redeem`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
     setBusy(null);
-    setMsg((m) => ({
-      ...m,
-      [id]: res.ok ? "Redeemed — the team will fulfill it soon." : body.error || "Could not redeem.",
+    setSaid((all) => ({
+      ...all,
+      [id]: res.ok
+        ? { text: "It’s yours. The team will send it to you.", bad: false }
+        : { text: body.error || "That didn’t work. Try again.", bad: true },
     }));
-    if (res.ok) mutate();
+    if (res.ok) await mutate();
   }
 
-  const redeemable = data?.rewards.filter((r) => r.balance >= r.cost && (r.stock === null || r.stock > 0)).length ?? 0;
+  const rewards = data?.rewards ?? [];
+  const ready = rewards.filter(canClaim);
+  const shown = view === "now" ? ready : rewards;
 
   return (
     <>
       <PageTitle
         title="Rewards"
-        subtitle="Spend the points you earn from community tasks."
+        subtitle="Spend your points. Each community has its own store and its own points."
         action={
-          <>
-            <Link href="/me/points" className="kos-btn-primary">
-              Earn points
-            </Link>
-            <Link href="/me/raffles" className="kos-btn">
-              Raffles
-            </Link>
-          </>
+          <Link href="/me/points" className="kos-btn min-h-11">
+            Earn more points
+          </Link>
         }
       />
-
       {data?.error ? (
         <Empty>{data.error}</Empty>
       ) : (
         <>
-          <div className="mb-6 grid gap-3 sm:grid-cols-3">
-            <StatCard accent label="Available rewards" value={data?.rewards.length ?? "—"} />
-            <StatCard label="Redeemable now" value={redeemable} />
-            <StatCard label="Claims" value={data?.redemptions.length ?? "—"} />
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-[1fr_24rem]">
-            <div>
-              <SectionTitle>Reward store</SectionTitle>
-              {!data ? (
-                <Empty>Loading rewards…</Empty>
-              ) : data.rewards.length === 0 ? (
-                <Empty>No rewards are live yet. Complete tasks and check back soon.</Empty>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  {data.rewards.map((r) => {
-                    const canRedeem = r.balance >= r.cost && (r.stock === null || r.stock > 0);
-                    return (
-                      <div key={r.id} className="kos-card flex flex-col p-4">
-                        <div className="flex items-center gap-3">
-                          <Avatar name={r.org.name} src={r.org.logoUrl} />
-                          <div className="min-w-0">
-                            <div className="truncate text-sm text-kos-muted">{r.org.name}</div>
-                            <div className="font-semibold">{r.title}</div>
-                          </div>
-                        </div>
-                        {r.description ? (
-                          <p className="mt-3 line-clamp-3 text-sm leading-6 text-kos-muted">
-                            {r.description}
-                          </p>
-                        ) : null}
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <span className="kos-badge border-blue-400/30 text-blue-300">
-                            {r.cost} pts
-                          </span>
-                          <span className="kos-badge border-white/[0.08] text-kos-muted">
-                            You: {r.balance}
-                          </span>
-                          <span className="kos-badge border-white/[0.08] text-kos-muted">
-                            {r.stock === null ? "unlimited" : `${r.stock} left`}
-                          </span>
-                        </div>
-                        <button
-                          className="kos-btn-primary mt-4"
-                          disabled={!canRedeem || busy === r.id}
-                          onClick={() => redeem(r.id)}
-                        >
-                          {busy === r.id ? "Redeeming…" : canRedeem ? "Redeem" : "Not enough points"}
-                        </button>
-                        {msg[r.id] ? (
-                          <p className="mt-2 text-xs leading-5 text-kos-muted">{msg[r.id]}</p>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+          {rewards.length > 0 ? (
+            <div className="mb-7">
+              <Segmented
+                value={view}
+                onChange={setView}
+                options={[
+                  { key: "all", label: "All rewards" },
+                  { key: "now", label: `You can get now (${ready.length})` },
+                ]}
+              />
             </div>
-
-            <div>
-              <SectionTitle>My claims</SectionTitle>
-              {!data ? (
-                <Empty>Loading…</Empty>
-              ) : data.redemptions.length === 0 ? (
-                <Empty>No reward claims yet.</Empty>
-              ) : (
-                <div className="grid gap-2">
-                  {data.redemptions.map((r) => (
-                    <div key={r.id} className="kos-card p-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={r.org.name} src={r.org.logoUrl} />
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-medium">{r.rewardTitle}</div>
-                          <div className="truncate text-xs text-kos-muted">{r.org.name}</div>
-                        </div>
-                        <span className="kos-badge border-white/[0.08] text-kos-muted">
-                          {r.status}
-                        </span>
-                      </div>
-                      <div className="mt-2 text-xs text-kos-muted">
-                        {r.cost} pts · {fmtDate(r.createdAt)}
-                      </div>
-                    </div>
-                  ))}
+          ) : null}
+          {!data ? (
+            <div
+              aria-hidden
+              className="kos-outline grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-3 2xl:grid-cols-4"
+            >
+              {[0, 1, 2].map((tile) => (
+                <div key={tile}>
+                  <Bone className="kos-cut aspect-[5/4] w-full [--cut:22px]" />
+                  <Bone className="mt-3.5 h-5 w-3/5" />
+                  <Bone className="mt-2.5 h-11 w-full" />
                 </div>
-              )}
+              ))}
             </div>
-          </div>
+          ) : shown.length === 0 ? (
+            <Empty
+              action={
+                view === "now" ? (
+                  <Link href="/me/points" className="kos-btn">
+                    Earn some points
+                  </Link>
+                ) : null
+              }
+            >
+              {view === "now"
+                ? "You don’t have enough points for one of these yet."
+                : "No community has rewards in its store yet."}
+            </Empty>
+          ) : (
+            <ul className="grid gap-x-6 gap-y-10 min-[460px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {shown.map((reward) => (
+                <li key={reward.id} className="flex min-w-0 flex-col">
+                  <RewardTicket
+                    title={reward.title}
+                    cost={reward.cost}
+                    dim={!inStock(reward)}
+                  />
+                  <p className="mt-3 flex items-center gap-2 text-sm text-kos-muted">
+                    <Crest
+                      name={reward.org.name}
+                      src={reward.org.logoUrl}
+                      className="h-5 w-5 [--cut:4px]"
+                    />
+                    <span className="truncate">{reward.org.name}</span>
+                  </p>
+                  <h2 className="mt-1 break-words text-xl font-semibold leading-tight tracking-[-0.025em]">
+                    {reward.title}
+                  </h2>
+                  {reward.description ? (
+                    <p className="mt-1.5 line-clamp-3 text-[15px] text-kos-muted">
+                      {reward.description}
+                    </p>
+                  ) : null}
+                  <div className="mt-auto pt-4">
+                    <Afford
+                      reward={reward}
+                      busy={busy === reward.id}
+                      disabled={busy !== null}
+                      onClaim={() => void claim(reward.id)}
+                    />
+                    {said[reward.id] ? (
+                      <p className="mt-2">
+                        <Said bad={said[reward.id]!.bad}>
+                          {said[reward.id]!.text}
+                        </Said>
+                      </p>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {data && data.redemptions.length > 0 ? (
+            <section className="mt-14">
+              <SectionTitle>What you’ve claimed</SectionTitle>
+              <MoreList>
+                {data.redemptions.map((claimed) => (
+                  <li
+                    key={claimed.id}
+                    className="flex items-center gap-3.5 py-3"
+                  >
+                    <Crest
+                      name={claimed.org.name}
+                      src={claimed.org.logoUrl}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">
+                        {claimed.rewardTitle}
+                      </span>
+                      <span className="block truncate text-sm text-kos-muted">
+                        {claimed.org.name}, {plural(claimed.cost, "point")}
+                        {now === null
+                          ? ""
+                          : `, ${ago(claimed.createdAt, now)}`}
+                      </span>
+                    </span>
+                    <StatusBadge
+                      status={claimed.status}
+                      word={CLAIM_WORDS[claimed.status]}
+                    />
+                  </li>
+                ))}
+              </MoreList>
+            </section>
+          ) : null}
         </>
       )}
     </>
   );
 }
 
-function Avatar({ name, src }: { name: string; src: string | null }) {
+/** Claim it, or see how far away it is. */
+function Afford({
+  reward,
+  busy,
+  disabled,
+  onClaim,
+}: {
+  reward: Reward;
+  busy: boolean;
+  disabled: boolean;
+  onClaim: () => void;
+}) {
+  const left = reward.stock === null ? "" : `, ${reward.stock} left`;
+  if (!inStock(reward))
+    return (
+      <p className="flex min-h-11 items-center text-[15px] text-kos-muted">
+        All gone
+      </p>
+    );
+  if (canClaim(reward))
+    return (
+      <>
+        <HoldButton
+          className="min-h-12 w-full"
+          busy={busy}
+          busyLabel="Claiming…"
+          disabled={disabled && !busy}
+          onConfirm={onClaim}
+        >
+          Hold to claim
+        </HoldButton>
+        <p className="mt-2 text-sm text-kos-muted">
+          You have {plural(reward.balance, "point")}
+          {left}
+        </p>
+      </>
+    );
   return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/[0.06] text-[10px] font-bold">
-      {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="h-full w-full object-cover" />
-      ) : (
-        name.slice(0, 2).toUpperCase()
-      )}
-    </span>
+    <>
+      <span
+        aria-hidden
+        className="kos-share !h-2"
+        style={
+          {
+            "--share": `${Math.max(0, (reward.balance / reward.cost) * 100)}%`,
+          } as CSSProperties
+        }
+      >
+        <span />
+      </span>
+      <p className="mt-2 text-sm">
+        {plural(reward.cost - reward.balance, "more point")} to go
+        <span className="text-kos-muted">{left}</span>
+      </p>
+    </>
   );
 }

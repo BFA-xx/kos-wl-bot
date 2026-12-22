@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { DEFAULT_THEME, themeInitScript } from "@/lib/themes";
+import { HoldDialog } from "@/components/live/HoldDialog";
+import { Magnet } from "@/components/live/Magnet";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,27 +15,28 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const kosSans = Inter({
-  subsets: ["latin"],
-  variable: "--font-kos-sans",
-  display: "swap",
-  adjustFontFallback: true,
-});
-
-// Set the theme class before paint to avoid a flash. Defaults to dark (KOS).
-const themeInit = `(function(){try{var t=localStorage.getItem('kos-theme');if(t==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}})();`;
-
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={kosSans.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      data-theme={DEFAULT_THEME}
+      className={`${GeistSans.variable} dark`}
+      suppressHydrationWarning
+    >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
+        {/* Applies the saved theme before paint, so there is no flash. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">
+        <div aria-hidden className="kos-blend" />
+        {children}
+        <HoldDialog />
+        <Magnet />
+      </body>
     </html>
   );
 }

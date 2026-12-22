@@ -55,7 +55,7 @@ function mainMenuKeyboard(onboardingComplete = true): InlineKeyboard {
     .text("Access status", "nav:status")
     .text("Invite", "nav:invite")
     .row()
-    .url("KOS Settings", `${origin}/me`);
+    .url("KOS Settings", `${origin}/me/profile`);
 }
 
 async function render(
@@ -215,7 +215,7 @@ async function showConnectionsOnboardingStep(
   const keyboard = new InlineKeyboard();
   if (!identity.legacyUserId) {
     keyboard
-      .url("Connect existing KOS profile", `${dashboardOrigin()}/me`)
+      .url("Connect existing KOS profile", `${dashboardOrigin()}/me/profile`)
       .row();
   }
   keyboard
@@ -525,7 +525,7 @@ async function showProfile(ctx: Context, edit = false): Promise<void> {
   const entered = stats?.[0] ?? 0;
   const wins = stats?.[1] ?? 0;
   const keyboard = new InlineKeyboard()
-    .url("Open full profile", `${dashboardOrigin()}/me`)
+    .url("Open full profile", `${dashboardOrigin()}/me/profile`)
     .row()
     .text("Back", "nav:menu");
   await render(
@@ -716,7 +716,7 @@ async function showAdmin(ctx: Context): Promise<void> {
       {
         reply_markup: new InlineKeyboard().url(
           "Open KOS profile",
-          `${dashboardOrigin()}/me`,
+          `${dashboardOrigin()}/me/profile`,
         ),
       },
     );

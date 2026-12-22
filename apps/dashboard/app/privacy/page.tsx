@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KosLogo } from "@/components/KosLogo";
 
 export const metadata: Metadata = { title: "KOS Raffles Privacy Policy" };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-3xl px-5 py-12">
-      <Link href="/about" className="text-sm underline">
-        KOS Raffles
+    <main className="mx-auto max-w-[72ch] px-5 py-6 sm:py-10">
+      <Link
+        href="/about"
+        aria-label="About KOS Raffles"
+        className="kos-focus inline-flex h-11 items-center"
+      >
+        <KosLogo />
       </Link>
-      <article className="mt-6 space-y-4 leading-relaxed [&_a]:underline">
-        <h1 className="text-3xl font-semibold">KOS Raffles Privacy Policy</h1>
+      <article className="mt-8 space-y-4 leading-relaxed [&_a]:underline [&_a]:underline-offset-4 [&_h2]:tracking-[-0.02em]">
+        <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-5xl">
+          KOS Raffles Privacy Policy
+        </h1>
         <p>Effective date: November 10, 2026</p>
         <p>
           KOS Raffles is operated by KOS. Adebayo Daniel Oluwatosin is the

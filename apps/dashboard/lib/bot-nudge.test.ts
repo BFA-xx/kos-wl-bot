@@ -15,6 +15,9 @@ describe("nudgeBot", () => {
     global.fetch = vi.fn().mockResolvedValue(new Response("{}"));
     process.env.DISCORD_CONTROL_CHANNEL_ID = CHANNEL;
     process.env.DISCORD_BOT_TOKEN = "token-abc";
+    // CI and a local .env set these fallbacks, which would hide a missing token.
+    delete process.env.BOT_TOKEN;
+    delete process.env.DISCORD_TOKEN;
   });
 
   afterEach(() => {

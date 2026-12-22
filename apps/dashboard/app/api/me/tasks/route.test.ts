@@ -5,8 +5,11 @@ const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   fetchMemberGuilds: vi.fn(),
   orgFindMany: vi.fn(),
+  orgFindFirst: vi.fn(),
   taskFindMany: vi.fn(),
   raffleFindMany: vi.fn(),
+  raffleFindUnique: vi.fn(),
+  walletFindMany: vi.fn(),
   completionFindMany: vi.fn(),
   logFindMany: vi.fn(),
   ledgerGroupBy: vi.fn(),
@@ -15,9 +18,16 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({
   prisma: {
-    organization: { findMany: mocks.orgFindMany },
+    organization: {
+      findMany: mocks.orgFindMany,
+      findFirst: mocks.orgFindFirst,
+    },
     taskDefinition: { findMany: mocks.taskFindMany },
-    raffle: { findMany: mocks.raffleFindMany },
+    raffle: {
+      findMany: mocks.raffleFindMany,
+      findUnique: mocks.raffleFindUnique,
+    },
+    walletProfile: { findMany: mocks.walletFindMany },
     taskCompletion: { findMany: mocks.completionFindMany },
     log: { findMany: mocks.logFindMany },
     pointsLedger: { groupBy: mocks.ledgerGroupBy },
@@ -86,8 +96,8 @@ describe("member tasks hub raffle scope", () => {
 
     expect(res.status).toBe(200);
     expect(body.membershipKnown).toBe(true);
-    expect(mocks.raffleFindMany).toHaveBeenCalledTimes(2);
-    for (const status of ["LIVE", "ENDED"]) {
+    expect(mocks.raffleFindMany).toHaveBeenCalledTimes(3);
+    for (const status of ["LIVE", "ENDED", "UPCOMING"]) {
       expect(mocks.raffleFindMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -138,5 +148,106 @@ describe("member tasks hub raffle scope", () => {
         }),
       }),
     );
+  });
+});
+
+describe("one raffle for a member", () => {
+  const winner = { position: 3, wallet: null };
+  const drawn = {
+    id: 7,
+    guildId: "guild-kos",
+    projectName: "Low Orbit",
+    title: "GTD",
+    description: null,
+    status: "ENDED",
+    startAt: new Date("2026-12-20T00:00:00Z"),
+    endAt: new Date("2026-12-22T00:00:00Z"),
+    spots: 40,
+    entryCount: 1284,
+    hideEntries: false,
+    holdResults: false,
+    resultsPublishedAt: null,
+    drawnAt: new Date("2026-12-22T00:00:05Z"),
+    collectWallets: true,
+    requireWallet: false,
+    walletChains: ["ETHEREUM"],
+    bannerUrl: null,
+    requirements: null,
+    participants: [{ enteredAt: new Date("2026-12-21T00:00:00Z") }],
+    winners: [winner],
+    RaffleTask: [],
+  };
+  const load = async (raffle: Record<string, unknown> | null) => {
+    mocks.raffleFindUnique.mockResolvedValue(raffle);
+    const res = await GET(
+      new NextRequest("http://localhost/api/me/tasks?raffle=7"),
+    );
+    return { status: res.status, body: await res.json() };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.requireUser.mockResolvedValue({ id: "user-1", username: "outis" });
+    mocks.orgFindFirst.mockResolvedValue(kos);
+    mocks.walletFindMany.mockResolvedValue([]);
+    mocks.connectedFindUnique.mockResolvedValue(null);
+  });
+
+  it("tells a winner their place and that a wallet is missing", async () => {
+    const { body } = await load(drawn);
+    expect(body.raffle.won).toEqual({
+      position: 3,
+      needsWallet: true,
+      wallet: null,
+      chains: ["ETHEREUM"],
+    });
+  });
+
+  it("uses a saved wallet on a matching chain and masks it", async () => {
+    mocks.walletFindMany.mockResolvedValue([
+      { chain: "SOLANA", address: "So1anaSo1anaSo1ana" },
+      { chain: "ETHEREUM", address: "0x4a1234567890abcdef91c0" },
+    ]);
+    const { body } = await load(drawn);
+    expect(body.raffle.won).toEqual({
+      position: 3,
+      needsWallet: false,
+      wallet: { chain: "ETHEREUM", address: "0x4a…91c0" },
+      chains: ["ETHEREUM"],
+    });
+    expect(JSON.stringify(body)).not.toContain("0x4a1234567890");
+  });
+
+  it("does not reveal a win while the team holds the results", async () => {
+    const { body } = await load({ ...drawn, holdResults: true });
+    expect(body.raffle.won).toBeNull();
+    expect(body.raffle.resultsPending).toBe(true);
+
+    const published = await load({
+      ...drawn,
+      holdResults: true,
+      resultsPublishedAt: new Date("2026-12-22T01:00:00Z"),
+    });
+    expect(published.body.raffle.won.position).toBe(3);
+  });
+
+  it("counts a missing wallet only when the raffle asks for one", async () => {
+    const live = { ...drawn, status: "LIVE", winners: [], participants: [] };
+    const missing = async (over: object) =>
+      (await load({ ...live, ...over })).body.raffle.walletMissing;
+    expect(await missing({})).toBe(false);
+    expect(mocks.walletFindMany).not.toHaveBeenCalled();
+    expect(await missing({ requireWallet: true })).toBe(true);
+    mocks.walletFindMany.mockResolvedValue([
+      { chain: "ETHEREUM", address: "0x4a1234567890abcdef91c0" },
+    ]);
+    expect(await missing({ requireWallet: true })).toBe(false);
+  });
+
+  it("keeps hidden entry counts and drafts private", async () => {
+    const hidden = await load({ ...drawn, hideEntries: true });
+    expect(hidden.body.raffle.entryCount).toBeNull();
+    expect((await load({ ...drawn, status: "DRAFT" })).status).toBe(404);
+    expect((await load(null)).status).toBe(404);
   });
 });

@@ -190,17 +190,17 @@ export function validateWalletAddress(
         ? { ok: true, normalized: address.toLowerCase() }
         : {
             ok: false,
-            error: "Expected 0x followed by 40 hexadecimal characters.",
+            error: "That isn’t a full address. It starts with 0x and is 42 characters long.",
           };
     case "SOLANA":
       return SOL_RE.test(address)
         ? { ok: true, normalized: address }
-        : { ok: false, error: "Expected a 32–44 character base58 address." };
+        : { ok: false, error: "That isn’t a Solana address. They are 32 to 44 letters and numbers." };
     case "BITCOIN":
       return BTC_LEGACY_RE.test(address) ||
         BTC_BECH32_RE.test(address.toLowerCase())
         ? { ok: true, normalized: address }
-        : { ok: false, error: "Expected a valid legacy or bech32 address." };
+        : { ok: false, error: "That isn’t a Bitcoin address. They start with 1, 3 or bc1." };
     case "ZCASH":
       return validateZcash(address);
     case "MONERO":
@@ -208,7 +208,7 @@ export function validateWalletAddress(
         ? { ok: true, normalized: address }
         : {
             ok: false,
-            error: "Expected a 95 or 106 character Monero address (4… / 8…).",
+            error: "That isn’t a Monero address. They start with 4 or 8 and are 95 or 106 characters long.",
           };
   }
 }

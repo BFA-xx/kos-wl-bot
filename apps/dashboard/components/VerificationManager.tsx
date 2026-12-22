@@ -1,11 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import useSWR from "swr";
-import { Empty, SectionTitle, TableShell } from "@/components/ui";
+import {
+  Empty,
+  Figures,
+  Said,
+  SectionTitle,
+  Segmented,
+  StatusBadge,
+} from "@/components/ui";
+import { IconPlus } from "@/components/icons";
 import { useCan, useOrg } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
 import { colorToHex, VERIFICATION_DEFAULTS } from "@/lib/verification";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { Loading } from "@/components/live/Handoff";
+import { ago, plural } from "@/lib/format";
+import { CopyText } from "@/components/live/CopyText";
+import { Reveal } from "@/components/live/Reveal";
+import { RowMenu, type MenuChoice } from "@/components/live/RowMenu";
+import { useMore } from "@/components/live/useMore";
+import { WorkButton } from "@/components/live/WorkButton";
+import {
+  ChannelField,
+  Field,
+  ManyPicker,
+  ServerField,
+  Switch,
+} from "@/components/team/BuilderFields";
 
 const fetcher = async (url: string) => {
   const response = await fetch(url);
@@ -150,7 +173,9 @@ export function VerificationManager() {
   const [tab, setTab] = useState<Tab>("setup");
   const [guildId, setGuildId] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setText] = useState<string | null>(null);
+  const [failed, setFailed] = useState<boolean | undefined>();
+  const [codeOpen, setCodeOpen] = useState(false);
   const [editingCode, setEditingCode] = useState<VerificationCodeRow | null>(
     null,
   );
@@ -167,8 +192,6 @@ export function VerificationManager() {
   }>(`/api/${slug}/guilds`, fetcher);
   const connected = guildData?.connected ?? [];
   const effectiveGuildId = guildId || connected[0]?.guildId || "";
-  const selectedGuild =
-    connected.find((guild) => guild.guildId === effectiveGuildId) ?? null;
   const { data: meta } = useSWR<GuildMeta>(
     effectiveGuildId ? `/api/${slug}/guilds/${effectiveGuildId}/meta` : null,
     fetcher,
@@ -199,6 +222,11 @@ export function VerificationManager() {
     [meta?.roles],
   );
 
+  function setMessage(text: string | null, bad = false) {
+    setText(text);
+    setFailed(text === null ? undefined : bad);
+  }
+
   async function saveSettings(apply: boolean) {
     if (!effectiveGuildId) return;
     setBusy(apply ? "apply" : "save");
@@ -221,13 +249,13 @@ export function VerificationManager() {
     const body = await response.json().catch(() => ({}));
     setBusy(null);
     if (!response.ok) {
-      setMessage(body.error ?? "Could not save verification settings.");
+      setMessage(body.error ?? "That didn’t save. Try again.", true);
       return;
     }
     setMessage(
       apply
-        ? "Saved. KOS is applying Discord access and panel changes now."
-        : "Verification draft saved.",
+        ? "Saved. The bot is changing it in Discord now."
+        : "Saved as a draft. Discord hasn’t changed.",
     );
     await mutate();
   }
@@ -248,13 +276,13 @@ export function VerificationManager() {
     const body = await response.json().catch(() => ({}));
     setBusy(null);
     if (!response.ok) {
-      setMessage(body.error ?? "Could not queue that action.");
+      setMessage(body.error ?? "That didn’t work. Try again.", true);
       return;
     }
     setMessage(
       action === "sync"
-        ? "Access sync queued for the KOS bot."
-        : "Verification panel publish queued for the KOS bot.",
+        ? "The bot is going over the channel access now."
+        : "The bot is posting the panel now.",
     );
     await mutate();
   }
@@ -263,6 +291,13 @@ export function VerificationManager() {
     setEditingCode(null);
     setCodeDraft(blankCode);
     setMessage(null);
+    setCodeOpen(true);
+  }
+
+  function closeCode() {
+    setEditingCode(null);
+    setCodeDraft(blankCode);
+    setCodeOpen(false);
   }
 
   function startEditCode(code: VerificationCodeRow) {
@@ -277,6 +312,7 @@ export function VerificationManager() {
       oneTimePerMember: code.oneTimePerMember,
     });
     setMessage(null);
+    setCodeOpen(true);
   }
 
   async function saveCode(event: React.FormEvent) {
@@ -304,25 +340,23 @@ export function VerificationManager() {
     const body = await response.json().catch(() => ({}));
     setBusy(null);
     if (!response.ok) {
-      setMessage(body.error ?? "Could not save that verification code.");
+      setMessage(body.error ?? "Couldn’t save that code.", true);
       return;
     }
     setMessage(
       editingCode ? `${body.code.code} updated.` : `${body.code.code} created.`,
     );
-    setEditingCode(null);
-    setCodeDraft(blankCode);
+    closeCode();
     await mutate();
   }
 
   async function deleteCode(code: VerificationCodeRow) {
-    if (
-      !confirm(
-        `Delete ${code.code}? Pending attempts will fail, but redemption history remains.`,
-      )
-    ) {
-      return;
-    }
+    const yes = await confirmHold({
+      title: `Delete ${code.code}?`,
+      body: "Anyone still using it will be turned away. Past uses stay on record.",
+      action: "delete",
+    });
+    if (!yes) return;
     setBusy(`delete:${code.id}`);
     setMessage(null);
     const response = await fetch(`/api/${slug}/verification/codes/${code.id}`, {
@@ -331,89 +365,80 @@ export function VerificationManager() {
     const body = await response.json().catch(() => ({}));
     setBusy(null);
     if (!response.ok) {
-      setMessage(body.error ?? "Could not delete that verification code.");
+      setMessage(body.error ?? "Couldn’t delete that code.", true);
       return;
     }
-    if (editingCode?.id === code.id) startCreateCode();
+    if (editingCode?.id === code.id) closeCode();
     setMessage(`${code.code} deleted.`);
     await mutate();
   }
 
   if (guildError) return <Empty>{guildError.message}</Empty>;
-  if (!guildData) return <Empty>Loading connected servers…</Empty>;
-  if (connected.length === 0) {
-    return (
-      <Empty>
-        Connect a Discord server before configuring member verification.
-      </Empty>
-    );
-  }
+  if (!guildData) return <Loading label="Loading your servers" rows={3} />;
+  if (connected.length === 0)
+    return <Empty>Connect a Discord server first, under Servers.</Empty>;
 
   const settings = data?.settings;
-  const pending = Boolean(settings?.controlRequestId);
-
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div className="min-w-0 flex-1">
-          <label className="kos-label">Discord server</label>
-          <select
-            className="kos-input max-w-xl"
-            value={effectiveGuildId}
-            onChange={(event) => {
-              setGuildId(event.target.value);
-              setMessage(null);
-              setEditingCode(null);
-              setCodeDraft(blankCode);
-            }}
-          >
-            {connected.map((guild) => (
-              <option key={guild.guildId} value={guild.guildId}>
-                {guild.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <Metric value={data?.stats.verifiedMembers ?? "—"} label="Verified" />
-          <Metric value={data?.stats.successes ?? "—"} label="Successes" />
-          <Metric value={data?.stats.failures ?? "—"} label="Failures" />
-        </div>
+    <div>
+      <div className="mb-6">
+        <ServerField
+          servers={connected}
+          value={effectiveGuildId}
+          onChange={(id) => {
+            setGuildId(id);
+            setMessage(null);
+            closeCode();
+          }}
+        />
+      </div>
+      <Figures
+        className="mb-7"
+        items={[
+          { label: "Members checked", value: data?.stats.verifiedMembers },
+          { label: "Got in", value: data?.stats.successes },
+          { label: "Turned away", value: data?.stats.failures },
+        ]}
+      />
+      <div className="mb-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Segmented
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setMessage(null);
+          }}
+          options={[
+            { key: "setup", label: "Setup" },
+            {
+              key: "codes",
+              label: data?.codes.length
+                ? `Codes (${data.codes.length})`
+                : "Codes",
+            },
+            { key: "activity", label: "Activity" },
+          ]}
+        />
+        {settings ? (
+          settings.controlRequestId ? (
+            <StatusBadge status="PENDING" word="Changing it in Discord…" />
+          ) : settings.enabled ? (
+            <StatusBadge status="LIVE" word="On" />
+          ) : (
+            <StatusBadge status="DISABLED" word="Off" />
+          )
+        ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/[0.08] bg-white/[0.025] p-3">
-        <div className="inline-flex rounded-2xl border border-white/[0.08] bg-black/20 p-1">
-          {(
-            [
-              ["setup", "Setup"],
-              [
-                "codes",
-                `Codes${data?.codes.length ? ` · ${data.codes.length}` : ""}`,
-              ],
-              ["activity", "Activity"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                tab === key
-                  ? "bg-white text-black shadow-sm"
-                  : "text-kos-muted hover:bg-white/[0.04] hover:text-kos-fg"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <StatusLine settings={settings} pending={pending} />
-      </div>
+      {settings?.controlError ? (
+        <p role="alert" className="mb-6 max-w-2xl text-[15px] text-kos-hot">
+          The last change didn’t reach Discord. {settings.controlError}
+        </p>
+      ) : null}
 
       {error ? (
-        <Notice tone="error">{error.message}</Notice>
+        <Empty>{error.message}</Empty>
       ) : isLoading || !data ? (
-        <Empty>Loading KOS verification…</Empty>
+        <Loading label="Loading the settings" rows={4} />
       ) : tab === "setup" ? (
         <SetupTab
           canEdit={canEdit}
@@ -423,6 +448,8 @@ export function VerificationManager() {
           guildId={effectiveGuildId}
           settings={data.settings}
           busy={busy}
+          failed={failed}
+          message={message}
           onSave={saveSettings}
           onAction={queueAction}
         />
@@ -435,9 +462,13 @@ export function VerificationManager() {
           draft={codeDraft}
           setDraft={setCodeDraft}
           editing={editingCode}
+          open={codeOpen}
           busy={busy}
+          failed={failed}
+          message={message}
           onSubmit={saveCode}
           onCreate={startCreateCode}
+          onClose={closeCode}
           onEdit={startEditCode}
           onDelete={deleteCode}
         />
@@ -445,29 +476,11 @@ export function VerificationManager() {
         <ActivityTab logs={data.logs} roleNames={roleNames} />
       )}
 
-      {message ? (
-        <Notice
-          tone={message.toLowerCase().includes("could not") ? "error" : "info"}
-        >
-          {message}
-        </Notice>
-      ) : null}
-      {settings?.controlError ? (
-        <Notice tone="error">
-          <strong>Last Discord apply failed.</strong> {settings.controlError}
-        </Notice>
-      ) : null}
       {!canEdit ? (
-        <Notice tone="info">
-          You can review verification, codes, and activity. Settings permission
-          is required to make changes.
-        </Notice>
+        <p className="mt-6">
+          <Said>Only teammates who may edit settings can change this.</Said>
+        </p>
       ) : null}
-      <p className="text-xs leading-5 text-kos-muted">
-        Web changes are scoped to {selectedGuild?.name ?? "this server"}.
-        Discord roles, permission overwrites, and panel messages are always
-        applied by the KOS bot and normally complete within one scheduler tick.
-      </p>
     </div>
   );
 }
@@ -480,6 +493,8 @@ function SetupTab({
   guildId,
   settings,
   busy,
+  failed,
+  message,
   onSave,
   onAction,
 }: {
@@ -490,6 +505,8 @@ function SetupTab({
   guildId: string;
   settings: VerificationSettings;
   busy: string | null;
+  failed?: boolean;
+  message: string | null;
   onSave: (apply: boolean) => void;
   onAction: (action: "sync" | "publish") => void;
 }) {
@@ -499,284 +516,278 @@ function SetupTab({
     key: K,
     value: SettingsDraft[K],
   ) => setDraft((current) => ({ ...current, [key]: value }));
+  const now = Date.now();
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
-      <div className="space-y-4">
-        <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <SectionTitle>Verification state</SectionTitle>
-              <p className="text-sm text-kos-muted">
-                New members receive Unverified and only see onboarding channels
-                while this is enabled.
-              </p>
-            </div>
-            <Toggle
-              checked={draft.enabled}
-              onChange={(checked) => set("enabled", checked)}
-              label={draft.enabled ? "Enabled" : "Disabled"}
-              disabled={!canEdit}
-            />
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            <ChannelSelect
-              label="Verification channel"
-              value={draft.verificationChannelId}
-              onChange={(value) => set("verificationChannelId", value)}
-              options={channels}
-              disabled={!canEdit}
-              emptyLabel="Select the panel channel"
-            />
-            <ChannelSelect
-              label="Rules channel"
-              value={draft.rulesChannelId}
-              onChange={(value) => set("rulesChannelId", value)}
-              options={channels}
-              disabled={!canEdit}
-              emptyLabel="No rules channel"
-            />
-            <ChannelSelect
-              label="Verification log channel"
-              value={draft.logChannelId}
-              onChange={(value) => set("logChannelId", value)}
-              options={channels}
-              disabled={!canEdit}
-              emptyLabel="Database logs only"
-            />
-            <RoleSelect
-              label="Unverified role"
-              value={draft.unverifiedRoleId}
-              onChange={(value) => set("unverifiedRoleId", value)}
-              options={roles}
-              disabled={!canEdit}
-              emptyLabel="Let KOS create Unverified"
-            />
-          </div>
+    <div className="grid gap-x-14 gap-y-10 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <fieldset disabled={!canEdit} className="min-w-0 space-y-10">
+        <div className="border-b border-kos-border">
+          <Switch
+            label="Check new members"
+            hint="Until they pass, they see only the channels you choose here."
+            checked={draft.enabled}
+            disabled={!canEdit}
+            onChange={(value) => set("enabled", value)}
+          />
+          <Switch
+            label="Ask for a code"
+            hint="They type it in a private window only they can see."
+            checked={draft.requireCode}
+            disabled={!canEdit}
+            onChange={(value) => set("requireCode", value)}
+          />
+          <Switch
+            label="Ask them to accept the rules"
+            hint="They have to press I Agree."
+            checked={draft.requireRulesAcceptance}
+            disabled={!canEdit}
+            onChange={(value) => set("requireRulesAcceptance", value)}
+          />
+          <Switch
+            label="Stop people reusing a code"
+            hint="Follows the one-use setting of each code."
+            checked={draft.preventCodeReuse}
+            disabled={!canEdit}
+            onChange={(value) => set("preventCodeReuse", value)}
+          />
+        </div>
 
-          <div className="mt-4 grid gap-4 lg:grid-cols-2">
-            <MultiPicker
-              label="Extra welcome channels"
-              help="Channels visible before verification, in addition to Verify and Rules."
+        <section>
+          <SectionTitle>Channels and roles</SectionTitle>
+          <div className="space-y-6">
+            <div className="grid gap-6 sm:grid-cols-2">
+              <ChannelField
+                label="Where they verify"
+                empty="Choose a channel"
+                meta={meta ?? null}
+                value={draft.verificationChannelId}
+                onChange={(value) => set("verificationChannelId", value)}
+              />
+              <ChannelField
+                label="Rules"
+                empty="No rules channel"
+                meta={meta ?? null}
+                value={draft.rulesChannelId}
+                onChange={(value) => set("rulesChannelId", value)}
+              />
+              <ChannelField
+                label="Log"
+                empty="Only on this page"
+                meta={meta ?? null}
+                value={draft.logChannelId}
+                onChange={(value) => set("logChannelId", value)}
+              />
+              <Field label="Role until they pass">
+                {(id) => (
+                  <select
+                    id={id}
+                    className="kos-input min-h-12"
+                    value={draft.unverifiedRoleId}
+                    onChange={(event) =>
+                      set("unverifiedRoleId", event.target.value)
+                    }
+                  >
+                    <option value="">Let KOS make one: Unverified</option>
+                    {roles.map((role) => (
+                      <option key={role.id} value={role.id}>
+                        @{role.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            </div>
+            <ManyPicker
+              label="Other channels they can see before"
+              add="Add a channel"
+              mark="#"
               options={channels}
               selected={draft.allowedChannelIds}
               onChange={(value) => set("allowedChannelIds", value)}
               max={50}
               disabled={!canEdit}
-              prefix="#"
             />
-            <MultiPicker
-              label="Default verified roles"
-              help="Every successful member receives these roles."
+            <ManyPicker
+              label="Roles everyone gets after"
+              add="Add a role"
+              mark="@"
               options={roles}
               selected={draft.defaultRoleIds}
               onChange={(value) => set("defaultRoleIds", value)}
               max={10}
               disabled={!canEdit}
-              prefix="@"
             />
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <SectionTitle>Verification requirements</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-3">
-            <ToggleCard
-              title="Require code"
-              description="Open the private Discord modal before rules."
-              checked={draft.requireCode}
-              onChange={(value) => set("requireCode", value)}
-              disabled={!canEdit}
+        <section>
+          <SectionTitle>The welcome message</SectionTitle>
+          <div className="space-y-6">
+            <div className="grid gap-6 sm:grid-cols-[1fr_6rem]">
+              <TextField
+                label="Title"
+                value={draft.welcomeTitle}
+                onChange={(value) => set("welcomeTitle", value)}
+                maxLength={256}
+              />
+              <TextField
+                label="Colour"
+                type="color"
+                value={draft.welcomeColor}
+                onChange={(value) => set("welcomeColor", value)}
+              />
+            </div>
+            <TextArea
+              label="Text"
+              value={draft.welcomeDescription}
+              onChange={(value) => set("welcomeDescription", value)}
+              maxLength={4000}
+              rows={4}
             />
-            <ToggleCard
-              title="Require rules"
-              description="Members must explicitly click I Agree."
-              checked={draft.requireRulesAcceptance}
-              onChange={(value) => set("requireRulesAcceptance", value)}
-              disabled={!canEdit}
-            />
-            <ToggleCard
-              title="Prevent reuse"
-              description="Honor each code's one-use-per-member setting."
-              checked={draft.preventCodeReuse}
-              onChange={(value) => set("preventCodeReuse", value)}
-              disabled={!canEdit}
-            />
+            <div className="grid gap-6 sm:grid-cols-[1fr_9rem]">
+              <TextField
+                label="Button"
+                value={draft.verifyButtonLabel}
+                onChange={(value) => set("verifyButtonLabel", value)}
+                maxLength={80}
+              />
+              <TextField
+                label="Button emoji"
+                value={draft.verifyButtonEmoji}
+                onChange={(value) => set("verifyButtonEmoji", value)}
+                maxLength={100}
+                placeholder="Optional"
+              />
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <SectionTitle>Welcome panel</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2">
+        <section>
+          <SectionTitle>The code window</SectionTitle>
+          <div className="grid gap-6 sm:grid-cols-3">
             <TextField
-              label="Embed title"
-              value={draft.welcomeTitle}
-              onChange={(value) => set("welcomeTitle", value)}
-              maxLength={256}
-              disabled={!canEdit}
-            />
-            <TextField
-              label="Embed colour"
-              type="color"
-              value={draft.welcomeColor}
-              onChange={(value) => set("welcomeColor", value)}
-              disabled={!canEdit}
-            />
-            <TextField
-              label="Verify button label"
-              value={draft.verifyButtonLabel}
-              onChange={(value) => set("verifyButtonLabel", value)}
-              maxLength={80}
-              disabled={!canEdit}
-            />
-            <TextField
-              label="Verify button emoji"
-              value={draft.verifyButtonEmoji}
-              onChange={(value) => set("verifyButtonEmoji", value)}
-              maxLength={100}
-              placeholder="Optional · e.g. ✅"
-              disabled={!canEdit}
-            />
-          </div>
-          <TextArea
-            label="Embed description"
-            value={draft.welcomeDescription}
-            onChange={(value) => set("welcomeDescription", value)}
-            maxLength={4000}
-            rows={4}
-            disabled={!canEdit}
-          />
-        </div>
-
-        <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <SectionTitle>Private modal</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-3">
-            <TextField
-              label="Modal title"
+              label="Title"
               value={draft.modalTitle}
               onChange={(value) => set("modalTitle", value)}
               maxLength={45}
-              disabled={!canEdit}
             />
             <TextField
-              label="Field label"
+              label="Question"
               value={draft.modalFieldLabel}
               onChange={(value) => set("modalFieldLabel", value)}
               maxLength={45}
-              disabled={!canEdit}
             />
             <TextField
-              label="Placeholder"
+              label="Example"
               value={draft.modalPlaceholder}
               onChange={(value) => set("modalPlaceholder", value)}
               maxLength={100}
-              disabled={!canEdit}
             />
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <SectionTitle>Member messages</SectionTitle>
-          <div className="grid gap-3 md:grid-cols-2">
+        <section>
+          <SectionTitle>What they hear back</SectionTitle>
+          <div className="space-y-6">
             <TextArea
-              label="Success message"
+              label="When they get in"
               value={draft.successMessage}
               onChange={(value) => set("successMessage", value)}
               maxLength={1900}
               rows={3}
-              disabled={!canEdit}
-              help="Supports {user}, {server}, {code}, and {roles}."
+              hint="You can use {user}, {server}, {code} and {roles}."
             />
             <TextArea
-              label="Failure message"
+              label="When they don’t"
               value={draft.failureMessage}
               onChange={(value) => set("failureMessage", value)}
               maxLength={1900}
               rows={3}
-              disabled={!canEdit}
             />
           </div>
-        </div>
+        </section>
 
         {canEdit ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="kos-btn-primary"
-              disabled={Boolean(busy)}
-              onClick={() => onSave(true)}
-            >
-              {busy === "apply" ? "Applying…" : "Save & apply"}
-            </button>
-            <button
-              type="button"
-              className="kos-btn"
-              disabled={Boolean(busy)}
-              onClick={() => onSave(false)}
-            >
-              {busy === "save" ? "Saving…" : "Save draft"}
-            </button>
-            <button
-              type="button"
-              className="kos-btn"
-              disabled={Boolean(busy)}
-              onClick={() => onAction("sync")}
-            >
-              {busy === "sync" ? "Syncing…" : "Sync channel access"}
-            </button>
-            <button
-              type="button"
-              className="kos-btn"
-              disabled={Boolean(busy)}
-              onClick={() => onAction("publish")}
-            >
-              {busy === "publish" ? "Publishing…" : "Publish panel"}
-            </button>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <WorkButton
+                busy={busy === "apply"}
+                failed={failed}
+                busyLabel="Applying…"
+                className="kos-btn-primary min-h-11"
+                disabled={Boolean(busy)}
+                onClick={() => onSave(true)}
+              >
+                Save and apply
+              </WorkButton>
+              <WorkButton
+                busy={busy === "save"}
+                failed={failed}
+                busyLabel="Saving…"
+                className="kos-btn min-h-11"
+                disabled={Boolean(busy)}
+                onClick={() => onSave(false)}
+              >
+                Save as a draft
+              </WorkButton>
+              <RowMenu
+                label="More the bot can do"
+                items={[
+                  {
+                    label: "Post the welcome message again",
+                    disabled: Boolean(busy),
+                    onSelect: () => onAction("publish"),
+                  },
+                  {
+                    label: "Go over the channel access again",
+                    disabled: Boolean(busy),
+                    onSelect: () => onAction("sync"),
+                  },
+                ]}
+              />
+            </div>
+            {message ? (
+              <p className="mt-3">
+                <Said bad={failed}>{message}</Said>
+              </p>
+            ) : null}
           </div>
         ) : null}
-      </div>
+      </fieldset>
 
-      <div className="space-y-4 xl:sticky xl:top-6 xl:self-start">
-        <VerificationPreview draft={draft} />
-        <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-          <SectionTitle>Discord delivery</SectionTitle>
-          <dl className="space-y-3 text-sm">
-            <StatusItem
-              label="Active state"
-              value={settings.enabled ? "Enabled" : "Disabled"}
-            />
-            <StatusItem
-              label="Panel"
-              value={
-                settings.panelPublishedAt
-                  ? `Published ${formatRelative(settings.panelPublishedAt)}`
-                  : "Not published"
-              }
-            />
-            <StatusItem
-              label="Last apply"
-              value={
-                settings.controlProcessedAt
-                  ? formatRelative(settings.controlProcessedAt)
-                  : "No web action yet"
-              }
-            />
-            <StatusItem
-              label="Rules link"
-              value={
-                draft.rulesChannelId
-                  ? `discord.com/channels/${guildId}/${draft.rulesChannelId}`
-                  : "Not configured"
-              }
-            />
-          </dl>
-          {!meta?.hasBotToken ? (
-            <p className="mt-4 text-xs leading-5 text-amber-300">
-              Discord metadata is unavailable. The production bot token must be
-              configured for visual channel and role pickers.
-            </p>
+      <div className="min-w-0 xl:sticky xl:top-24 xl:self-start">
+        <SectionTitle>How it looks in Discord</SectionTitle>
+        <DiscordPreview draft={draft} />
+        <dl className="mt-6 divide-y divide-kos-border border-t border-kos-border text-[15px]">
+          <Fact label="Right now">{settings.enabled ? "On" : "Off"}</Fact>
+          <Fact label="Welcome message">
+            {settings.panelPublishedAt
+              ? `Posted ${ago(settings.panelPublishedAt, now)}`
+              : "Not posted yet"}
+          </Fact>
+          <Fact label="Last change in Discord">
+            {settings.controlProcessedAt
+              ? ago(settings.controlProcessedAt, now)
+              : "None yet"}
+          </Fact>
+          {draft.rulesChannelId ? (
+            <Fact label="Rules">
+              <a
+                href={`https://discord.com/channels/${guildId}/${draft.rulesChannelId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4"
+              >
+                Open in Discord
+              </a>
+            </Fact>
           ) : null}
-        </div>
+        </dl>
+        {meta && !meta.hasBotToken ? (
+          <p className="mt-4 text-sm text-kos-warn">
+            We can’t read this server’s channels and roles right now.
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -790,9 +801,13 @@ function CodesTab({
   draft,
   setDraft,
   editing,
+  open,
   busy,
+  failed,
+  message,
   onSubmit,
   onCreate,
+  onClose,
   onEdit,
   onDelete,
 }: {
@@ -803,9 +818,13 @@ function CodesTab({
   draft: CodeDraft;
   setDraft: React.Dispatch<React.SetStateAction<CodeDraft>>;
   editing: VerificationCodeRow | null;
+  open: boolean;
   busy: string | null;
+  failed?: boolean;
+  message: string | null;
   onSubmit: (event: React.FormEvent) => void;
   onCreate: () => void;
+  onClose: () => void;
   onEdit: (code: VerificationCodeRow) => void;
   onDelete: (code: VerificationCodeRow) => void;
 }) {
@@ -813,182 +832,202 @@ function CodesTab({
     setDraft((current) => ({ ...current, [key]: value }));
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[0.85fr_1.15fr]">
-      <form
-        onSubmit={onSubmit}
-        className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4"
-      >
-        <SectionTitle>
-          {editing ? `Edit ${editing.code}` : "Create code"}
-        </SectionTitle>
-        <div className="space-y-3">
-          <TextField
-            label="Code"
-            value={draft.code}
-            onChange={(value) => set("code", value.toUpperCase())}
-            maxLength={32}
-            placeholder="ALPHA"
-            disabled={!canEdit}
-          />
-          <TextArea
-            label="Description"
-            value={draft.description}
-            onChange={(value) => set("description", value)}
-            maxLength={500}
-            rows={2}
-            placeholder="Who this code is for"
-            disabled={!canEdit}
-          />
-          <div className="grid gap-3 sm:grid-cols-2">
+    <div className="max-w-3xl">
+      {canEdit ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={open ? onClose : onCreate}
+          className={`kos-focus min-h-11 ${open ? "kos-btn" : "kos-btn-primary"}`}
+        >
+          {open ? (
+            "Close"
+          ) : (
+            <>
+              <IconPlus strokeWidth={2.25} /> New code
+            </>
+          )}
+        </button>
+      ) : null}
+      <Reveal open={open} focus>
+        <form onSubmit={onSubmit} className="space-y-6 pt-6">
+          <div className="grid gap-6 sm:grid-cols-2">
             <TextField
-              label="Max uses"
+              label={editing ? `Code (now ${editing.code})` : "Code"}
+              value={draft.code}
+              onChange={(value) => set("code", value.toUpperCase())}
+              maxLength={32}
+              placeholder="ALPHA"
+            />
+            <TextField
+              label="Who it’s for"
+              value={draft.description}
+              onChange={(value) => set("description", value)}
+              maxLength={500}
+              placeholder="Partners from Low Orbit"
+            />
+            <TextField
+              label="How many can use it"
               type="number"
               value={draft.maxUses}
               onChange={(value) => set("maxUses", value)}
-              placeholder="Unlimited"
-              disabled={!canEdit}
+              placeholder="No limit"
             />
             <TextField
-              label="Expiration"
+              label="Stops working on"
               type="datetime-local"
               value={draft.expiresAt}
               onChange={(value) => set("expiresAt", value)}
-              disabled={!canEdit}
             />
           </div>
-          <MultiPicker
-            label="Roles to grant"
-            help="These are added on top of the server's default verified roles."
+          <ManyPicker
+            label="Roles it gives"
+            hint="On top of the roles everyone gets."
+            add="Add a role"
+            mark="@"
             options={roles}
             selected={draft.roleIds}
             onChange={(value) => set("roleIds", value)}
             max={10}
             disabled={!canEdit}
-            prefix="@"
           />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <ToggleCard
-              title="Active"
-              description="Inactive codes cannot start verification."
+          <div className="border-b border-kos-border">
+            <Switch
+              label="The code works"
+              hint="Switch it off to stop new people using it."
               checked={draft.active}
               onChange={(value) => set("active", value)}
-              disabled={!canEdit}
             />
-            <ToggleCard
-              title="One use per member"
-              description="Block repeat redemption by the same Discord member."
+            <Switch
+              label="Once per member"
+              hint="The same person can’t use it twice."
               checked={draft.oneTimePerMember}
               onChange={(value) => set("oneTimePerMember", value)}
-              disabled={!canEdit}
             />
           </div>
-        </div>
-        {canEdit ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              className="kos-btn-primary"
-              disabled={Boolean(busy) || !draft.code.trim()}
-            >
-              {busy === "code"
-                ? "Saving…"
-                : editing
-                  ? "Update code"
-                  : "Create code"}
-            </button>
-            {editing ? (
-              <button type="button" className="kos-btn" onClick={onCreate}>
-                Cancel
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </form>
+          <WorkButton
+            type="submit"
+            busy={busy === "code"}
+            failed={failed}
+            busyLabel="Saving…"
+            className="kos-btn-primary min-h-11"
+            disabled={Boolean(busy) || !draft.code.trim()}
+          >
+            {editing ? "Save" : "Create code"}
+          </WorkButton>
+        </form>
+      </Reveal>
+      {message ? (
+        <p className="mt-4">
+          <Said bad={failed}>{message}</Said>
+        </p>
+      ) : null}
 
-      <div className="rounded-3xl border border-white/[0.08] bg-white/[0.025] p-4">
-        <SectionTitle>Access codes</SectionTitle>
-        {codes.length === 0 ? (
+      {codes.length === 0 ? (
+        <div className="mt-4">
           <Empty>
-            No verification codes yet. Create ALPHA, PARTNER, OG, MINTOOR, or
-            any server-specific access tier.
+            No codes yet. Make one for each group you invite, so everyone lands
+            with the right roles.
           </Empty>
-        ) : (
-          <div className="space-y-2">
-            {codes.map((code) => {
-              const status = codeStatus(code);
-              return (
-                <div
-                  key={code.id}
-                  className="rounded-2xl border border-white/[0.08] bg-black/10 p-3"
-                >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold tracking-wide">
-                          {code.code}
-                        </span>
-                        <span
-                          className={`kos-badge ${status === "Active" ? "border-emerald-400/20 text-emerald-300" : "text-kos-muted"}`}
-                        >
-                          {status}
-                        </span>
-                        <span className="kos-badge text-kos-muted">
-                          {code.uses}/{code.maxUses ?? "∞"} uses
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm text-kos-muted">
-                        {code.description ?? "No description"}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-kos-muted">
-                        {code.roleIds.length > 0 ? (
-                          code.roleIds.map((roleId) => (
-                            <span key={roleId} className="kos-badge">
-                              @{roleNames.get(roleId) ?? roleId}
-                            </span>
-                          ))
-                        ) : (
-                          <span>Default roles only</span>
-                        )}
-                      </div>
-                      <p className="mt-2 text-[11px] text-kos-muted">
-                        {code.expiresAt
-                          ? `Expires ${new Date(code.expiresAt).toLocaleString()}`
-                          : "Never expires"}
-                        {" · "}
-                        {code.oneTimePerMember
-                          ? "one use per member"
-                          : "repeat member use allowed"}
-                      </p>
-                    </div>
-                    {canEdit ? (
-                      <div className="flex shrink-0 gap-2">
-                        <button
-                          type="button"
-                          className="kos-btn"
-                          onClick={() => onEdit(code)}
-                          disabled={Boolean(busy)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="kos-btn text-red-300"
-                          onClick={() => onDelete(code)}
-                          disabled={Boolean(busy)}
-                        >
-                          {busy === `delete:${code.id}`
-                            ? "Deleting…"
-                            : "Delete"}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <ul className="mt-7 divide-y divide-kos-border border-t border-kos-border">
+          {codes.map((code) => (
+            <CodeEntry
+              key={code.id}
+              code={code}
+              roleNames={roleNames}
+              menu={
+                canEdit
+                  ? [
+                      {
+                        label: "Edit",
+                        disabled: Boolean(busy),
+                        onSelect: () => onEdit(code),
+                      },
+                      {
+                        label: "Delete",
+                        danger: true,
+                        disabled: Boolean(busy),
+                        onSelect: () => onDelete(code),
+                      },
+                    ]
+                  : []
+              }
+            />
+          ))}
+        </ul>
+      )}
     </div>
+  );
+}
+
+function CodeEntry({
+  code,
+  roleNames,
+  menu,
+}: {
+  code: VerificationCodeRow;
+  roleNames: Map<string, string>;
+  menu: MenuChoice[];
+}) {
+  const [status, word] = codeStatus(code);
+  const until = code.expiresAt
+    ? new Date(code.expiresAt).toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
+  return (
+    <li className="flex items-start gap-3 py-4">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <CopyText
+            text={code.code}
+            label={`Copy the code ${code.code}`}
+            className="font-mono text-xl font-semibold tracking-[0.02em]"
+          >
+            {code.code}
+          </CopyText>
+          <StatusBadge status={status} word={word} />
+        </div>
+        {code.description ? (
+          <p className="mt-0.5 text-[15px]">{code.description}</p>
+        ) : null}
+        <p className="mt-1 text-sm text-kos-muted">
+          {code.roleIds.length > 0
+            ? `Gives ${code.roleIds.map((id) => `@${roleNames.get(id) ?? id}`).join(", ")}`
+            : "Gives the usual roles"}
+          {code.oneTimePerMember ? ", once per member" : ""}
+          {until
+            ? status === "ENDED"
+              ? `, stopped ${until}`
+              : `, until ${until}`
+            : ""}
+        </p>
+        <p className="mt-2 text-sm">
+          {code.maxUses === null
+            ? `Used ${plural(code.uses, "time")}`
+            : `${code.uses} of ${code.maxUses} uses`}
+        </p>
+        {code.maxUses !== null ? (
+          <span
+            aria-hidden
+            className="kos-share mt-1.5 max-w-xs"
+            style={
+              {
+                "--share": `${Math.min(100, (code.uses / code.maxUses) * 100)}%`,
+              } as CSSProperties
+            }
+          >
+            <span />
+          </span>
+        ) : null}
+      </div>
+      <RowMenu label={`Actions for ${code.code}`} items={menu} />
+    </li>
   );
 }
 
@@ -999,319 +1038,102 @@ function ActivityTab({
   logs: VerificationLogRow[];
   roleNames: Map<string, string>;
 }) {
-  if (logs.length === 0) {
-    return (
-      <Empty>
-        Verification activity will appear here after members begin onboarding.
-      </Empty>
-    );
-  }
+  const { shown, more } = useMore(logs, 20);
+  const now = Date.now();
+  if (logs.length === 0) return <Empty>Nobody has tried to get in yet.</Empty>;
   return (
-    <TableShell>
-      <table className="kos-table">
-        <thead>
-          <tr>
-            <th>Member</th>
-            <th>Result</th>
-            <th>Code / roles</th>
-            <th>Rules</th>
-            <th>Time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {logs.map((log) => (
-            <tr key={log.id}>
-              <td>
-                <div className="font-mono text-xs">{log.userId}</div>
-                {log.reason ? (
-                  <div className="mt-1 max-w-sm text-xs text-kos-muted">
-                    {log.reason}
-                  </div>
-                ) : null}
-              </td>
-              <td>
-                <span
-                  className={`kos-badge ${
-                    log.status === "SUCCESS"
-                      ? "border-emerald-400/20 text-emerald-300"
-                      : "border-red-400/20 text-red-300"
-                  }`}
-                >
-                  {log.status === "SUCCESS" ? "Verified" : "Failed"}
-                </span>
-              </td>
-              <td>
-                <div className="font-mono text-xs">{log.code ?? "No code"}</div>
-                {log.roleIds.length > 0 ? (
-                  <div className="mt-1 text-xs text-kos-muted">
-                    {log.roleIds
-                      .map((roleId) => `@${roleNames.get(roleId) ?? roleId}`)
-                      .join(", ")}
-                  </div>
-                ) : null}
-              </td>
-              <td className="text-xs text-kos-muted">
-                {log.rulesAcceptedAt
-                  ? new Date(log.rulesAcceptedAt).toLocaleString()
-                  : "Not required"}
-              </td>
-              <td className="whitespace-nowrap text-xs text-kos-muted">
-                {new Date(log.createdAt).toLocaleString()}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableShell>
-  );
-}
-
-function VerificationPreview({ draft }: { draft: SettingsDraft }) {
-  return (
-    <div className="rounded-3xl border border-white/[0.08] bg-[#313338] p-4 shadow-2xl">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/45">
-          Live Discord preview
-        </span>
-        <span className="rounded-full bg-black/20 px-2 py-1 text-[10px] text-white/45">
-          Ephemeral modal follows
-        </span>
-      </div>
-      <div
-        className="rounded border-l-4 bg-[#2b2d31] p-4 text-white"
-        style={{ borderLeftColor: draft.welcomeColor }}
-      >
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-white/55">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-blue-400 to-violet-500 text-[9px] font-bold">
-            K
-          </span>
-          KOS
-          <span className="rounded bg-[#5865f2] px-1 py-0.5 text-[8px] uppercase text-white">
-            App
-          </span>
-        </div>
-        <h3 className="font-semibold">
-          {draft.welcomeTitle || "Welcome to KOS."}
-        </h3>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-5 text-white/75">
-          {draft.welcomeDescription ||
-            "Before accessing the server, verify yourself."}
-        </p>
-        <button
-          type="button"
-          className="mt-4 rounded bg-[#5865f2] px-4 py-2 text-sm font-medium text-white"
-        >
-          {draft.verifyButtonEmoji ? `${draft.verifyButtonEmoji} ` : ""}
-          {draft.verifyButtonLabel || "Verify"}
-        </button>
-      </div>
-      <div className="mt-3 rounded-xl border border-white/10 bg-black/15 p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">
-          {draft.modalTitle || "Verify Access"}
-        </p>
-        <p className="mt-2 text-xs font-medium text-white/70">
-          {draft.modalFieldLabel || "Verification Code"}
-        </p>
-        <div className="mt-1 rounded border border-white/10 bg-black/20 px-3 py-2 text-xs text-white/35">
-          {draft.modalPlaceholder || "Enter your access code..."}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ChannelSelect({
-  label,
-  value,
-  onChange,
-  options,
-  disabled,
-  emptyLabel,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: DiscordOption[];
-  disabled: boolean;
-  emptyLabel: string;
-}) {
-  return (
-    <label className="block">
-      <span className="kos-label">{label}</span>
-      <select
-        className="kos-input"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-      >
-        <option value="">{emptyLabel}</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            #{option.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function RoleSelect({
-  label,
-  value,
-  onChange,
-  options,
-  disabled,
-  emptyLabel,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: DiscordOption[];
-  disabled: boolean;
-  emptyLabel: string;
-}) {
-  return (
-    <label className="block">
-      <span className="kos-label">{label}</span>
-      <select
-        className="kos-input"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-      >
-        <option value="">{emptyLabel}</option>
-        {options.map((option) => (
-          <option key={option.id} value={option.id}>
-            @{option.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function MultiPicker({
-  label,
-  help,
-  options,
-  selected,
-  onChange,
-  max,
-  disabled,
-  prefix,
-}: {
-  label: string;
-  help: string;
-  options: DiscordOption[];
-  selected: string[];
-  onChange: (value: string[]) => void;
-  max: number;
-  disabled: boolean;
-  prefix: string;
-}) {
-  return (
-    <div>
-      <div className="flex items-center justify-between">
-        <span className="kos-label">{label}</span>
-        <span className="text-[10px] text-kos-muted">
-          {selected.length}/{max}
-        </span>
-      </div>
-      <div className="max-h-48 space-y-1 overflow-y-auto rounded-2xl border border-white/[0.08] bg-black/15 p-2">
-        {options.length === 0 ? (
-          <p className="p-2 text-xs text-kos-muted">
-            No Discord options found.
-          </p>
-        ) : (
-          options.map((option) => {
-            const checked = selected.includes(option.id);
-            return (
-              <label
-                key={option.id}
-                className="flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-sm hover:bg-white/[0.04]"
+    <div className="max-w-3xl">
+      <ul className="divide-y divide-kos-border border-t border-kos-border">
+        {shown.map((log) => (
+          <li key={log.id} className="flex items-start gap-4 py-3">
+            <span className="w-28 shrink-0 pt-0.5">
+              <StatusBadge
+                status={log.status === "SUCCESS" ? "VERIFIED" : "FAILED"}
+                word={log.status === "SUCCESS" ? "Got in" : "Turned away"}
+              />
+            </span>
+            <span className="min-w-0 flex-1 text-[15px]">
+              <CopyText
+                text={log.userId}
+                label={`Copy the Discord ID ${log.userId}`}
+                className="tabular-nums underline-offset-4 hover:underline"
               >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={disabled || (!checked && selected.length >= max)}
-                  onChange={() =>
-                    onChange(
-                      checked
-                        ? selected.filter((id) => id !== option.id)
-                        : [...selected, option.id],
-                    )
-                  }
-                  className="h-4 w-4 rounded border-white/20 accent-blue-500"
-                />
-                <span className="truncate">
-                  {prefix}
-                  {option.name}
-                </span>
-              </label>
-            );
-          })
-        )}
-      </div>
-      <p className="mt-1 text-xs leading-5 text-kos-muted">{help}</p>
+                {log.userId}
+              </CopyText>
+              <span className="block text-sm text-kos-muted">
+                {[
+                  log.reason,
+                  log.code ? `Code ${log.code}` : null,
+                  log.roleIds
+                    .map((id) => `@${roleNames.get(id) ?? id}`)
+                    .join(" "),
+                  log.rulesAcceptedAt ? "accepted the rules" : null,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </span>
+            </span>
+            <time
+              dateTime={log.createdAt}
+              className="shrink-0 text-sm text-kos-muted"
+            >
+              {ago(log.createdAt, now)}
+            </time>
+          </li>
+        ))}
+      </ul>
+      {more}
     </div>
   );
 }
 
-function ToggleCard({
-  title,
-  description,
-  checked,
-  onChange,
-  disabled,
-}: {
-  title: string;
-  description: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled: boolean;
-}) {
+/** Discord's own colours on purpose: this is what members get to see. */
+function DiscordPreview({ draft }: { draft: SettingsDraft }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-white/[0.08] bg-black/10 p-3">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        disabled={disabled}
-        className="mt-1 h-4 w-4 accent-blue-500"
-      />
-      <span>
-        <span className="block text-sm font-medium">{title}</span>
-        <span className="mt-1 block text-xs leading-5 text-kos-muted">
-          {description}
+    <div aria-hidden className="rounded-xl bg-[#313338] p-4 text-[#f2f3f5]">
+      <div className="flex gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#5865f2] font-bold text-[#fff]">
+          K
         </span>
-      </span>
-    </label>
-  );
-}
-
-function Toggle({
-  checked,
-  onChange,
-  label,
-  disabled,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-  disabled: boolean;
-}) {
-  return (
-    <label className="inline-flex cursor-pointer items-center gap-2">
-      <input
-        type="checkbox"
-        className="peer sr-only"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-        disabled={disabled}
-      />
-      <span className="relative h-7 w-12 rounded-full bg-white/10 transition peer-checked:bg-blue-500 peer-disabled:opacity-50 after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5" />
-      <span className="text-sm font-semibold">{label}</span>
-    </label>
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-2 text-[15px] font-semibold">
+            KOS
+            <span className="rounded bg-[#5865f2] px-1.5 text-xs font-medium leading-5 text-[#fff]">
+              APP
+            </span>
+          </p>
+          <div
+            className="mt-1.5 rounded border-l-4 bg-[#2b2d31] p-3.5"
+            style={{ borderLeftColor: draft.welcomeColor }}
+          >
+            <p className="break-words font-semibold">
+              {draft.welcomeTitle || "Welcome to KOS."}
+            </p>
+            <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#dbdee1]">
+              {draft.welcomeDescription ||
+                "Before accessing the server, verify yourself."}
+            </p>
+          </div>
+          <span className="mt-2 inline-block rounded bg-[#5865f2] px-4 py-2 text-sm font-medium text-[#fff]">
+            {draft.verifyButtonEmoji ? `${draft.verifyButtonEmoji} ` : ""}
+            {draft.verifyButtonLabel || "Verify"}
+          </span>
+        </div>
+      </div>
+      {draft.requireCode ? (
+        <div className="mt-4 rounded-lg bg-[#1e1f22] p-4">
+          <p className="break-words font-semibold">
+            {draft.modalTitle || "Verify Access"}
+          </p>
+          <p className="mt-2.5 break-words text-sm text-[#dbdee1]">
+            {draft.modalFieldLabel || "Verification Code"}
+          </p>
+          <p className="mt-1 break-words rounded bg-[#313338] px-3 py-2 text-sm text-[#b5bac1]">
+            {draft.modalPlaceholder || "Enter your access code..."}
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -1322,7 +1144,6 @@ function TextField({
   type = "text",
   maxLength,
   placeholder,
-  disabled,
 }: {
   label: string;
   value: string;
@@ -1330,23 +1151,23 @@ function TextField({
   type?: string;
   maxLength?: number;
   placeholder?: string;
-  disabled: boolean;
 }) {
   return (
-    <label className="block">
-      <span className="kos-label">{label}</span>
-      <input
-        className={`kos-input ${type === "color" ? "h-10 p-1" : ""}`}
-        type={type}
-        value={value}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        disabled={disabled}
-        min={type === "number" ? 1 : undefined}
-        max={type === "number" ? 1_000_000 : undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-    </label>
+    <Field label={label}>
+      {(id) => (
+        <input
+          id={id}
+          className={`kos-input min-h-11 ${type === "color" ? "h-11 cursor-pointer p-1" : ""}`}
+          type={type}
+          value={value}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          min={type === "number" ? 1 : undefined}
+          max={type === "number" ? 1_000_000 : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -1356,118 +1177,47 @@ function TextArea({
   onChange,
   maxLength,
   rows,
-  placeholder,
-  disabled,
-  help,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   maxLength: number;
   rows: number;
-  placeholder?: string;
-  disabled: boolean;
-  help?: string;
+  hint?: string;
 }) {
+  const left = maxLength - value.length;
   return (
-    <label className="mt-3 block">
-      <span className="flex items-center justify-between">
-        <span className="kos-label">{label}</span>
-        <span className="text-[10px] text-kos-muted">
-          {value.length}/{maxLength}
-        </span>
-      </span>
-      <textarea
-        className="kos-input resize-y"
-        value={value}
-        maxLength={maxLength}
-        rows={rows}
-        placeholder={placeholder}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {help ? (
-        <span className="mt-1 block text-xs text-kos-muted">{help}</span>
-      ) : null}
-    </label>
-  );
-}
-
-function Metric({ value, label }: { value: number | string; label: string }) {
-  return (
-    <div className="kos-metric min-w-0 text-center">
-      <div className="text-lg font-semibold">{value}</div>
-      <div className="text-[9px] uppercase tracking-[0.16em] text-kos-muted">
-        {label}
-      </div>
-    </div>
-  );
-}
-
-function StatusLine({
-  settings,
-  pending,
-}: {
-  settings?: VerificationSettings;
-  pending: boolean;
-}) {
-  if (!settings) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <span
-        className={`kos-badge ${
-          settings.enabled
-            ? "border-emerald-400/20 text-emerald-300"
-            : "text-kos-muted"
-        }`}
-      >
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${
-            settings.enabled ? "bg-emerald-300" : "bg-white/30"
-          }`}
-        />
-        {settings.enabled ? "Live" : "Disabled"}
-      </span>
-      {pending ? (
-        <span className="kos-badge border-blue-400/20 text-blue-300">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-300" />
-          Applying in Discord
-        </span>
-      ) : null}
-      {settings.controlError ? (
-        <span className="kos-badge border-red-400/20 text-red-300">
-          Action needed
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function StatusItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4">
-      <dt className="text-kos-muted">{label}</dt>
-      <dd className="max-w-[65%] break-words text-right">{value}</dd>
-    </div>
-  );
-}
-
-function Notice({
-  children,
-  tone,
-}: {
-  children: React.ReactNode;
-  tone: "info" | "error";
-}) {
-  return (
-    <div
-      className={`rounded-2xl border p-3 text-sm leading-6 ${
-        tone === "error"
-          ? "border-red-400/20 bg-red-500/5 text-red-200"
-          : "border-blue-400/20 bg-blue-500/5 text-blue-100"
-      }`}
+    <Field
+      label={label}
+      // The limit only matters once it comes near.
+      hint={left <= maxLength * 0.1 ? `${plural(left, "letter")} left` : hint}
     >
-      {children}
+      {(id) => (
+        <textarea
+          id={id}
+          className="kos-input resize-y"
+          value={value}
+          maxLength={maxLength}
+          rows={rows}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
+  );
+}
+
+function Fact({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-6 py-2.5">
+      <dt className="text-kos-muted">{label}</dt>
+      <dd className="min-w-0 text-right font-medium">{children}</dd>
     </div>
   );
 }
@@ -1509,20 +1259,12 @@ function toDateTimeLocal(value: string | null): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-function codeStatus(code: VerificationCodeRow): string {
-  if (!code.active) return "Inactive";
+/** The status dot and the word for a code. */
+function codeStatus(code: VerificationCodeRow): [string, string] {
+  if (!code.active) return ["DISABLED", "Off"];
   if (code.expiresAt && new Date(code.expiresAt) <= new Date())
-    return "Expired";
-  if (code.maxUses !== null && code.uses >= code.maxUses) return "Exhausted";
-  return "Active";
-}
-
-function formatRelative(value: string): string {
-  const difference = Date.now() - new Date(value).getTime();
-  const minutes = Math.max(0, Math.round(difference / 60_000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+    return ["ENDED", "Expired"];
+  if (code.maxUses !== null && code.uses >= code.maxUses)
+    return ["ENDED", "Used up"];
+  return ["ACTIVE", "Works"];
 }

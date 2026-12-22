@@ -3,28 +3,36 @@
 import Link from "next/link";
 import useSWR from "swr";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { motion } from "framer-motion";
 import { useOrg } from "@/lib/org-context";
+import { Face } from "@/components/Face";
 import {
   Empty,
+  Figures,
+  PageTitle,
   SectionTitle,
-  StatCard,
+  Segmented,
   StatusBadge,
-  TableShell,
 } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { ago, fmtDate, plural } from "@/lib/format";
 import { WALLET_CHAINS, walletChainLabel } from "@/lib/wallet-validation";
 import type { WalletChain } from "@prisma/client";
-import {
-  IconArrowDown,
-  IconArrowUp,
-  IconChevron,
-  IconSearch,
-} from "@/components/icons";
+import { IconArrowDown, IconArrowUp, IconPlus } from "@/components/icons";
+import { CopyText } from "@/components/live/CopyText";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { Loading } from "@/components/live/Handoff";
+import { Reveal } from "@/components/live/Reveal";
+import { RowMenu } from "@/components/live/RowMenu";
+import { WorkButton } from "@/components/live/WorkButton";
+import { SearchField } from "@/components/live/SearchField";
+import { useNow } from "@/components/member/useMemberRaffles";
+import { Choices, Field } from "@/components/team/BuilderFields";
 
 const fetcher = (url: string) =>
   fetch(url).then(async (response) => {
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error ?? "Request failed.");
+    if (!response.ok) throw new Error(body.error ?? "That didn’t load. Try again.");
     return body;
   });
 
@@ -98,17 +106,29 @@ const CHAINS = WALLET_CHAINS;
 const CHAIN_LABELS: Record<string, string> = Object.fromEntries(
   CHAINS.map((chain) => [chain, walletChainLabel(chain)]),
 );
-const MODES: { value: SelectionMode; label: string; hint: string }[] = [
+const MODES: {
+  value: SelectionMode;
+  label: string;
+  hint: string;
+  line: string;
+}[] = [
   {
     value: "ROUND_ROBIN",
-    label: "Round Robin",
-    hint: "One wallet per member in rotation.",
+    label: "Taking turns",
+    hint: "One wallet from each teammate, then round again.",
+    line: "Teammates take turns",
   },
-  { value: "RANDOM", label: "Random", hint: "Random eligible wallets." },
+  {
+    value: "RANDOM",
+    label: "Random",
+    hint: "Any wallet that is free and fits the chain.",
+    line: "Wallets are picked at random",
+  },
   {
     value: "PRIORITY",
-    label: "Priority",
-    hint: "Use the admin-defined member order.",
+    label: "In order",
+    hint: "The first teammate’s wallets go first, then the next.",
+    line: "Wallets go in your order",
   },
 ];
 
@@ -126,15 +146,19 @@ export function TeamWalletPoolManager() {
     if (deferredSearch.trim()) params.set("q", deferredSearch.trim());
     return params.toString();
   }, [deferredSearch, page, pageSize]);
-  const { data, error, isLoading, mutate } = useSWR<PoolData>(
+  const { data, error, mutate } = useSWR<PoolData>(
     `/api/${slug}/team-wallets?${query}`,
     fetcher,
+    // Without this every typed letter would empty the page.
+    { keepPreviousData: true },
   );
+  const now = useNow(60_000);
+  const [ordering, setOrdering] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [content, setContent] = useState("");
-  const [selectedChains, setSelectedChains] = useState<
-    WalletChain[]
-  >(["ETHEREUM"]);
+  const [selectedChains, setSelectedChains] = useState<WalletChain[]>([
+    "ETHEREUM",
+  ]);
   const [ownerId, setOwnerId] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -182,7 +206,7 @@ export function TeamWalletPoolManager() {
     setBusy(null);
     setImportErrors(body.errors ?? []);
     if (!response.ok) {
-      setNotice(body.error ?? "Wallets could not be added.");
+      setNotice(body.error ?? "Those didn’t go in. Try again.");
       return;
     }
     const changes = [
@@ -194,7 +218,7 @@ export function TeamWalletPoolManager() {
         : null,
       body.errors?.length ? `${body.errors.length} skipped` : null,
     ].filter(Boolean);
-    setNotice(`${changes.join(" · ")}.`);
+    setNotice(`${changes.join(", ")}.`);
     setContent("");
     setShowImport(false);
     await mutate();
@@ -228,15 +252,20 @@ export function TeamWalletPoolManager() {
     setNotice(
       response.ok
         ? wallet.status === "DISABLED"
-          ? "Wallet enabled."
-          : "Wallet disabled."
-        : (body.error ?? "Wallet status could not be changed."),
+          ? "Switched on."
+          : "Switched off. New raffles skip it."
+        : (body.error ?? "That didn’t change. Try again."),
     );
     if (response.ok) await mutate();
   }
 
   async function deleteWallet(wallet: TeamWallet) {
-    if (!confirm("Delete this wallet from the Team Wallet Pool?")) return;
+    const yes = await confirmHold({
+      title: "Delete this wallet?",
+      body: "It leaves the team wallet pool and won’t be used in new raffles.",
+      action: "delete",
+    });
+    if (!yes) return;
     setBusy(wallet.id);
     const response = await fetch(`/api/${slug}/team-wallets/${wallet.id}`, {
       method: "DELETE",
@@ -244,7 +273,7 @@ export function TeamWalletPoolManager() {
     const body = await response.json().catch(() => ({}));
     setBusy(null);
     setNotice(
-      response.ok ? "Wallet deleted." : (body.error ?? "Delete failed."),
+      response.ok ? "Wallet deleted." : (body.error ?? "That didn’t work. Try again."),
     );
     if (response.ok) await mutate();
   }
@@ -260,8 +289,8 @@ export function TeamWalletPoolManager() {
     setBusy(null);
     setNotice(
       response.ok
-        ? "Pool selection settings saved."
-        : (body.error ?? "Save failed."),
+        ? "Saved."
+        : (body.error ?? "That didn’t save. Try again."),
     );
     if (response.ok) await mutate();
   }
@@ -284,197 +313,225 @@ export function TeamWalletPoolManager() {
     });
   }
 
-  if (error) return <Empty>{error.message}</Empty>;
-  if (isLoading || !data) return <Empty>Loading Team Wallet Pool…</Empty>;
+  const adding = Boolean(data) && showImport;
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="Total Wallets" value={data.stats.total} />
-        <StatCard label="Available" value={data.stats.available} />
-        <StatCard label="Reserved" value={data.stats.reserved} />
-        <StatCard label="Disabled" value={data.stats.disabled} />
-        <StatCard label="Team Members" value={data.stats.totalTeamMembers} />
-      </div>
-
-      <details className="kos-card group overflow-hidden lg:hidden">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-          <div className="min-w-0">
-            <div className="text-sm font-semibold">Selection settings</div>
-            <div className="mt-0.5 truncate text-xs text-kos-muted">
-              {MODES.find((mode) => mode.value === selectionMode)?.label} ·{" "}
-              {priorityIds.length} team member
-              {priorityIds.length === 1 ? "" : "s"}
-            </div>
-          </div>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.035] text-kos-muted transition-transform group-open:rotate-180">
-            <IconChevron />
-          </span>
-        </summary>
-        <div className="border-t border-white/[0.08] p-4">
-          <SelectionSettings
-            members={data.members}
-            priorityIds={priorityIds}
-            selectionMode={selectionMode}
-            canManageAll={data.viewer.canManageAll}
-            busy={busy === "priority"}
-            onModeChange={setSelectionMode}
-            onMove={movePriority}
-            onSave={() => void savePriority()}
-          />
-        </div>
-      </details>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.42fr)]">
-        <div ref={walletSectionRef} className="kos-card p-3 sm:p-5">
-          <SectionTitle
-            action={
-              <button
-                type="button"
-                className="kos-btn-primary min-h-10 shrink-0"
-                onClick={() => setShowImport((value) => !value)}
-              >
-                {showImport ? "Close" : "+ Add wallets"}
-              </button>
-            }
-          >
-            Wallets
-          </SectionTitle>
-          {showImport ? (
-            <div className="mb-5 rounded-3xl border border-blue-400/15 bg-blue-500/[0.045] p-3 sm:p-4">
-              <div className="grid gap-3">
-                {data.viewer.canManageAll ? (
-                  <label className="w-full sm:max-w-md">
-                    <span className="kos-label">Wallet owner</span>
-                    <select
-                      className="kos-input"
-                      value={ownerId}
-                      onChange={(event) => setOwnerId(event.target.value)}
-                    >
-                      {data.members.map((member) => (
-                        <option key={member.userId} value={member.userId}>
-                          {member.name} · {member.roleName}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <fieldset>
-                  <legend className="kos-label">Use wallets on</legend>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-                    {CHAINS.map((chain) => {
-                      const checked = selectedChains.includes(chain);
-                      return (
-                        <label
-                          key={chain}
-                          className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border px-2.5 py-2.5 text-xs transition sm:px-3 sm:text-sm ${
-                            checked
-                              ? "border-blue-400/35 bg-blue-500/10 text-blue-100"
-                              : "border-white/[0.08] bg-white/[0.025] text-kos-muted hover:border-white/[0.16] hover:text-white"
-                          }`}
+    <>
+      <PageTitle
+        title="Team wallets"
+        subtitle="Your team’s own wallets, ready to fill the empty spots in a finished raffle."
+        action={
+          data ? (
+            <button
+              type="button"
+              data-magnetic
+              aria-expanded={showImport}
+              onClick={() => setShowImport((value) => !value)}
+              className={`kos-focus min-h-11 ${showImport ? "kos-btn" : "kos-btn-primary"}`}
+            >
+              {showImport ? (
+                "Close"
+              ) : (
+                <>
+                  <IconPlus strokeWidth={2.25} /> Add wallets
+                </>
+              )}
+            </button>
+          ) : null
+        }
+      />
+      {error ? (
+        <Empty>{error.message}</Empty>
+      ) : (
+        <>
+          {data ? (
+            <Reveal open={adding} focus>
+              <div className="mb-10 grid gap-x-14 gap-y-6 border-t border-kos-border pb-2 pt-6 xl:grid-cols-2">
+                <div className="space-y-5">
+                  {data.viewer.canManageAll ? (
+                    <Field label="Whose wallets are they?">
+                      {(id) => (
+                        <select
+                          id={id}
+                          className="kos-input min-h-11"
+                          value={ownerId}
+                          onChange={(event) => setOwnerId(event.target.value)}
                         >
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4 accent-blue-500"
-                            checked={checked}
-                            onChange={() => toggleChain(chain)}
-                          />
-                          <span>{CHAIN_LABELS[chain]}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-kos-muted">
-                    Wallets without a CSV chain column are assigned to every
-                    selected chain. Each address must be valid on all of those
-                    chains; an explicit chain column overrides this selection
-                    for that row.
+                          {data.members.map((member) => (
+                            <option key={member.userId} value={member.userId}>
+                              {member.name}, {member.roleName}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </Field>
+                  ) : null}
+                  <Field
+                    label="Addresses"
+                    hint="One on each line. A CSV with a chain column works too: chain,wallet_address"
+                  >
+                    {(id) => (
+                      <textarea
+                        id={id}
+                        className="kos-input !min-h-40 font-mono"
+                        value={content}
+                        onChange={(event) => setContent(event.target.value)}
+                        placeholder="0x…"
+                      />
+                    )}
+                  </Field>
+                </div>
+                <div>
+                  <p className="mb-2 text-[15px] font-semibold">
+                    Which chains are they for?
+                  </p>
+                  <Choices
+                    label="Chains"
+                    options={CHAINS.map((chain) => ({
+                      value: chain,
+                      label: CHAIN_LABELS[chain] ?? chain,
+                    }))}
+                    selected={selectedChains}
+                    onToggle={(chain) => toggleChain(chain as WalletChain)}
+                  />
+                  <p className="mt-3 text-sm text-kos-muted">
+                    Every address has to work on all the chains you pick. A
+                    chain written in the file wins over this.
                   </p>
                   {!selectedChains.length ? (
-                    <p className="mt-1 text-xs text-amber-300">
-                      Select at least one chain.
+                    <p className="mt-1 text-sm text-kos-warn">
+                      Pick at least one chain.
                     </p>
                   ) : null}
-                </fieldset>
-              </div>
-              <label className="mt-3 block">
-                <span className="kos-label">Paste addresses or CSV</span>
-                <textarea
-                  className="kos-input !min-h-40 font-mono text-xs"
-                  value={content}
-                  onChange={(event) => setContent(event.target.value)}
-                  placeholder={
-                    "One address per line. Optional CSV: chain,wallet_address"
-                  }
-                />
-              </label>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".csv,.txt,text/csv,text/plain"
-                className="hidden"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void readFile(file);
-                }}
-              />
-              <div className="mt-3 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                <button
-                  type="button"
-                  className="kos-btn min-h-11 w-full justify-center sm:w-auto"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  Choose CSV/TXT
-                </button>
-                <button
-                  type="button"
-                  className="kos-btn-primary min-h-11 w-full justify-center sm:w-auto"
-                  disabled={
-                    !content.trim() ||
-                    !selectedChains.length ||
-                    busy === "import"
-                  }
-                  onClick={importWallets}
-                >
-                  {busy === "import" ? "Validating…" : "Validate & add"}
-                </button>
-              </div>
-              {importErrors.length ? (
-                <div className="mt-3 rounded-2xl border border-amber-400/20 bg-amber-500/[0.06] p-3 text-xs text-amber-100/80">
-                  {importErrors.slice(0, 5).map((item) => (
-                    <div key={`${item.row}-${item.error}`}>
-                      Row {item.row}: {item.error}
-                    </div>
-                  ))}
                 </div>
-              ) : null}
+                <div className="flex flex-wrap items-center gap-3 xl:col-span-2">
+                  <WorkButton
+                    busy={busy === "import"}
+                    busyLabel="Checking…"
+                    className="kos-btn-primary min-h-11"
+                    disabled={!content.trim() || !selectedChains.length}
+                    onClick={importWallets}
+                  >
+                    Check and add
+                  </WorkButton>
+                  <button
+                    type="button"
+                    className="kos-btn min-h-11"
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    Use a CSV or text file
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".csv,.txt,text/csv,text/plain"
+                    className="hidden"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void readFile(file);
+                    }}
+                  />
+                </div>
+                {importErrors.length ? (
+                  <ul className="text-[15px] text-kos-warn xl:col-span-2">
+                    {importErrors.slice(0, 5).map((item) => (
+                      <li key={`${item.row}-${item.error}`}>
+                        Row {item.row}: {item.error}
+                      </li>
+                    ))}
+                    {importErrors.length > 5 ? (
+                      <li>and {importErrors.length - 5} more</li>
+                    ) : null}
+                  </ul>
+                ) : null}
+              </div>
+            </Reveal>
+          ) : null}
+
+          <Figures
+            className="mb-0"
+            items={[
+              { label: "Wallets", value: data?.stats.total },
+              {
+                label: "Free to use",
+                value: data?.stats.available,
+                tone: "ok",
+              },
+              { label: "In a raffle", value: data?.stats.reserved },
+              { label: "Switched off", value: data?.stats.disabled },
+              { label: "Teammates", value: data?.stats.totalTeamMembers },
+            ]}
+          />
+
+          {data ? (
+            <div className="mb-9 border-b border-kos-border">
+              <button
+                type="button"
+                aria-expanded={ordering}
+                onClick={() => setOrdering(!ordering)}
+                className="kos-focus group flex min-h-14 w-full items-center gap-3 text-left text-[15px]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">
+                    {
+                      MODES.find((mode) => mode.value === data.pool.selectionMode)
+                        ?.line
+                    }
+                  </span>
+                  <span className="text-kos-muted"> when a raffle is filled</span>
+                </span>
+                <span className="shrink-0 font-medium text-kos-muted group-hover:text-kos-fg">
+                  {ordering
+                    ? "Close"
+                    : data.viewer.canManageAll
+                      ? "Change"
+                      : "See the order"}
+                </span>
+              </button>
+              <Reveal open={ordering}>
+                <SelectionSettings
+                  members={data.members}
+                  priorityIds={priorityIds}
+                  selectionMode={selectionMode}
+                  canManageAll={data.viewer.canManageAll}
+                  busy={busy === "priority"}
+                  onModeChange={setSelectionMode}
+                  onMove={movePriority}
+                  onSave={() => void savePriority()}
+                />
+              </Reveal>
             </div>
           ) : null}
 
-          <div className="relative mb-4">
-            <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-kos-muted" />
-            <input
-              className="kos-input pl-11"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search address, owner, chain, or status"
-              aria-label="Search team wallets"
-            />
-          </div>
-
-          {data.wallets.length === 0 ? (
-            <Empty>
-              {search
-                ? "No team wallets match your search."
-                : "No wallets yet. Add your first validated team wallet."}
-            </Empty>
-          ) : (
-            <>
-              <div className="space-y-3 lg:hidden">
+          <section ref={walletSectionRef} className="scroll-mt-24">
+            <SectionTitle
+              action={
+                <SearchField
+                  pageSearch
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Address, owner, chain or status"
+                  label="Search team wallets"
+                />
+              }
+            >
+              Wallets
+            </SectionTitle>
+            {!data ? (
+              <Loading label="Loading team wallets" rows={6} />
+            ) : data.wallets.length === 0 ? (
+              <Empty>
+                {search
+                  ? `No wallet matches “${search.trim()}”.`
+                  : "No wallets yet. Add a few and they can fill the empty spots in your raffles."}
+              </Empty>
+            ) : (
+              <ul className="divide-y divide-kos-border border-t border-kos-border">
                 {data.wallets.map((wallet) => (
-                  <WalletMobileCard
+                  <WalletEntry
                     key={wallet.id}
                     wallet={wallet}
                     orgSlug={slug}
+                    now={now}
                     expanded={expanded === wallet.id}
                     busy={busy === wallet.id}
                     onToggleHistory={() =>
@@ -486,137 +543,82 @@ export function TeamWalletPoolManager() {
                     onDelete={() => void deleteWallet(wallet)}
                   />
                 ))}
-              </div>
-              <div className="hidden lg:block">
-                <TableShell>
-                  <table className="kos-table">
-                    <thead>
-                      <tr>
-                        <th>Wallet Address</th>
-                        <th>Owner</th>
-                        <th>Chain</th>
-                        <th>Status</th>
-                        <th className="text-right">Times Used</th>
-                        <th>Last Used</th>
-                        <th>Created</th>
-                        <th className="text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.wallets.map((wallet) => (
-                        <WalletRows
-                          key={wallet.id}
-                          wallet={wallet}
-                          orgSlug={slug}
-                          expanded={expanded === wallet.id}
-                          busy={busy === wallet.id}
-                          onToggleHistory={() =>
-                            setExpanded((value) =>
-                              value === wallet.id ? null : wallet.id,
-                            )
-                          }
-                          onChangeStatus={() => void changeStatus(wallet)}
-                          onDelete={() => void deleteWallet(wallet)}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </TableShell>
-              </div>
-            </>
-          )}
-          {data.pagination.totalPages > 1 ? (
-            <div className="mt-4 flex flex-col gap-3 text-sm text-kos-muted sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                {data.pagination.total} wallets · Page {data.pagination.page} of{" "}
-                {data.pagination.totalPages}
-              </span>
-              <div className="grid grid-cols-2 gap-2 sm:flex">
+              </ul>
+            )}
+            {data && data.pagination.totalPages > 1 ? (
+              <div className="mt-4 flex flex-wrap items-center gap-3 text-[15px] text-kos-muted">
                 <button
-                  className="kos-btn min-h-11 justify-center"
+                  type="button"
+                  className="kos-btn min-h-11"
                   disabled={page <= 1}
                   onClick={() => goToPage(page - 1)}
                 >
                   Previous
                 </button>
                 <button
-                  className="kos-btn min-h-11 justify-center"
+                  type="button"
+                  className="kos-btn min-h-11"
                   disabled={page >= data.pagination.totalPages}
                   onClick={() => goToPage(page + 1)}
                 >
                   Next
                 </button>
+                <span>
+                  Page {data.pagination.page} of {data.pagination.totalPages},{" "}
+                  {plural(data.pagination.total, "wallet")}
+                </span>
               </div>
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </section>
 
-        <div className="space-y-4">
-          <div className="kos-card p-4">
-            <SectionTitle>Pool activity</SectionTitle>
-            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3">
-              <div className="text-xs text-kos-muted">
-                Most active team member
-              </div>
-              <div className="mt-1 font-medium">
-                {data.stats.mostActiveTeamMember?.name ?? "No usage yet"}
-              </div>
+          {data && data.stats.mostUsedWallets.length > 0 ? (
+            <section className="mt-12">
+              <SectionTitle>Used most</SectionTitle>
               {data.stats.mostActiveTeamMember ? (
-                <div className="text-xs text-kos-muted">
-                  {data.stats.mostActiveTeamMember.timesUsed} reservations
-                </div>
+                <p className="-mt-1 mb-3 text-[15px] text-kos-muted">
+                  {data.stats.mostActiveTeamMember.name} has helped most,{" "}
+                  {plural(
+                    data.stats.mostActiveTeamMember.timesUsed,
+                    "time",
+                  )}{" "}
+                  so far.
+                </p>
               ) : null}
-            </div>
-            <div className="mt-3 space-y-2">
-              <div className="text-xs text-kos-muted">Most used wallets</div>
-              {data.stats.mostUsedWallets.length ? (
-                data.stats.mostUsedWallets.map((wallet) => (
-                  <div
+              <ol className="divide-y divide-kos-border border-t border-kos-border">
+                {data.stats.mostUsedWallets.map((wallet) => (
+                  <li
                     key={wallet.id}
-                    className="flex items-center justify-between gap-3 text-xs"
+                    className="flex min-h-12 items-center gap-4 py-2 text-[15px]"
                   >
-                    <div className="min-w-0">
-                      <div className="truncate font-mono">
-                        {shortAddress(wallet.address)}
-                      </div>
-                      <div className="truncate text-kos-muted">
-                        {wallet.ownerName}
-                      </div>
-                    </div>
-                    <span className="kos-badge">{wallet.timesUsed}×</span>
-                  </div>
-                ))
-              ) : (
-                <div className="text-sm text-kos-muted">No usage yet.</div>
-              )}
-            </div>
-          </div>
+                    <span className="min-w-0 flex-1 truncate font-mono text-sm">
+                      {shortAddress(wallet.address)}
+                    </span>
+                    <span className="min-w-0 truncate text-kos-muted">
+                      {wallet.ownerName}
+                    </span>
+                    <span className="w-16 shrink-0 text-right font-medium tabular-nums">
+                      {plural(wallet.timesUsed, "time")}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+        </>
+      )}
 
-          <div className="kos-card hidden p-4 lg:block">
-            <SectionTitle>Selection settings</SectionTitle>
-            <SelectionSettings
-              members={data.members}
-              priorityIds={priorityIds}
-              selectionMode={selectionMode}
-              canManageAll={data.viewer.canManageAll}
-              busy={busy === "priority"}
-              onModeChange={setSelectionMode}
-              onMove={movePriority}
-              onSave={() => void savePriority()}
-            />
-          </div>
-        </div>
-      </div>
-
-      {notice ? (
-        <div
-          role="status"
-          className="fixed bottom-5 left-1/2 z-[140] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-2xl border border-white/[0.10] bg-[#181818]/95 p-3.5 text-sm text-white shadow-2xl shadow-black/60 backdrop-blur-2xl"
-        >
-          {notice}
-        </div>
-      ) : null}
-    </div>
+      {notice
+        ? createPortal(
+            <p
+              role="status"
+              className="kos-pop fixed inset-x-4 bottom-5 z-[140] mx-auto w-fit max-w-md rounded-2xl border border-kos-border bg-kos-card px-4 py-3 text-[15px]"
+            >
+              {notice}
+            </p>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }
 
@@ -642,321 +644,225 @@ function SelectionSettings({
   const memberById = new Map(members.map((member) => [member.userId, member]));
 
   return (
-    <>
-      <label>
-        <span className="kos-label">Default mode</span>
-        <select
-          className="kos-input"
-          value={selectionMode}
-          disabled={!canManageAll}
-          onChange={(event) =>
-            onModeChange(event.target.value as SelectionMode)
-          }
-        >
-          {MODES.map((mode) => (
-            <option key={mode.value} value={mode.value}>
-              {mode.label}
-            </option>
-          ))}
-        </select>
-        <p className="mt-1 text-xs text-kos-muted">
+    <div className="grid gap-x-14 gap-y-6 pb-7 pt-2 lg:grid-cols-2">
+      <div>
+        {canManageAll ? (
+          <Segmented
+            value={selectionMode}
+            onChange={onModeChange}
+            options={MODES.map((mode) => ({
+              key: mode.value,
+              label: mode.label,
+            }))}
+          />
+        ) : null}
+        <p className="mt-3 max-w-md text-[15px] text-kos-muted">
           {MODES.find((mode) => mode.value === selectionMode)?.hint}
         </p>
-      </label>
-      <div className="mt-4">
-        <div className="kos-label">Member priority</div>
-        <div className="max-h-[22rem] space-y-2 overflow-y-auto pr-1">
-          {priorityIds.map((userId, index) => {
-            const member = memberById.get(userId);
-            if (!member) return null;
-            return (
-              <div
-                key={userId}
-                className="flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-2.5"
-              >
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-xs text-kos-muted">
-                  {index + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">
-                    {member.name}
-                  </div>
-                  <div className="text-[11px] text-kos-muted">
-                    {member.roleName}
-                  </div>
-                </div>
-                {canManageAll ? (
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      aria-label={`Move ${member.name} up`}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
-                      disabled={index === 0}
-                      onClick={() => onMove(index, -1)}
-                    >
-                      <IconArrowUp width={15} height={15} />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Move ${member.name} down`}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl text-kos-muted hover:bg-white/[0.06] hover:text-white disabled:opacity-30"
-                      disabled={index === priorityIds.length - 1}
-                      onClick={() => onMove(index, 1)}
-                    >
-                      <IconArrowDown width={15} height={15} />
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        {canManageAll ? (
+          <WorkButton
+            busy={busy}
+            busyLabel="Saving…"
+            className="kos-btn-primary mt-5 min-h-11"
+            onClick={onSave}
+          >
+            Save
+          </WorkButton>
+        ) : (
+          <p className="mt-3 text-sm text-kos-muted">
+            Only admins can change the order.
+          </p>
+        )}
       </div>
-      {canManageAll ? (
-        <button
-          type="button"
-          className="kos-btn-primary mt-4 w-full"
-          disabled={busy}
-          onClick={onSave}
-        >
-          {busy ? "Saving…" : "Save settings"}
-        </button>
-      ) : (
-        <p className="mt-4 text-xs leading-5 text-kos-muted">
-          Admins arrange priority. Round Robin remains the default fill mode.
-        </p>
-      )}
-    </>
+      <ol className="max-h-96 divide-y divide-kos-border overflow-y-auto overscroll-contain border-t border-kos-border lg:border-t-0">
+        {priorityIds.map((userId, index) => {
+          const member = memberById.get(userId);
+          if (!member) return null;
+          return (
+            <motion.li
+              key={userId}
+              layout="position"
+              transition={{ duration: 0.28, ease: [0.2, 0.85, 0.2, 1] }}
+              className="flex min-h-14 items-center gap-3.5"
+            >
+              <span className="w-5 text-right text-[15px] tabular-nums text-kos-muted">
+                {index + 1}
+              </span>
+              <Face
+                name={member.name}
+                src={member.avatarUrl}
+                className="h-9 w-9"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium leading-tight">
+                  {member.name}
+                </span>
+                <span className="block text-sm text-kos-muted">
+                  {member.roleName}
+                </span>
+              </span>
+              {canManageAll ? (
+                <span className="flex shrink-0">
+                  <button
+                    type="button"
+                    aria-label={`Move ${member.name} up`}
+                    className="kos-focus flex h-11 w-11 items-center justify-center rounded-xl text-kos-muted hover:bg-white/10 hover:text-kos-fg disabled:opacity-30"
+                    disabled={index === 0}
+                    onClick={() => onMove(index, -1)}
+                  >
+                    <IconArrowUp width={17} height={17} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${member.name} down`}
+                    className="kos-focus flex h-11 w-11 items-center justify-center rounded-xl text-kos-muted hover:bg-white/10 hover:text-kos-fg disabled:opacity-30"
+                    disabled={index === priorityIds.length - 1}
+                    onClick={() => onMove(index, 1)}
+                  >
+                    <IconArrowDown width={17} height={17} />
+                  </button>
+                </span>
+              ) : null}
+            </motion.li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
-type WalletDisplayProps = {
+const STATUS_WORDS = {
+  AVAILABLE: "Free",
+  RESERVED: "In a raffle",
+  DISABLED: "Off",
+};
+
+function WalletEntry({
+  wallet,
+  orgSlug,
+  now,
+  expanded,
+  busy,
+  onToggleHistory,
+  onChangeStatus,
+  onDelete,
+}: {
   wallet: TeamWallet;
   orgSlug: string;
+  now: number | null;
   expanded: boolean;
   busy: boolean;
   onToggleHistory: () => void;
   onChangeStatus: () => void;
   onDelete: () => void;
-};
-
-function WalletMobileCard({
-  wallet,
-  orgSlug,
-  expanded,
-  busy,
-  onToggleHistory,
-  onChangeStatus,
-  onDelete,
-}: WalletDisplayProps) {
-  const actionsDisabled = busy || wallet.status === "RESERVED";
-
-  return (
-    <article className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3.5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <button
-            type="button"
-            className="block max-w-full truncate font-mono text-sm font-medium hover:text-blue-300"
-            title="Copy wallet address"
-            aria-label={`Copy wallet ${wallet.address}`}
-            onClick={() => void navigator.clipboard.writeText(wallet.address)}
-          >
-            {shortAddress(wallet.address)}
-          </button>
-          <div className="mt-1 truncate text-xs text-kos-muted">
-            {wallet.ownerName}
-          </div>
-        </div>
-        <div className="shrink-0">
-          <StatusBadge status={wallet.status} />
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {wallet.chains.map((chain) => (
-          <span
-            key={chain}
-            className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-2 py-1 text-[11px] text-kos-muted"
-          >
-            {CHAIN_LABELS[chain] ?? chain}
-          </span>
-        ))}
-      </div>
-
-      <dl className="mt-3 grid grid-cols-2 gap-2 border-y border-white/[0.07] py-3 text-xs">
-        <div>
-          <dt className="text-kos-muted">Times used</dt>
-          <dd className="mt-0.5 font-medium text-white">{wallet.timesUsed}</dd>
-        </div>
-        <div>
-          <dt className="text-kos-muted">Last used</dt>
-          <dd className="mt-0.5 truncate text-white">
-            {fmtDate(wallet.lastUsedAt)}
-          </dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-kos-muted">Added</dt>
-          <dd className="mt-0.5 text-white">{fmtDate(wallet.createdAt)}</dd>
-        </div>
-      </dl>
-
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          className="kos-btn min-h-10 justify-center px-2 text-xs"
-          aria-expanded={expanded}
-          onClick={onToggleHistory}
-        >
-          {expanded ? "Hide" : "History"}
-        </button>
-        <button
-          type="button"
-          className="kos-btn min-h-10 justify-center px-2 text-xs"
-          disabled={actionsDisabled}
-          onClick={onChangeStatus}
-        >
-          {wallet.status === "DISABLED" ? "Enable" : "Disable"}
-        </button>
-        <button
-          type="button"
-          className="min-h-10 rounded-xl px-2 text-xs text-kos-muted hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40"
-          disabled={actionsDisabled}
-          onClick={onDelete}
-        >
-          Delete
-        </button>
-      </div>
-
-      {expanded ? (
-        <div className="mt-3">
-          <WalletHistoryPanel wallet={wallet} orgSlug={orgSlug} />
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
-function WalletRows({
-  wallet,
-  orgSlug,
-  expanded,
-  busy,
-  onToggleHistory,
-  onChangeStatus,
-  onDelete,
-}: WalletDisplayProps) {
-  return (
-    <>
-      <tr>
-        <td>
-          <button
-            type="button"
-            className="font-mono text-xs hover:text-blue-300"
-            title="Copy wallet address"
-            onClick={() => void navigator.clipboard.writeText(wallet.address)}
-          >
-            {shortAddress(wallet.address)}
-          </button>
-        </td>
-        <td>{wallet.ownerName}</td>
-        <td>
-          <div className="flex max-w-56 flex-wrap gap-1">
-            {wallet.chains.map((chain) => (
-              <span
-                key={chain}
-                className="rounded-lg border border-white/[0.08] bg-white/[0.035] px-2 py-1 text-[11px] text-kos-muted"
-              >
-                {CHAIN_LABELS[chain] ?? chain}
-              </span>
-            ))}
-          </div>
-        </td>
-        <td>
-          <StatusBadge status={wallet.status} />
-        </td>
-        <td className="text-right font-medium">{wallet.timesUsed}</td>
-        <td className="whitespace-nowrap text-kos-muted">
-          {fmtDate(wallet.lastUsedAt)}
-        </td>
-        <td className="whitespace-nowrap text-kos-muted">
-          {fmtDate(wallet.createdAt)}
-        </td>
-        <td>
-          <div className="flex justify-end gap-1">
-            <button
-              className="kos-btn px-2.5 py-1.5 text-xs"
-              onClick={onToggleHistory}
-            >
-              History
-            </button>
-            <button
-              className="kos-btn px-2.5 py-1.5 text-xs"
-              disabled={busy || wallet.status === "RESERVED"}
-              onClick={onChangeStatus}
-            >
-              {wallet.status === "DISABLED" ? "Enable" : "Disable"}
-            </button>
-            <button
-              className="rounded-xl px-2.5 py-1.5 text-xs text-kos-muted hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40"
-              disabled={busy || wallet.status === "RESERVED"}
-              onClick={onDelete}
-            >
-              Delete
-            </button>
-          </div>
-        </td>
-      </tr>
-      {expanded ? (
-        <tr>
-          <td colSpan={8} className="!bg-black/10">
-            <WalletHistoryPanel wallet={wallet} orgSlug={orgSlug} />
-          </td>
-        </tr>
-      ) : null}
-    </>
-  );
-}
-
-function WalletHistoryPanel({
-  wallet,
-  orgSlug,
-}: {
-  wallet: TeamWallet;
-  orgSlug: string;
 }) {
+  const chains = wallet.chains.map((chain) => CHAIN_LABELS[chain] ?? chain);
+  const locked = busy || wallet.status === "RESERVED";
+  const used =
+    wallet.timesUsed === 0
+      ? "Not used yet"
+      : `Used ${plural(wallet.timesUsed, "time")}${wallet.lastUsedAt && now !== null ? `, last ${ago(wallet.lastUsedAt, now)}` : ""}`;
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-black/10 p-3">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-kos-muted">
-        Usage history
+    <li className={busy ? "opacity-60" : ""}>
+      <div className="flex items-center gap-3.5 py-2.5">
+        <Face
+          name={wallet.ownerName}
+          className={`h-11 w-11 ${wallet.status === "DISABLED" ? "opacity-50 grayscale" : ""}`}
+        />
+        <div className="min-w-0 flex-1">
+          <CopyText
+            text={wallet.address}
+            label={`Copy wallet ${wallet.address}`}
+            className="max-w-full font-mono text-[15px] font-medium max-sm:-my-2 max-sm:min-h-11 underline-offset-4 hover:underline"
+          >
+            <span className="block truncate">
+              {shortAddress(wallet.address)}
+            </span>
+          </CopyText>
+          <p
+            className="truncate text-sm text-kos-muted"
+            title={chains.join(", ")}
+          >
+            {wallet.ownerName}, {chains.slice(0, 2).join(" and ")}
+            {chains.length > 2 ? ` and ${chains.length - 2} more` : ""}
+          </p>
+          <p className="truncate text-sm text-kos-muted md:hidden">{used}</p>
+        </div>
+        <p className="hidden w-52 shrink-0 text-sm text-kos-muted md:block">
+          {used}
+          <span className="block">Added {fmtDay(wallet.createdAt)}</span>
+        </p>
+        <span className="hidden w-28 shrink-0 sm:block">
+          <StatusBadge
+            status={wallet.status}
+            word={STATUS_WORDS[wallet.status]}
+          />
+        </span>
+        <span
+          aria-label={STATUS_WORDS[wallet.status]}
+          role="img"
+          className={`h-2 w-2 shrink-0 rounded-full sm:hidden ${wallet.status === "AVAILABLE" ? "bg-kos-ok" : wallet.status === "RESERVED" ? "bg-kos-warn" : "bg-kos-muted/60"}`}
+        />
+        <RowMenu
+          label={`Actions for the wallet ${shortAddress(wallet.address)}`}
+          items={[
+            {
+              label: expanded ? "Hide its raffles" : "See its raffles",
+              onSelect: onToggleHistory,
+            },
+            {
+              label: wallet.status === "DISABLED" ? "Switch on" : "Switch off",
+              disabled: locked,
+              onSelect: onChangeStatus,
+            },
+            {
+              label: "Delete",
+              danger: true,
+              disabled: locked,
+              onSelect: onDelete,
+            },
+          ]}
+        />
       </div>
-      {wallet.history.length ? (
-        <div className="space-y-2">
-          {wallet.history.map((usage) => (
-            <div
-              key={usage.id}
-              className="flex flex-col gap-1 rounded-xl border border-white/[0.07] p-2.5 text-xs sm:flex-row sm:items-center"
-            >
-              <Link
-                href={`/${orgSlug}/raffles/${usage.raffleId}`}
-                className="font-medium hover:text-blue-300"
-              >
-                #{usage.raffleId} · {usage.project}
-              </Link>
-              <span className="text-kos-muted">{usage.raffleTitle}</span>
-              <span className="sm:ml-auto">{fmtDate(usage.reservedAt)}</span>
-              <StatusBadge status={usage.status} />
-            </div>
-          ))}
+      <Reveal open={expanded}>
+        <div className="pb-4 pl-[3.625rem]">
+          {wallet.history.length ? (
+            <ul className="space-y-1">
+              {wallet.history.map((usage) => (
+                <li
+                  key={usage.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[15px]"
+                >
+                  <Link
+                    href={`/${orgSlug}/raffles/${usage.raffleId}`}
+                    className="kos-focus inline-flex min-h-11 items-center rounded font-medium underline-offset-4 hover:underline"
+                  >
+                    {usage.project}
+                  </Link>
+                  <span className="text-sm text-kos-muted">
+                    {usage.raffleTitle}, {fmtDate(usage.reservedAt)}
+                  </span>
+                  <StatusBadge status={usage.status} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[15px] text-kos-muted">
+              This wallet hasn’t been in a raffle yet.
+            </p>
+          )}
         </div>
-      ) : (
-        <div className="text-sm text-kos-muted">
-          This wallet has not been used in a raffle.
-        </div>
-      )}
-    </div>
+      </Reveal>
+    </li>
   );
 }
+
+const fmtDay = (value: string) =>
+  new Date(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 
 function shortAddress(address: string): string {
   return address.length > 18

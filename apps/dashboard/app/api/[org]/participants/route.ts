@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
         enteredAt: true,
         flagged: true,
         flagReason: true,
-        raffle: { select: { id: true, projectName: true } },
+        raffle: { select: { id: true, projectName: true, bannerUrl: true } },
       },
     });
 
@@ -40,6 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
         flagReason: r.flagReason,
         raffleId: r.raffle.id,
         project: r.raffle.projectName,
+        bannerUrl: r.raffle.bannerUrl,
       })),
     });
   } catch (err) {

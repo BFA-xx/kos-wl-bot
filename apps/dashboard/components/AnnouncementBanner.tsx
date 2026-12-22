@@ -10,10 +10,9 @@ export interface BannerItem {
   level: string;
 }
 
-const STYLES: Record<string, string> = {
-  INFO: "border-kos-border bg-kos-panel/70 text-kos-fg",
-  WARNING: "border-amber-400/30 bg-amber-400/10 text-amber-300",
-  CRITICAL: "border-red-500/30 bg-red-500/10 text-red-300",
+const TITLE: Record<string, string> = {
+  WARNING: "text-kos-warn",
+  CRITICAL: "text-kos-bad",
 };
 
 const KEY = "kos-dismissed-announcements";
@@ -43,22 +42,21 @@ export function AnnouncementBanner({ items }: { items: BannerItem[] }) {
   if (visible.length === 0) return null;
 
   return (
-    <div className="mb-4 space-y-2">
+    <div className="mb-7 space-y-2">
       {visible.map((a) => (
         <div
           key={a.id}
-          className={`flex items-start gap-3 rounded-xl border px-4 py-3 backdrop-blur-xl ${
-            STYLES[a.level] ?? STYLES.INFO
-          }`}
+          className="flex items-start gap-3 rounded-2xl bg-kos-card py-2 pl-4 pr-2 text-[15px]"
         >
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold">{a.title}</div>
-            <div className="text-sm opacity-90">{a.body}</div>
+          <div className="min-w-0 flex-1 py-2">
+            <p className={`font-semibold ${TITLE[a.level] ?? ""}`}>{a.title}</p>
+            <p className="text-kos-muted">{a.body}</p>
           </div>
           <button
+            type="button"
             onClick={() => dismiss(a.id)}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg opacity-70 hover:bg-black/10 hover:opacity-100"
-            aria-label="Dismiss"
+            className="kos-focus flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-kos-muted transition-colors hover:bg-white/10 hover:text-kos-fg"
+            aria-label={`Hide “${a.title}”`}
           >
             <IconClose />
           </button>

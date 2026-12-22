@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       );
     }
     if (!(await slugAvailable(slug))) {
-      return NextResponse.json({ error: "That handle is taken." }, { status: 409 });
+      return NextResponse.json({ error: "That web address is taken. Try another one." }, { status: 409 });
     }
 
     const org = await createOrganizationWithDefaults({

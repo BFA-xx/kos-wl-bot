@@ -123,11 +123,7 @@ describe("Team Wallet Pool imports", () => {
 
     expect(parsed.errors).toEqual([]);
     expect(parsed.rows).toHaveLength(1);
-    expect(parsed.rows[0]?.chains).toEqual([
-      "ETHEREUM",
-      "BASE",
-      "ROBINHOOD",
-    ]);
+    expect(parsed.rows[0]?.chains).toEqual(["ETHEREUM", "BASE", "ROBINHOOD"]);
   });
 
   it("requires a wallet to validate on every selected chain", () => {

@@ -18,7 +18,9 @@ export default async function OrgLayout({
   } catch (err) {
     if (err instanceof AccessError) {
       if (err.status === 401) {
-        redirect(`/login?next=${encodeURIComponent(`/${params.org}/dashboard`)}`);
+        redirect(
+          `/login?next=${encodeURIComponent(`/${params.org}/dashboard`)}`,
+        );
       }
       if (err.status === 404) notFound();
       redirect("/"); // 403 — bounce to their own orgs
@@ -31,21 +33,21 @@ export default async function OrgLayout({
   // Suspended by a KOS super-admin — show a notice instead of the dashboard.
   if (org.suspendedAt) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-5 text-center">
-        <div className="max-w-sm rounded-2xl border border-kos-border bg-kos-panel/60 p-8 backdrop-blur-xl">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-400/10 text-amber-400">
-            !
-          </div>
-          <h1 className="mt-4 text-lg font-semibold">{org.name} is paused</h1>
-          <p className="mt-2 text-sm text-kos-muted">
-            This organization has been suspended by KOS. Reach out to support if
-            you think this is a mistake.
-          </p>
-          <a href="mailto:Theonlyrealoutis@gmail.com" className="kos-btn mt-5 inline-block">
-            Contact support
-          </a>
-        </div>
-      </div>
+      <main className="flex min-h-dvh flex-col items-start justify-center px-6 sm:px-14 lg:px-24">
+        <h1 className="max-w-4xl text-[clamp(2.75rem,8vw,6.5rem)] font-semibold leading-[0.92] tracking-[-0.06em]">
+          {org.name} is paused
+        </h1>
+        <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-kos-muted">
+          KOS has paused this team, so its pages are closed for now. If you
+          think that’s a mistake, write to us.
+        </p>
+        <a
+          href="mailto:Theonlyrealoutis@gmail.com"
+          className="kos-btn-primary mt-8 min-h-11"
+        >
+          Write to support
+        </a>
+      </main>
     );
   }
 
@@ -79,7 +81,10 @@ export default async function OrgLayout({
 
   // Active announcements: platform-wide (null) or targeted at this org.
   const announcements = await prisma.announcement.findMany({
-    where: { active: true, OR: [{ organizationId: null }, { organizationId: org.id }] },
+    where: {
+      active: true,
+      OR: [{ organizationId: null }, { organizationId: org.id }],
+    },
     orderBy: { createdAt: "desc" },
     take: 5,
     select: { id: true, title: true, body: true, level: true },

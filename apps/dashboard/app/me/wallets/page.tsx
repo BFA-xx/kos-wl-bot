@@ -13,8 +13,8 @@ export default async function MeWalletsPage() {
   return (
     <>
       <PageTitle
-        title="My wallets"
-        subtitle="Payout addresses used when you win — manage them here or with /wallet in Discord."
+        title="Wallets"
+        subtitle="Where your wins are sent. The same ones work in Discord."
       />
       <WalletsEditor />
     </>

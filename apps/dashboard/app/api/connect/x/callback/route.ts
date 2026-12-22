@@ -21,10 +21,10 @@ export async function GET(req: NextRequest) {
   if (telegramIdentityId) return telegramCallback(req, telegramIdentityId);
 
   const fail = (reason: string) =>
-    NextResponse.redirect(new URL(`/me?x=${encodeURIComponent(reason)}`, req.url));
+    NextResponse.redirect(new URL(`/me/profile?x=${encodeURIComponent(reason)}`, req.url));
 
   const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login?next=/me", req.url));
+  if (!user) return NextResponse.redirect(new URL("/login?next=/me/profile", req.url));
 
   const url = req.nextUrl;
   const code = url.searchParams.get("code");
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
     update: fields,
   });
 
-  const res = NextResponse.redirect(new URL("/me?x=linked", req.url));
+  const res = NextResponse.redirect(new URL("/me/profile?x=linked", req.url));
   res.cookies.set("kos_x_state", "", { path: "/", maxAge: 0 });
   res.cookies.set("kos_x_verifier", "", { path: "/", maxAge: 0 });
   return res;

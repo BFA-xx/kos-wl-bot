@@ -2,11 +2,19 @@
 
 import useSWR from "swr";
 import Link from "next/link";
+import { useDeferredValue, useState } from "react";
 import { useParams } from "next/navigation";
-import { PageTitle, Empty, StatusBadge } from "@/components/ui";
+import { IconCheck } from "@/components/icons";
+import { Empty, PageTitle } from "@/components/ui";
 import { useCan } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
-import { fmtDate } from "@/lib/format";
+import { ago, plural } from "@/lib/format";
+import { Loading } from "@/components/live/Handoff";
+import { RowMenu } from "@/components/live/RowMenu";
+import { SearchField } from "@/components/live/SearchField";
+import { useMore } from "@/components/live/useMore";
+import { RaffleArt } from "@/components/member/RaffleArt";
+import { useNow } from "@/components/member/useMemberRaffles";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -14,6 +22,7 @@ interface Report {
   id: number;
   projectName: string;
   title: string;
+  bannerUrl: string | null;
   spots: number;
   entryCount: number;
   winners: number;
@@ -27,71 +36,124 @@ export default function ReportsPage() {
   const { org } = useParams<{ org: string }>();
   const canExport = useCan(PERMISSIONS.REPORT_EXPORT);
   const canExportWallets = useCan(PERMISSIONS.WALLET_EXPORT);
-  const { data } = useSWR<{ reports: Report[]; error?: string }>(`/api/${org}/reports`, fetcher);
-
-  if (data?.error) {
-    return (
-      <>
-        <PageTitle title="Reports" subtitle="Verifiable proof for completed raffles." />
-        <Empty>You don't have permission to view reports.</Empty>
-      </>
-    );
-  }
+  const [query, setQuery] = useState("");
+  const words = useDeferredValue(query.trim().toLowerCase());
+  const now = useNow(60_000);
+  const { data } = useSWR<{ reports: Report[]; error?: string }>(
+    `/api/${org}/reports`,
+    fetcher,
+  );
   const reports = data?.reports ?? [];
+  const found = words
+    ? reports.filter((report) =>
+        `${report.projectName} ${report.title} #${report.id}`
+          .toLowerCase()
+          .includes(words),
+      )
+    : reports;
+  const { shown, more } = useMore(found, 15, words);
 
   return (
     <>
-      <PageTitle title="Reports" subtitle="Verifiable proof for completed raffles." />
+      <PageTitle
+        title="Reports"
+        subtitle="Every finished raffle, with its winners and the proof of how they were drawn."
+        action={
+          reports.length > 5 ? (
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              label="Search reports"
+              placeholder="Project, title or number"
+            />
+          ) : null
+        }
+      />
 
-      {!data ? (
-        <Empty>Loading…</Empty>
-      ) : reports.length === 0 ? (
-        <Empty>No completed raffles yet.</Empty>
+      {data?.error ? (
+        <Empty>You don’t have permission to see reports.</Empty>
+      ) : !data ? (
+        <Loading label="Loading reports" art />
+      ) : found.length === 0 ? (
+        <Empty>
+          {words
+            ? `Nothing here matches “${query.trim()}”.`
+            : "No raffle has finished yet. Its report shows up here when it does."}
+        </Empty>
       ) : (
-        <div className="space-y-3">
-          {reports.map((r) => (
-            <div key={r.id} className="kos-card p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Link href={`/${org}/raffles/${r.id}`} className="text-xs text-kos-muted hover:text-kos-fg">
-                      #{r.id}
-                    </Link>
-                    <StatusBadge status="ENDED" />
-                    {r.verified ? (
-                      <span className="kos-badge border-emerald-400/30 text-emerald-500 dark:text-emerald-300/90">
-                        verifiable
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-1 font-medium">{r.projectName}</div>
-                  <div className="text-sm text-kos-muted">{r.title}</div>
-                  <div className="mt-1 text-xs text-kos-muted">
-                    {r.winners} winners · {r.entryCount} entries · {r.spots} spots ·{" "}
-                    {r.endedAt ? fmtDate(r.endedAt) : "—"}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {canExportWallets ? (
-                    <a className="kos-btn" href={`/api/${org}/raffles/${r.id}/export-xlsx?mode=addresses`}>
-                      Addresses
-                    </a>
-                  ) : null}
-                  {canExport ? (
-                    <a className="kos-btn" href={`/api/${org}/raffles/${r.id}/export?type=winners`}>
-                      Winners CSV
-                    </a>
-                  ) : null}
-                  {r.messageLink ? (
-                    <a className="kos-btn" href={r.messageLink} target="_blank" rel="noreferrer">
-                      Discord proof ↗
-                    </a>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <>
+          <ul className="divide-y divide-kos-border border-t border-kos-border">
+            {shown.map((report) => (
+              <li key={report.id} className="flex items-center gap-3 py-3">
+                <Link
+                  href={`/${org}/raffles/${report.id}`}
+                  className="kos-focus group flex min-w-0 flex-1 items-center gap-4 rounded-xl"
+                >
+                  <RaffleArt
+                    src={report.bannerUrl}
+                    name={report.projectName}
+                    className="kos-cut h-16 w-16 shrink-0 transition-transform duration-300 [--cut:12px] group-hover:-rotate-3 group-hover:scale-105"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-lg font-semibold leading-tight tracking-[-0.02em] underline-offset-4 group-hover:underline">
+                      {report.projectName}
+                    </span>
+                    <span className="mt-0.5 block truncate text-sm text-kos-muted">
+                      {report.title}
+                      {report.endedAt && now !== null
+                        ? `, ended ${ago(report.endedAt, now)}`
+                        : ""}
+                    </span>
+                    <span className="mt-0.5 block text-sm">
+                      {plural(report.winners, "winner")} from{" "}
+                      {plural(report.entryCount, "entry", "entries")}
+                    </span>
+                  </span>
+                </Link>
+                {report.verified ? (
+                  <span
+                    className="hidden items-center gap-1.5 text-sm font-medium text-kos-ok md:inline-flex"
+                    title="The random draw was locked in before the winners were picked, so anyone can check it"
+                  >
+                    <IconCheck width={16} height={16} strokeWidth={2.5} /> Draw
+                    can be checked
+                  </span>
+                ) : null}
+                {report.messageLink ? (
+                  <a
+                    className="kos-btn hidden min-h-11 sm:inline-flex"
+                    href={report.messageLink}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Proof in Discord
+                  </a>
+                ) : null}
+                <RowMenu
+                  label={`Files for ${report.projectName}`}
+                  items={[
+                    canExport && {
+                      label: "Winners (CSV)",
+                      href: `/api/${org}/raffles/${report.id}/export?type=winners`,
+                      download: true,
+                    },
+                    canExportWallets && {
+                      label: "Addresses (Excel)",
+                      href: `/api/${org}/raffles/${report.id}/export-xlsx?mode=addresses`,
+                      download: true,
+                    },
+                    Boolean(report.messageLink) && {
+                      label: "Proof in Discord",
+                      href: report.messageLink!,
+                      download: true,
+                    },
+                  ]}
+                />
+              </li>
+            ))}
+          </ul>
+          {more}
+        </>
       )}
     </>
   );

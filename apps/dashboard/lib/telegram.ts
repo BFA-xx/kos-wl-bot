@@ -80,19 +80,28 @@ export async function verifyTelegramCommunity(chatId: string): Promise<{
   reason?: string;
 }> {
   const { botToken } = telegramConfig();
-  if (!botToken) return { ok: false, reason: "telegram_not_configured" };
+  if (!botToken)
+    return { ok: false, reason: "Telegram isn’t set up on KOS yet." };
   const me = await callTelegramApi<{ id: number; username?: string }>(
     botToken,
     "getMe",
   );
   if (!me.ok || !me.result)
-    return { ok: false, reason: "telegram_unavailable" };
+    return {
+      ok: false,
+      reason: "Telegram isn’t answering. Try again in a minute.",
+    };
   const chat = await callTelegramApi<{ title?: string; type?: string }>(
     botToken,
     "getChat",
     { chat_id: chatId },
   );
-  if (!chat.ok || !chat.result) return { ok: false, reason: "chat_not_found" };
+  if (!chat.ok || !chat.result)
+    return {
+      ok: false,
+      reason:
+        "KOS can’t find that group. Check the chat ID, and that the KOS bot is in it.",
+    };
   const membership = await getTelegramChatMember(
     botToken,
     chatId,
@@ -103,7 +112,10 @@ export async function verifyTelegramCommunity(chatId: string): Promise<{
     !membership.result ||
     !isTelegramAdmin(membership.result)
   ) {
-    return { ok: false, reason: "bot_must_be_admin" };
+    return {
+      ok: false,
+      reason: "Make the KOS bot an admin in that group, then try again.",
+    };
   }
   return { ok: true, name: chat.result.title?.trim() || chatId };
 }

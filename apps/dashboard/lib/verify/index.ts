@@ -51,7 +51,7 @@ export const TASK_TYPE_LABELS: Record<TaskType, string> = {
   DISCORD_JOIN: "Join a Discord server",
   DISCORD_ROLE: "Hold a Discord role",
   VISIT_LINK: "Visit a link",
-  MANUAL: "Manual review",
+  MANUAL: "Checked by the team",
 };
 
 /** The link a task points the user at (for the task card's action button). */

@@ -1,69 +1,92 @@
 import type { ReactNode } from "react";
-import { statusClasses } from "@/lib/format";
-import { IconArrowUp, IconArrowDown } from "./icons";
+import { statusTone, statusWord } from "@/lib/format";
+import { Bone } from "./live/Handoff";
+import { Rolling } from "./live/Rolling";
+export { Segmented } from "./Segmented";
 
-export function StatCard({
-  label,
-  value,
-  trend,
-  hint,
-  accent,
-}: {
+export interface FigureItem {
   label: string;
+  /** Leave undefined while it loads: an outline takes its place. */
   value: ReactNode;
-  trend?: number | null;
-  hint?: string;
-  accent?: boolean;
+  hint?: ReactNode;
+  tone?: "ok" | "warn" | "hot";
+}
+
+const COLUMNS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2 sm:grid-cols-3",
+  3: "grid-cols-3",
+  4: "grid-cols-2 lg:grid-cols-4",
+  5: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
+  6: "grid-cols-2 sm:grid-cols-3 xl:grid-cols-6",
+};
+const FIGURE_TONES = {
+  ok: "text-kos-ok",
+  warn: "text-kos-warn",
+  hot: "text-kos-hot",
+};
+
+/** The page's main numbers in one line. Counts roll to their value. */
+export function Figures({
+  items,
+  className = "mb-9",
+}: {
+  items: FigureItem[];
+  className?: string;
 }) {
   return (
-    <div
-      className={`kos-card kos-card-hover overflow-hidden p-4 sm:p-5 ${
-        accent
-          ? "border-blue-400/25 bg-gradient-to-br from-blue-500 to-violet-500 text-white"
-          : ""
-      }`}
+    <dl
+      className={`grid gap-x-5 gap-y-5 border-y border-kos-border py-5 sm:gap-x-8 ${COLUMNS[Math.min(items.length, 6)]} ${className}`}
     >
-      <div
-        className={`text-xs font-medium uppercase tracking-[0.18em] ${accent ? "text-white/65" : "text-kos-muted"}`}
-      >
-        {label}
-      </div>
-      <div className="mt-2 flex min-w-0 items-end justify-between gap-2">
-        <div className="min-w-0 break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
-          {value}
-        </div>
-        {typeof trend === "number" ? (
-          <span
-            className={`mb-1 inline-flex items-center gap-0.5 text-xs font-medium ${
-              accent
-                ? "text-white/75"
-                : trend >= 0
-                  ? "text-emerald-400"
-                  : "text-kos-muted"
-            }`}
+      {items.map((item) => (
+        <div key={item.label} className="min-w-0">
+          <dt className="text-sm text-kos-muted">{item.label}</dt>
+          <dd
+            className={`mt-1 break-words text-2xl font-semibold leading-tight tracking-[-0.03em] tabular-nums sm:text-3xl ${item.tone ? FIGURE_TONES[item.tone] : ""}`}
           >
-            {trend >= 0 ? (
-              <IconArrowUp width={12} height={12} />
+            {item.value === undefined ? (
+              <Bone className="my-1 h-7 w-14" />
+            ) : typeof item.value === "number" ? (
+              <Rolling value={item.value} />
             ) : (
-              <IconArrowDown width={12} height={12} />
+              item.value
             )}
-            {Math.abs(trend)}%
-          </span>
-        ) : null}
-      </div>
-      {hint ? (
-        <div
-          className={`mt-1 text-[11px] ${accent ? "text-white/55" : "text-kos-muted/80"}`}
-        >
-          {hint}
+          </dd>
+          {item.hint ? (
+            <dd className="mt-0.5 text-sm text-kos-muted">{item.hint}</dd>
+          ) : null}
         </div>
-      ) : null}
-    </div>
+      ))}
+    </dl>
   );
 }
 
-export function StatusBadge({ status }: { status: string }) {
-  return <span className={`kos-badge ${statusClasses(status)}`}>{status}</span>;
+const DOTS = {
+  ok: "bg-kos-ok",
+  warn: "bg-kos-warn",
+  bad: "bg-kos-bad",
+  next: "bg-kos-primary",
+  quiet: "bg-kos-muted/60",
+};
+
+/** A coloured dot and the word. The word alone says it too. */
+export function StatusBadge({
+  status,
+  word,
+}: {
+  status: string;
+  word?: string;
+}) {
+  const tone = statusTone(status);
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm font-medium">
+      <span
+        aria-hidden
+        className={`h-2 w-2 shrink-0 rounded-full ${DOTS[tone]} ${status === "LIVE" ? "kos-pulse" : ""}`}
+      />
+      {word ?? statusWord(status)}
+    </span>
+  );
 }
 
 export function PageTitle({
@@ -73,24 +96,23 @@ export function PageTitle({
   action,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   eyebrow?: string;
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-5 overflow-hidden rounded-3xl border border-white/[0.08] bg-gradient-to-br from-white/[0.055] via-white/[0.025] to-transparent p-4 shadow-[0_1px_0_rgba(255,255,255,0.05)_inset] sm:mb-8 sm:flex sm:items-end sm:justify-between sm:gap-6 sm:p-6">
+    <div className="mb-6 sm:mb-8 sm:flex sm:items-end sm:justify-between sm:gap-6">
       <div className="min-w-0">
-        <div className="mb-2 h-1 w-10 rounded-full bg-gradient-to-r from-blue-500 to-violet-500" />
         {eyebrow ? (
-          <div className="mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-blue-300/90">
+          <div className="mb-2 text-sm font-medium text-kos-muted">
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
+        <h1 className="break-words text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
           {title}
         </h1>
         {subtitle ? (
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-kos-muted">
+          <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-kos-muted">
             {subtitle}
           </p>
         ) : null}
@@ -100,49 +122,49 @@ export function PageTitle({
   );
 }
 
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
+/** Nothing here yet, and what to do about it. */
+export function Empty({
+  children,
+  action,
 }: {
-  options: { key: T; label: string }[];
-  value: T;
-  onChange: (key: T) => void;
+  children: ReactNode;
+  action?: ReactNode;
 }) {
   return (
-    <div className="inline-flex max-w-full overflow-x-auto rounded-full border border-white/[0.08] bg-white/[0.04] p-1 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset]">
-      {options.map((o) => (
-        <button
-          key={o.key}
-          onClick={() => onChange(o.key)}
-          className={`kos-seg ${value === o.key ? "kos-seg-active" : ""}`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export function Empty({ children }: { children: ReactNode }) {
-  return (
-    <div className="kos-card overflow-hidden p-6 text-center text-sm text-kos-muted sm:p-10">
-      <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-gradient-to-br from-blue-500/15 to-violet-500/15 shadow-[0_16px_60px_-32px_rgba(59,130,246,0.9)]">
-        <span className="h-2.5 w-2.5 rounded-full bg-blue-300" />
+    <div className="py-4">
+      <div className="max-w-xl text-[15px] leading-relaxed text-kos-muted">
+        {children}
       </div>
-      <div className="mx-auto max-w-md leading-6">{children}</div>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }
 
-export function Card({
+/** One part of a page. A line above it is the only frame it gets. */
+export function Section({
+  title,
+  about,
+  action,
   children,
   className = "",
 }: {
+  title?: ReactNode;
+  about?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={`kos-card p-4 sm:p-5 ${className}`}>{children}</div>;
+  return (
+    <section className={`min-w-0 border-t border-kos-border pt-6 ${className}`}>
+      {title ? <SectionTitle action={action}>{title}</SectionTitle> : null}
+      {about ? (
+        <p className="-mt-1 mb-4 max-w-2xl text-[15px] leading-relaxed text-kos-muted">
+          {about}
+        </p>
+      ) : null}
+      {children}
+    </section>
+  );
 }
 
 export function SectionTitle({
@@ -153,8 +175,8 @@ export function SectionTitle({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-kos-muted">
+    <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h2 className="text-lg font-semibold tracking-[-0.02em] text-kos-fg">
         {children}
       </h2>
       {action}
@@ -162,6 +184,7 @@ export function SectionTitle({
   );
 }
 
+/** For data that really is a table. It hangs out so its text lines up. */
 export function TableShell({ children }: { children: ReactNode }) {
   return (
     <div className="kos-table-wrap">
@@ -170,6 +193,20 @@ export function TableShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function FieldHint({ children }: { children: ReactNode }) {
-  return <p className="mt-1 text-xs leading-5 text-kos-muted">{children}</p>;
+/** What a form has to say after it was sent. Read out when it changes. */
+export function Said({
+  children,
+  bad = false,
+}: {
+  children: ReactNode;
+  bad?: boolean;
+}) {
+  return (
+    <span
+      role={bad ? "alert" : "status"}
+      className={`text-[15px] ${bad ? "text-kos-hot" : "text-kos-muted"}`}
+    >
+      {children}
+    </span>
+  );
 }

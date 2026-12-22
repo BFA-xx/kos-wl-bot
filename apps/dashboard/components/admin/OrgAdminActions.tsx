@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { RowMenu } from "@/components/live/RowMenu";
 
 export function OrgAdminActions({
   id,
@@ -27,7 +29,12 @@ export function OrgAdminActions({
   }
 
   async function kick() {
-    if (!confirm(`Delete "${name}"? This removes their KOS space, members and roles. Their Discord server and raffles are NOT deleted.`)) return;
+    const yes = await confirmHold({
+      title: `Delete “${name}”?`,
+      body: "This removes their KOS space, members and roles. Their Discord server and raffles are not deleted.",
+      action: "delete",
+    });
+    if (!yes) return;
     setBusy(true);
     await fetch(`/api/admin/orgs/${id}`, { method: "DELETE" });
     setBusy(false);
@@ -35,25 +42,21 @@ export function OrgAdminActions({
   }
 
   return (
-    <div className="flex items-center justify-end gap-2">
-      <button
-        onClick={toggle}
-        disabled={busy}
-        className={`rounded-lg border px-2.5 py-1 text-xs ${
-          suspended
-            ? "border-emerald-400/30 text-emerald-400 hover:bg-emerald-400/10"
-            : "border-amber-400/30 text-amber-400 hover:bg-amber-400/10"
-        }`}
-      >
-        {suspended ? "Resume" : "Pause"}
-      </button>
-      <button
-        onClick={kick}
-        disabled={busy}
-        className="rounded-lg border border-red-500/30 px-2.5 py-1 text-xs text-red-400 hover:bg-red-500/10"
-      >
-        Delete
-      </button>
-    </div>
+    <RowMenu
+      label={`Actions for ${name}`}
+      items={[
+        {
+          label: suspended ? "Switch back on" : "Pause",
+          disabled: busy,
+          onSelect: () => void toggle(),
+        },
+        {
+          label: "Delete",
+          danger: true,
+          disabled: busy,
+          onSelect: () => void kick(),
+        },
+      ]}
+    />
   );
 }

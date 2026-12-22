@@ -1,8 +1,14 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { StatusBadge, Empty } from "@/components/ui";
-import { fmtDate } from "@/lib/format";
+import { Crest } from "@/components/Face";
+import { KosLogo } from "@/components/KosLogo";
+import { LocalTime } from "@/components/LocalTime";
+import { LiveColour } from "@/components/live/LiveColour";
+import { RaffleArt } from "@/components/member/RaffleArt";
+import { Empty, SectionTitle } from "@/components/ui";
+import { plural } from "@/lib/format";
 import { xProfileUrl } from "@/lib/organization-social";
 import { publicRafflePath } from "@/lib/raffle-share";
 
@@ -49,150 +55,193 @@ export default async function CommunityPage({
   ]);
   const communityLogoUrl = org.logoUrl ?? guild?.iconUrl ?? null;
 
+  const open = live.filter((raffle) => raffle.status === "LIVE");
+  const soon = live.filter((raffle) => raffle.status !== "LIVE");
+  const pathOf = (raffle: { id: number; projectName: string }) =>
+    publicRafflePath({
+      raffleId: raffle.id,
+      organizationSlug: org.slug,
+      projectName: raffle.projectName,
+    });
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-8">
-      {/* Branded header */}
-      <div className="overflow-hidden rounded-3xl border border-white/[0.08] bg-white/[0.025] shadow-[0_1px_0_rgba(255,255,255,0.05)_inset] sm:rounded-[2rem]">
-        {org.bannerUrl ? (
-          <div className="border-b border-white/[0.08] bg-[radial-gradient(circle_at_50%_0%,rgba(139,92,246,0.18),transparent_45%),linear-gradient(135deg,rgba(255,255,255,0.04),rgba(255,255,255,0.015))] p-3 sm:p-5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={org.bannerUrl}
-              alt=""
-              className="mx-auto block max-h-[360px] w-auto max-w-full rounded-3xl object-contain shadow-2xl shadow-black/30"
-            />
-          </div>
-        ) : (
-          <div className="h-32 w-full bg-gradient-to-br from-blue-500/12 via-violet-500/10 to-transparent" />
-        )}
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-kos-fg text-sm font-black text-kos-bg">
-            {communityLogoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={communityLogoUrl}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              org.name.slice(0, 2).toUpperCase()
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="text-xs font-semibold uppercase tracking-[0.22em] text-blue-300/90">
-              KOS community
-            </div>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-              {org.name}
-            </h1>
-            {org.description ? (
-              <p className="mt-1 max-w-2xl text-sm leading-6 text-kos-muted">
-                {org.description}
-              </p>
-            ) : (
-              <p className="text-sm text-kos-muted">
-                Whitelist raffles · Powered by KOS
-              </p>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            {org.xHandle ? (
-              <a
-                href={xProfileUrl(org.xHandle)}
-                target="_blank"
-                rel="noreferrer"
-                className="kos-btn shrink-0"
-              >
-                𝕏 @{org.xHandle}
-              </a>
-            ) : null}
-            <Link href="/me/communities" className="kos-btn shrink-0">
-              All communities
-            </Link>
-          </div>
-        </div>
+    <main className="mx-auto max-w-[1360px] px-4 pb-16 sm:px-6 lg:px-8">
+      <LiveColour name={org.name} src={org.bannerUrl ?? communityLogoUrl} />
+      <div className="flex h-16 items-center justify-between sm:h-20">
+        <Link
+          href="/me"
+          aria-label="KOS home"
+          className="kos-focus -my-2 flex min-h-11 items-center"
+        >
+          <KosLogo className="h-6" />
+        </Link>
+        <Link
+          href="/me/communities?view=all"
+          className="kos-focus inline-flex min-h-11 items-center px-1 text-[15px] font-medium text-kos-muted hover:text-kos-fg"
+        >
+          All communities
+        </Link>
       </div>
 
-      <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-kos-muted">
-        Live &amp; upcoming
-      </h2>
-      {live.length === 0 ? (
-        <Empty>No live raffles right now — check back soon.</Empty>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {live.map((r) => (
-            <Link
-              key={r.id}
-              href={publicRafflePath({
-                raffleId: r.id,
-                organizationSlug: org.slug,
-                projectName: r.projectName,
-              })}
-              className="kos-card kos-card-hover overflow-hidden"
-            >
-              {r.bannerUrl ? (
-                <div className="h-36 overflow-hidden border-b border-white/[0.08] bg-white/[0.025] sm:h-44">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={r.bannerUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                </div>
+      <header>
+        <RaffleArt
+          src={org.bannerUrl}
+          name={org.name}
+          lively
+          className="kos-cut aspect-[16/9] w-full [--cut:28px] sm:aspect-[3/1] sm:[--cut:48px]"
+        />
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
+          <div className="min-w-0 flex-1 basis-80">
+            <div className="flex items-center gap-4 sm:gap-6">
+              {communityLogoUrl ? (
+                <Crest
+                  name={org.name}
+                  src={communityLogoUrl}
+                  className="h-16 w-16 [--cut:12px] sm:h-24 sm:w-24 sm:[--cut:18px]"
+                />
               ) : null}
-              <div className="flex flex-col items-start justify-between gap-3 p-4 min-[440px]:flex-row min-[440px]:items-center">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={r.status} />
-                    <span className="text-xs text-kos-muted">#{r.id}</span>
-                  </div>
-                  <div className="mt-1 truncate font-medium">
-                    {r.projectName}
-                  </div>
-                  <div className="truncate text-sm text-kos-muted">
-                    {r.title}
-                  </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <div className="text-lg font-semibold">{r.spots}</div>
-                  <div className="text-xs text-kos-muted">
-                    spots · ends {fmtDate(r.endAt)}
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {ended.length > 0 ? (
-        <>
-          <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-kos-muted">
-            Recently ended
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {ended.map((r) => (
-              <Link
-                key={r.id}
-                href={publicRafflePath({
-                  raffleId: r.id,
-                  organizationSlug: org.slug,
-                  projectName: r.projectName,
-                })}
-                className="kos-card kos-card-hover flex items-center justify-between p-4 opacity-80"
-              >
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{r.projectName}</div>
-                  <div className="truncate text-sm text-kos-muted">
-                    {r.title}
-                  </div>
-                </div>
-                <StatusBadge status="ENDED" />
-              </Link>
-            ))}
+              <h1 className="min-w-0 break-words text-[clamp(2.75rem,8vw,6.5rem)] font-semibold leading-[0.92] tracking-[-0.06em]">
+                {org.name}
+              </h1>
+            </div>
+            {org.description ? (
+              <p className="mt-4 max-w-2xl text-lg leading-snug text-kos-muted">
+                {org.description}
+              </p>
+            ) : null}
           </div>
-        </>
-      ) : null}
-    </div>
+          {org.xHandle ? (
+            <a
+              href={xProfileUrl(org.xHandle)}
+              target="_blank"
+              rel="noreferrer"
+              className="kos-btn min-h-11"
+            >
+              @{org.xHandle} on X
+            </a>
+          ) : null}
+        </div>
+      </header>
+
+      <section className="mt-14">
+        <SectionTitle>
+          {open.length > 0
+            ? `${plural(open.length, "raffle")} open now`
+            : "Raffles"}
+        </SectionTitle>
+        {open.length === 0 ? (
+          <Empty>
+            {soon.length > 0
+              ? "Nothing is open yet, but there is more on the way."
+              : "Nothing is open right now. Come back soon."}
+          </Empty>
+        ) : (
+          <ul className="grid gap-x-7 gap-y-11 sm:grid-cols-2 lg:grid-cols-3">
+            {open.map((raffle) => (
+              <li key={raffle.id} className="min-w-0">
+                <Link
+                  href={pathOf(raffle)}
+                  className="kos-focus group block rounded-xl"
+                >
+                  <div className="relative">
+                    <RaffleArt
+                      src={raffle.bannerUrl}
+                      name={raffle.projectName}
+                      lively
+                      className="kos-cut aspect-[4/3] w-full transition-transform duration-300 [--cut:28px] group-hover:-translate-y-1"
+                    />
+                    <span className="absolute bottom-0 right-0 bg-kos-bg px-3.5 pb-0.5 pt-2 text-3xl font-semibold tabular-nums tracking-[-0.04em]">
+                      {raffle.spots}
+                      <span className="ml-1.5 text-sm font-medium tracking-normal text-kos-muted">
+                        {raffle.spots === 1 ? "spot" : "spots"}
+                      </span>
+                    </span>
+                  </div>
+                  <h3 className="mt-3.5 truncate text-2xl font-semibold leading-tight tracking-[-0.035em]">
+                    {raffle.projectName}
+                  </h3>
+                  <p className="mt-0.5 truncate text-[15px] text-kos-muted">
+                    {raffle.title}
+                  </p>
+                  <p className="mt-0.5 text-[15px]">
+                    Closes{" "}
+                    <LocalTime value={raffle.endAt.toISOString()} inline />
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <div className="mt-14 grid gap-x-14 gap-y-12 lg:grid-cols-2">
+        {soon.length > 0 ? (
+          <section className="min-w-0">
+            <SectionTitle>Coming up</SectionTitle>
+            <ul className="divide-y divide-kos-border border-t border-kos-border">
+              {soon.map((raffle) => (
+                <RaffleLine
+                  key={raffle.id}
+                  href={pathOf(raffle)}
+                  raffle={raffle}
+                >
+                  <LocalTime value={raffle.startAt.toISOString()} />
+                </RaffleLine>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {ended.length > 0 ? (
+          <section className="min-w-0">
+            <SectionTitle>Just finished</SectionTitle>
+            <ul className="divide-y divide-kos-border border-t border-kos-border">
+              {ended.map((raffle) => (
+                <RaffleLine
+                  key={raffle.id}
+                  href={pathOf(raffle)}
+                  raffle={raffle}
+                >
+                  See results
+                </RaffleLine>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </main>
+  );
+}
+
+function RaffleLine({
+  href,
+  raffle,
+  children,
+}: {
+  href: string;
+  raffle: { projectName: string; title: string; bannerUrl: string | null };
+  children: ReactNode;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="kos-focus group flex min-h-16 items-center gap-3.5 rounded-xl py-2.5"
+      >
+        <RaffleArt
+          src={raffle.bannerUrl}
+          name={raffle.projectName}
+          className="kos-cut h-12 w-12 shrink-0 transition-transform duration-300 [--cut:9px] group-hover:-rotate-3 group-hover:scale-110"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold transition-transform duration-300 group-hover:translate-x-1">
+            {raffle.projectName}
+          </span>
+          <span className="block truncate text-sm text-kos-muted">
+            {raffle.title}
+          </span>
+        </span>
+        <span className="shrink-0 text-[15px] text-kos-muted">{children}</span>
+      </Link>
+    </li>
   );
 }

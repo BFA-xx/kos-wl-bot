@@ -16,7 +16,7 @@ export default async function AdminSubscriptionsPage() {
 
   return (
     <>
-      <PageTitle title="Subscriptions" subtitle="Manage each organization's plan." />
+      <PageTitle title="Subscriptions" subtitle="Which plan each community is on." />
       <SubscriptionsTable
         initial={subs.map((s) => ({
           id: s.id,

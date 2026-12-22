@@ -1,8 +1,17 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
-import { xEntrantTrace } from "@kos/db";
-import { PageTitle, Card, SectionTitle, Empty, StatCard } from "@/components/ui";
+import { xEntrantTrace, type TaskType } from "@kos/db";
+import { LocalTime } from "@/components/LocalTime";
+import {
+  Empty,
+  Figures,
+  PageTitle,
+  SectionTitle,
+  StatusBadge,
+} from "@/components/ui";
+import { plural } from "@/lib/format";
+import { TASK_TYPE_LABELS } from "@/lib/verify";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,74 +44,89 @@ export default async function EntrantDebugPage({
 
   return (
     <>
+      <Link
+        href="/admin/x-costs"
+        className="kos-focus -mt-2 mb-3 inline-flex min-h-11 items-center text-[15px] font-medium text-kos-muted hover:text-kos-fg"
+      >
+        ← X costs
+      </Link>
       <PageTitle
-        title={xAccount?.handle ? `@${xAccount.handle}` : (user?.username ?? params.userId)}
-        subtitle="Per-entrant verification trace — estimated cost and cache source per task."
+        title={
+          xAccount?.handle
+            ? `@${xAccount.handle}`
+            : (user?.username ?? params.userId)
+        }
+        subtitle={
+          xAccount?.handle
+            ? "What checking this person’s X tasks cost."
+            : "What checking this person’s X tasks cost. They haven’t connected X."
+        }
       />
 
-      <div className="mb-4">
-        <Link href="/admin/x-costs" className="text-xs text-kos-muted hover:text-white">
-          ← Back to X API Costs
-        </Link>
-      </div>
+      <Figures
+        items={[
+          { label: "Cost so far", value: usd(totalCost) },
+          { label: "Checks with X", value: apiCalls },
+          { label: "From memory", value: cachedCalls },
+        ]}
+      />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="X account" value={xAccount?.handle ? `@${xAccount.handle}` : "not linked"} />
-        <StatCard accent label="Est. cost" value={usd(totalCost)} />
-        <StatCard label="API calls" value={apiCalls} />
-        <StatCard label="Served from cache" value={cachedCalls} />
-      </div>
-
-      <Card>
+      <section>
         <SectionTitle>Tasks</SectionTitle>
         {trace.length === 0 ? (
-          <Empty>No verification activity recorded for this user.</Empty>
+          <Empty>Nothing has been checked for this person yet.</Empty>
         ) : (
-          <ul className="space-y-3">
-            {trace.map((t) => (
+          <ul className="divide-y divide-kos-border border-t border-kos-border">
+            {trace.map((task) => (
               <li
-                key={t.taskId}
-                className="rounded-xl border border-kos-border bg-kos-panel/50 p-4"
+                key={task.taskId}
+                className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1.5 py-4"
               >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-medium">
-                    {t.status === "VERIFIED" ? "✓" : "•"} {t.taskTitle}
-                  </span>
-                  <span className="text-xs text-kos-muted">{t.taskType}</span>
+                <div className="min-w-0 flex-1 basis-64">
+                  <p className="font-semibold">{task.taskTitle}</p>
+                  <p className="text-[15px] text-kos-muted">
+                    {TASK_TYPE_LABELS[task.taskType as TaskType] ??
+                      task.taskType}
+                    .{" "}
+                    {task.source === "api"
+                      ? "The answer came from X"
+                      : task.source === "cache"
+                        ? "The answer came from memory"
+                        : "No answer yet"}
+                    {task.evidenceMethod ? ` (${task.evidenceMethod})` : ""}
+                  </p>
+                  <p className="text-sm text-kos-muted">
+                    {plural(task.apiCalls, "check")} with X, {task.cachedCalls}{" "}
+                    from memory
+                    {task.lastCheckedAt ? (
+                      <>
+                        , last{" "}
+                        <LocalTime
+                          value={task.lastCheckedAt.toISOString()}
+                          inline
+                        />
+                      </>
+                    ) : null}
+                  </p>
                 </div>
-                <dl className="grid gap-1 text-xs text-kos-muted sm:grid-cols-2">
-                  <Line label="Status">{t.status ?? "not attempted"}</Line>
-                  <Line label="Verification source">
-                    {t.source === "api" ? "X API" : t.source === "cache" ? "cache" : "—"}
-                  </Line>
-                  <Line label="API calls used">{t.apiCalls}</Line>
-                  <Line label="Cache hits">{t.cachedCalls}</Line>
-                  <Line label="Estimated cost">{usd(t.estimatedCostUsd)}</Line>
-                  <Line label="Last checked">
-                    {t.lastCheckedAt ? t.lastCheckedAt.toLocaleString() : "—"}
-                  </Line>
-                  {t.evidenceMethod && <Line label="Method">{t.evidenceMethod}</Line>}
-                </dl>
+                <div className="text-right">
+                  <StatusBadge
+                    status={task.status ?? "NOT_TRIED"}
+                    word={task.status ? undefined : "Not tried"}
+                  />
+                  <p className="mt-0.5 font-semibold tabular-nums">
+                    {usd(task.estimatedCostUsd)}
+                  </p>
+                </div>
               </li>
             ))}
           </ul>
         )}
-        <p className="mt-4 text-xs text-kos-muted">
-          A task showing cache hits and no API calls was answered without spending
-          anything — that is the cooldown and sweep cache doing their job. Repeated
-          API calls on one task point at a member retrying a check they keep
-          failing.
+        <p className="mt-4 max-w-2xl text-sm text-kos-muted">
+          Many checks with X on one task usually means someone keeps retrying a
+          task they haven’t done.
         </p>
-      </Card>
+      </section>
     </>
-  );
-}
-
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-2 sm:justify-start sm:gap-1">
-      <dt>{label}:</dt>
-      <dd className="font-medium text-white/80">{children}</dd>
-    </div>
   );
 }

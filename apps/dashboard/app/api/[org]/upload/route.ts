@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: { params: { org: string } }
     const { org } = await requireOrgAccess(params.org);
     if (!process.env.BLOB_READ_WRITE_TOKEN) {
       return NextResponse.json(
-        { error: "Image upload isn't enabled yet — paste an image URL instead." },
+        { error: "Pictures can’t be uploaded right now. Use a link instead." },
         { status: 501 },
       );
     }

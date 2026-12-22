@@ -1,10 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
+import { LocalTime } from "@/components/LocalTime";
 import { useOrg, useCan } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
+import { HoldButton } from "@/components/live/HoldButton";
+import { confirmHold } from "@/components/live/HoldDialog";
+import { WorkButton } from "@/components/live/WorkButton";
+import { useWindowKeys } from "@/components/live/useWindowKeys";
 
 type TeamWalletMode = "ROUND_ROBIN" | "RANDOM" | "PRIORITY";
 
@@ -86,6 +92,12 @@ export function RaffleActions({
   const [teamWalletPreviewLoading, setTeamWalletPreviewLoading] =
     useState(false);
   const [teamWalletError, setTeamWalletError] = useState<string | null>(null);
+  const walletWindow = useWindowKeys<HTMLDivElement>(
+    teamWalletModal !== null,
+    () => {
+      if (busy === null) setTeamWalletModal(null);
+    },
+  );
   const [sheet, setSheet] = useState<WinnerSheetSummary | null>(winnerSheet);
   const [sheetError, setSheetError] = useState<string | null>(null);
 
@@ -141,9 +153,11 @@ export function RaffleActions({
   async function openSheet(rewrite: boolean) {
     if (
       rewrite &&
-      !confirm(
-        "Rewrite the sheet from the current winners? Anything the team edited in it will be replaced.",
-      )
+      !(await confirmHold({
+        title: "Rewrite the sheet?",
+        body: "It is filled again from the current winners. Anything the team changed in it is replaced.",
+        action: "rewrite",
+      }))
     ) {
       return;
     }
@@ -224,7 +238,6 @@ export function RaffleActions({
   }
 
   async function endNow() {
-    if (!confirm("End this raffle now and draw winners?")) return;
     setBusy("end");
     setMsg(null);
     const res = await fetch(api(`/end`), { method: "POST" });
@@ -240,10 +253,25 @@ export function RaffleActions({
   async function reroll() {
     const manual = mode === "manual";
     if (manual && (!winnerToReplace || !replacement)) return;
-    const prompt = manual
-      ? `Replace ${winnerToReplace?.username} with ${replacement?.username} in raffle #${raffleId}?`
-      : `Reroll (${mode}) winners for raffle #${raffleId}?`;
-    if (!confirm(prompt)) return;
+    const yes = await confirmHold(
+      manual
+        ? {
+            title: `Replace ${winnerToReplace?.username} with ${replacement?.username}?`,
+            body: `${winnerToReplace?.username} loses the win in raffle #${raffleId}.`,
+            action: "replace",
+          }
+        : {
+            title:
+              mode === "all"
+                ? "Draw every winner again?"
+                : mode === "multiple"
+                  ? `Draw ${count} winners again?`
+                  : "Draw one winner again?",
+            body: `The new draw replaces who won raffle #${raffleId}.`,
+            action: "redraw",
+          },
+    );
+    if (!yes) return;
     setBusy("reroll");
     setMsg(null);
     try {
@@ -272,12 +300,14 @@ export function RaffleActions({
   }
 
   async function publishResults() {
-    if (
-      !confirm(
-        "Publish final raffle results? This notifies winners, posts the result, sends wallet prompts, and releases proof.",
-      )
-    )
-      return;
+    const yes = await confirmHold({
+      title: "Publish the results?",
+      body: "Winners get a message, the result is posted, and wallets and proof are sent out.",
+      action: "publish",
+      keep: "Not yet",
+      danger: false,
+    });
+    if (!yes) return;
     setBusy("publish");
     setMsg(null);
     const res = await fetch(api("/publish-results"), { method: "POST" });
@@ -329,7 +359,7 @@ export function RaffleActions({
     const body = await res.json().catch(() => ({}));
     setTeamWalletPreviewLoading(false);
     if (!res.ok) {
-      const error = body.error ?? "Couldn't load the Team Wallet Pool.";
+      const error = body.error ?? "Couldn’t load your team wallets.";
       if (closeOnError) {
         setTeamWalletModal(null);
         setMsg(error);
@@ -424,8 +454,8 @@ export function RaffleActions({
     : 0;
   const teamWalletPreviewIsCurrent = Boolean(
     teamWalletPreview &&
-      teamWalletPreview.selectedCount === teamWalletCount &&
-      teamWalletPreview.selectionMode === teamWalletMode,
+    teamWalletPreview.selectedCount === teamWalletCount &&
+    teamWalletPreview.selectionMode === teamWalletMode,
   );
   const nothing =
     !canEnd &&
@@ -438,633 +468,587 @@ export function RaffleActions({
     !canShowTeamWalletRelease;
   if (nothing) return null;
 
-  return (
-    <div className="kos-card p-4">
-      <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-kos-muted">
-        Actions
-      </h3>
+  const canEndNow = canEnd && status !== "ENDED" && status !== "CANCELLED";
+  // Winner sheets stay available early: a team may want the file set up first.
+  const sheets = (
+    [
+      ["winners", "Winners"],
+      ["full", "Winners and wallets"],
+      ["addresses", "Addresses only"],
+      ["participants", "Everyone who entered"],
+    ] as const
+  ).filter(([type]) =>
+    type === "participants" ? canExportReports : canExportWallets,
+  );
 
-      <div className="flex flex-wrap items-center gap-2">
-        {canExportWallets ? (
-          <>
+  return (
+    <div className="space-y-8">
+      {canPublishResults ||
+      canRepost ||
+      canEndNow ||
+      canShowTeamWalletFill ||
+      canShowTeamWalletRelease ? (
+        <div className="space-y-2">
+          {canPublishResults ? (
+            <WorkButton
+              className="kos-btn-primary min-h-12 w-full"
+              onClick={() => void publishResults()}
+              disabled={busy !== null || resultActionPending}
+              busy={busy === "publish"}
+              busyLabel="Publishing…"
+            >
+              Publish results
+            </WorkButton>
+          ) : null}
+          {canRepost ? (
+            <WorkButton
+              className="kos-btn-primary min-h-12 w-full"
+              onClick={repost}
+              disabled={busy !== null}
+              busy={busy === "repost"}
+              busyLabel="Posting…"
+            >
+              Post it again
+            </WorkButton>
+          ) : null}
+          {canEndNow ? (
+            <HoldButton
+              className="min-h-12 w-full"
+              onConfirm={() => void endNow()}
+              disabled={busy !== null}
+              busy={busy === "end"}
+              busyLabel="Ending…"
+            >
+              Hold to end now and draw winners
+            </HoldButton>
+          ) : null}
+          {canShowTeamWalletFill ? (
             <button
-              className="kos-btn-primary"
+              className="kos-btn min-h-12 w-full"
+              onClick={() => void openTeamWalletModal("fill")}
+              disabled={busy !== null}
+            >
+              Add team wallets
+            </button>
+          ) : null}
+          {canShowTeamWalletRelease ? (
+            <button
+              className="kos-btn min-h-12 w-full"
+              onClick={() => void openTeamWalletModal("release")}
+              disabled={busy !== null}
+            >
+              Release team wallets
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      {status === "ENDED" && resultsPending && resultsPublishRequestedAt ? (
+        <p role="status" className="text-[15px] text-kos-warn">
+          Publishing. Members see the results in a moment.
+        </p>
+      ) : null}
+      {msg ? (
+        <p role="status" className="text-[15px] text-kos-muted">
+          {msg}
+        </p>
+      ) : null}
+
+      {canReroll && status === "ENDED" ? (
+        <section>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">
+            Change winners
+          </h2>
+          <div className="mt-3 space-y-3">
+            <select
+              aria-label="How to change winners"
+              className="kos-input"
+              value={mode}
+              onChange={(e) => setMode(e.target.value as typeof mode)}
+            >
+              <option value="all">Draw everyone again</option>
+              <option value="multiple">Draw some again</option>
+              <option value="manual">Swap one winner</option>
+            </select>
+            {mode === "multiple" ? (
+              <label className="block">
+                <span className="kos-label">How many</span>
+                <input
+                  type="number"
+                  min={1}
+                  className="kos-input"
+                  value={count}
+                  onChange={(e) => setCount(Number(e.target.value))}
+                />
+              </label>
+            ) : null}
+            {mode === "manual" ? (
+              <>
+                <label className="block">
+                  <span className="kos-label">Take out</span>
+                  <select
+                    className="kos-input"
+                    value={winnerToReplace?.userId ?? ""}
+                    onChange={(e) => setWinnerUserId(e.target.value)}
+                  >
+                    <option value="">Choose a winner</option>
+                    {currentWinners.map((winner) => (
+                      <option key={winner.userId} value={winner.userId}>
+                        {winner.position}. {winner.username}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div>
+                  <label className="block">
+                    <span className="kos-label">Put in</span>
+                    <input
+                      className="kos-input"
+                      placeholder="Search entrants by name or ID"
+                      maxLength={128}
+                      value={entrantSearch}
+                      onChange={(e) => {
+                        setEntrantSearch(e.target.value);
+                        setReplacementUserId("");
+                      }}
+                    />
+                  </label>
+                  <select
+                    className="kos-input mt-2"
+                    aria-label="Replacement entrant"
+                    value={replacement?.userId ?? ""}
+                    onChange={(e) => setReplacementUserId(e.target.value)}
+                  >
+                    <option value="">
+                      {entrantError
+                        ? "Couldn’t load entrants"
+                        : !entrants
+                          ? "Loading entrants…"
+                          : entrants.length
+                            ? "Choose an entrant"
+                            : "No one matches"}
+                    </option>
+                    {entrants?.map((entrant) => (
+                      <option key={entrant.userId} value={entrant.userId}>
+                        {entrant.username}, {entrant.userId}
+                      </option>
+                    ))}
+                  </select>
+                  {entrantPage?.truncated ? (
+                    <p className="mt-1.5 text-sm text-kos-muted">
+                      Showing the first {entrants?.length}. Search to find
+                      anyone else.
+                    </p>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+            <button
+              className="kos-btn min-h-12 w-full"
+              onClick={reroll}
+              disabled={
+                busy !== null ||
+                resultActionPending ||
+                (mode === "manual"
+                  ? !winnerToReplace || !replacement
+                  : currentWinners.length === 0)
+              }
+            >
+              {busy === "reroll"
+                ? "Sending…"
+                : mode === "manual"
+                  ? "Swap winner"
+                  : "Draw again"}
+            </button>
+            {rerollRequestedAt ? (
+              <p className="text-[15px] text-kos-muted" role="status">
+                Changing winners. This page updates by itself.
+              </p>
+            ) : rerollError ? (
+              <p className="text-[15px] text-kos-warn" role="status">
+                The last change didn’t go through. {rerollError}
+              </p>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {sheets.length > 0 ? (
+        <section>
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">
+            Google Sheets
+          </h2>
+          {canExportWallets ? (
+            <button
+              className={`mt-3 min-h-12 w-full ${status === "ENDED" && !resultsPending ? "kos-btn-primary" : "kos-btn"}`}
               onClick={() => void openSheet(false)}
               disabled={busy !== null}
             >
               {busy === "sheet"
                 ? sheet
                   ? "Opening…"
-                  : "Building sheet…"
+                  : "Building the sheet…"
                 : sheet
-                  ? "Open winners sheet"
-                  : "Open in Google Sheets"}
+                  ? "Open the winner sheet"
+                  : "Make the winner sheet"}
             </button>
-            {(
-              [
-                ["addresses", "Addresses (Google Sheets)"],
-                ["full", "Winners + Wallets (Google Sheets)"],
-                ["winners", "Winners (Google Sheets)"],
-              ] as const
-            ).map(([type, label]) => (
-              <button
-                key={type}
-                className="kos-btn"
-                disabled={busy !== null}
-                onClick={() => void openReport(type)}
-              >
-                {busy === type ? "Opening…" : label}
-              </button>
-            ))}
-          </>
-        ) : null}
-        {canExportReports ? (
-          <button
-            className="kos-btn"
-            disabled={busy !== null}
-            onClick={() => void openReport("participants")}
-          >
-            {busy === "participants"
-              ? "Opening…"
-              : "Participants (Google Sheets)"}
-          </button>
-        ) : null}
-        {canEnd && status !== "ENDED" && status !== "CANCELLED" ? (
-          <button className="kos-btn" onClick={endNow} disabled={busy !== null}>
-            {busy === "end" ? "Ending…" : "End Now & Draw"}
-          </button>
-        ) : null}
-        {canPublishResults ? (
-          <button
-            className="kos-btn-primary"
-            onClick={() => void publishResults()}
-            disabled={busy !== null || resultActionPending}
-          >
-            {busy === "publish" ? "Publishing…" : "Publish final results"}
-          </button>
-        ) : null}
-        {canShowTeamWalletFill ? (
-          <button
-            className="kos-btn-primary"
-            onClick={() => void openTeamWalletModal("fill")}
-            disabled={busy !== null}
-          >
-            Fill Team Wallets
-          </button>
-        ) : null}
-        {canShowTeamWalletRelease ? (
-          <button
-            className="kos-btn"
-            onClick={() => void openTeamWalletModal("release")}
-            disabled={busy !== null}
-          >
-            Release Team Wallets
-          </button>
-        ) : null}
-        {canRepost ? (
-          <button
-            className="kos-btn-primary"
-            onClick={repost}
-            disabled={busy !== null}
-          >
-            {busy === "repost" ? "Queuing…" : "Repost raffle"}
-          </button>
-        ) : null}
-      </div>
-
-      {status === "ENDED" && resultsPending ? (
-        <p className="mt-3 text-sm text-amber-200">
-          {resultsPublishRequestedAt
-            ? "Publication is queued; the bot will release the final result shortly."
-            : "Results and replacements stay private until the team publishes them."}
-        </p>
-      ) : null}
-
-      {canExportWallets && (sheet || sheetError) ? (
-        <div className="mt-3 space-y-2 text-sm">
-          {sheet ? (
-            <p className="text-kos-muted">
-              <a
-                href={sheet.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline"
-              >
-                Open Google Sheet
-              </a>{" "}
-              · {sheet.rowCount} address
-              {sheet.rowCount === 1 ? "" : "es"}
-              {sheet.raffleIds.length > 1
-                ? ` from raffles ${sheet.raffleIds.map((id) => `#${id}`).join(" + ")}, GTD first`
-                : ""}{" "}
-              · synced {new Date(sheet.syncedAt).toLocaleString()}
-            </p>
           ) : null}
-          {sheet && (sheet.stale || sheet.missingRaffleIds.length > 0) ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-400/20 bg-amber-500/[0.08] px-4 py-3 text-amber-200">
-              <span>
-                {sheet.missingRaffleIds.length > 0
-                  ? `Raffle${sheet.missingRaffleIds.length === 1 ? "" : "s"} ${sheet.missingRaffleIds
-                      .map((id) => `#${id}`)
-                      .join(
-                        ", ",
-                      )} ${sheet.missingRaffleIds.length === 1 ? "was" : "were"} drawn after this sheet was written.`
-                  : "Winners or wallets changed after this sheet was written."}
-              </span>
+          {canExportWallets && sheet ? (
+            <div className="mt-2 text-sm text-kos-muted">
+              <p>
+                {sheet.rowCount}{" "}
+                {sheet.rowCount === 1 ? "address" : "addresses"}
+                {sheet.raffleIds.length > 1
+                  ? ` from raffles ${sheet.raffleIds.map((id) => `#${id}`).join(" and ")}, GTD first`
+                  : ""}
+                , updated <LocalTime value={sheet.syncedAt} />
+              </p>
+              {sheet.stale || sheet.missingRaffleIds.length > 0 ? (
+                <p className="mt-1 text-kos-warn">
+                  {sheet.missingRaffleIds.length > 0
+                    ? `${sheet.missingRaffleIds.length === 1 ? "Raffle" : "Raffles"} ${sheet.missingRaffleIds
+                        .map((id) => `#${id}`)
+                        .join(
+                          ", ",
+                        )} ${sheet.missingRaffleIds.length === 1 ? "was" : "were"} drawn after this sheet was made.`
+                    : "Winners or wallets changed since this sheet was made."}
+                </p>
+              ) : null}
+              <button
+                className="kos-focus min-h-11 text-sm font-medium text-kos-fg underline underline-offset-4 disabled:opacity-50"
+                onClick={() => void openSheet(true)}
+                disabled={busy !== null}
+              >
+                {busy === "sheet"
+                  ? "Working…"
+                  : "Rewrite it from the current winners"}
+              </button>
             </div>
           ) : null}
-          {sheet ? (
-            <button
-              className="kos-btn"
-              onClick={() => void openSheet(true)}
-              disabled={busy !== null}
-            >
-              {busy === "sheet" ? "Working…" : "Rewrite sheet"}
-            </button>
-          ) : null}
           {sheetError ? (
-            <p className="rounded-2xl border border-red-400/20 bg-red-500/[0.08] px-4 py-3 text-red-200">
+            <p role="alert" className="mt-2 text-sm text-kos-bad">
               {sheetError}
             </p>
           ) : null}
-        </div>
+          <ul className="mt-3 border-b border-kos-border">
+            {sheets.map(([type, label]) => (
+              <li key={type} className="border-t border-kos-border">
+                <button
+                  className="kos-focus flex min-h-12 w-full items-center justify-between gap-3 text-left text-[15px] font-medium hover:text-kos-muted disabled:opacity-50"
+                  disabled={busy !== null}
+                  onClick={() => void openReport(type)}
+                >
+                  {label}
+                  <span className="shrink-0 text-sm font-normal text-kos-muted">
+                    {busy === type ? "Opening…" : "Open"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
-      {canReroll && status === "ENDED" ? (
-        <div className="mt-4 border-t border-kos-border pt-4">
-          <div className="mb-2 text-xs uppercase tracking-wide text-kos-muted">
-            Reroll
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Reroll method"
-              className="kos-input max-w-[200px]"
-              value={mode}
-              onChange={(e) => setMode(e.target.value as typeof mode)}
+      {teamWalletModal
+        ? // Outside the page: its fade-in would move a fixed window off screen.
+          createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="team-wallet-modal-title"
+              ref={walletWindow}
+              tabIndex={-1}
+              className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70 p-3 outline-none sm:items-center sm:p-6"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget && busy === null) {
+                  setTeamWalletModal(null);
+                }
+              }}
             >
-              <option value="all">Entire winner pool</option>
-              <option value="multiple">Multiple winners</option>
-              <option value="manual">Choose a replacement</option>
-            </select>
-            {mode === "multiple" ? (
-              <input
-                type="number"
-                min={1}
-                className="kos-input max-w-[100px]"
-                value={count}
-                onChange={(e) => setCount(Number(e.target.value))}
-              />
-            ) : null}
-            {mode !== "manual" ? (
-              <button
-                className="kos-btn"
-                onClick={reroll}
-                disabled={
-                  busy !== null ||
-                  resultActionPending ||
-                  currentWinners.length === 0
-                }
-              >
-                {busy === "reroll" ? "Rerolling…" : "Reroll"}
-              </button>
-            ) : null}
-          </div>
-          {mode === "manual" ? (
-            <div className="mt-3 grid max-w-2xl gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-sm">
-                <span>Winner to replace</span>
-                <select
-                  className="kos-input"
-                  value={winnerToReplace?.userId ?? ""}
-                  onChange={(e) => setWinnerUserId(e.target.value)}
+              <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto border border-kos-border bg-kos-bg p-5 sm:p-6">
+                <h2
+                  id="team-wallet-modal-title"
+                  className="text-2xl font-semibold tracking-[-0.03em]"
                 >
-                  <option value="">Select a current winner</option>
-                  {currentWinners.map((winner) => (
-                    <option key={winner.userId} value={winner.userId}>
-                      #{winner.position} · {winner.username}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="space-y-2 text-sm">
-                <label className="block space-y-1">
-                  <span>Find an entrant</span>
-                  <input
-                    className="kos-input"
-                    placeholder="Username or user ID"
-                    maxLength={128}
-                    value={entrantSearch}
-                    onChange={(e) => {
-                      setEntrantSearch(e.target.value);
-                      setReplacementUserId("");
-                    }}
-                  />
-                </label>
-                <select
-                  className="kos-input"
-                  aria-label="Replacement entrant"
-                  value={replacement?.userId ?? ""}
-                  onChange={(e) => setReplacementUserId(e.target.value)}
-                >
-                  <option value="">
-                    {entrantError
-                      ? "Couldn't load entrants"
-                      : !entrants
-                        ? "Loading entrants…"
-                        : entrants.length
-                          ? "Select an entrant"
-                          : "No matching entrants"}
-                  </option>
-                  {entrants?.map((entrant) => (
-                    <option key={entrant.userId} value={entrant.userId}>
-                      {entrant.username} · {entrant.userId}
-                    </option>
-                  ))}
-                </select>
-                {entrantPage?.truncated ? (
-                  <p className="text-xs opacity-70">
-                    Showing the first {entrants?.length} entrants. Search by
-                    username or user ID to find anyone else.
-                  </p>
-                ) : null}
-              </div>
-              <button
-                className="kos-btn justify-self-start"
-                onClick={reroll}
-                disabled={
-                  busy !== null ||
-                  resultActionPending ||
-                  !winnerToReplace ||
-                  !replacement
-                }
-              >
-                {busy === "reroll" ? "Queuing…" : "Confirm replacement"}
-              </button>
-            </div>
-          ) : null}
-          {rerollRequestedAt ? (
-            <p className="mt-3 text-sm text-kos-muted" role="status">
-              Winner change queued. This page updates when the bot finishes.
-            </p>
-          ) : rerollError ? (
-            <p className="mt-3 text-sm text-amber-200" role="status">
-              Last winner change failed. {rerollError}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {msg ? <p className="mt-3 text-sm text-kos-muted">{msg}</p> : null}
-
-      {teamWalletModal ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="team-wallet-modal-title"
-          className="fixed inset-0 z-[150] flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center sm:p-6"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget && busy === null) {
-              setTeamWalletModal(null);
-            }
-          }}
-        >
-          <div className="max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-white/[0.10] bg-[#181818] p-5 shadow-2xl shadow-black/70 sm:rounded-3xl sm:p-6">
-            <h2 id="team-wallet-modal-title" className="text-xl font-semibold">
-              {teamWalletModal === "fill"
-                ? "Fill Team Wallets"
-                : "Release Team Wallets"}
-            </h2>
-            {!teamWalletPreview ? (
-              <div className="mt-6 rounded-2xl border border-white/[0.08] p-5 text-center text-sm text-kos-muted">
-                Calculating wallet availability…
-              </div>
-            ) : (
-              <>
-                <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <TeamWalletMetric
-                    label="Required"
-                    value={teamWalletPreview.requiredWallets}
-                  />
-                  <TeamWalletMetric
-                    label="Community"
-                    value={teamWalletPreview.communityWallets}
-                  />
-                  <TeamWalletMetric
-                    label="Team Wallets"
-                    value={
-                      teamWalletPreview.teamWalletsReserved +
-                      (teamWalletModal === "fill" ? teamWalletCount : 0)
-                    }
-                  />
-                  <TeamWalletMetric
-                    label="Total"
-                    value={teamWalletTotal}
-                    accent
-                  />
-                </div>
-
-                <p className="mt-2 text-xs leading-5 text-kos-muted">
-                  {teamWalletTotal > teamWalletPreview.requiredWallets
-                    ? `${teamWalletTotal - teamWalletPreview.requiredWallets} over the raffle's ${teamWalletPreview.requiredWallets} spots — expected when spots were held back for the team.`
-                    : teamWalletTotal === teamWalletPreview.requiredWallets
-                      ? "Exactly the raffle's spot count."
-                      : `${teamWalletPreview.requiredWallets - teamWalletTotal} of the raffle's ${teamWalletPreview.requiredWallets} spots still open.`}
-                </p>
-
-                {teamWalletModal === "fill" ? (
-                  <div className="mt-5 space-y-5">
-                    <div>
-                      <label className="kos-label" htmlFor="team-wallet-count">
-                        Team wallets to add
-                      </label>
-                      <div className="grid grid-cols-[3rem_minmax(5rem,1fr)_3rem] gap-2 sm:max-w-xs">
-                        <button
-                          type="button"
-                          className="kos-btn justify-center px-0 text-xl"
-                          aria-label="Remove one team wallet"
-                          disabled={
-                            teamWalletPreviewLoading || teamWalletCount <= 1
-                          }
-                          onClick={() =>
-                            updateTeamWalletCount(teamWalletCount - 1)
-                          }
-                        >
-                          −
-                        </button>
-                        <input
-                          id="team-wallet-count"
-                          type="number"
-                          className="kos-input text-center text-lg font-semibold"
-                          min={teamWalletPreview.maxSelectable ? 1 : 0}
-                          max={teamWalletPreview.maxSelectable}
-                          disabled={teamWalletPreview.maxSelectable === 0}
-                          value={teamWalletCount}
-                          onChange={(event) =>
-                            updateTeamWalletCount(Number(event.target.value))
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="kos-btn justify-center px-0 text-xl"
-                          aria-label="Add one team wallet"
-                          disabled={
-                            teamWalletPreviewLoading ||
-                            teamWalletCount >= teamWalletPreview.maxSelectable
-                          }
-                          onClick={() =>
-                            updateTeamWalletCount(teamWalletCount + 1)
-                          }
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="kos-label" htmlFor="team-wallet-mode">
-                        Selection mode
-                      </label>
-                      <select
-                        id="team-wallet-mode"
-                        className="kos-input"
-                        value={teamWalletMode}
-                        onChange={(event) => {
-                          setTeamWalletMode(
-                            event.target.value as typeof teamWalletMode,
-                          );
-                          setTeamWalletError(null);
-                        }}
-                      >
-                        <option value="ROUND_ROBIN">
-                          Round Robin (default)
-                        </option>
-                        <option value="RANDOM">Random</option>
-                        <option value="PRIORITY">Priority</option>
-                      </select>
-                    </div>
-
-                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="font-medium">
-                            {teamWalletPreview.availableWallets} eligible wallet
-                            {teamWalletPreview.availableWallets === 1
-                              ? ""
-                              : "s"}{" "}
-                            available
-                          </div>
-                          <p className="mt-1 text-xs leading-5 text-kos-muted">
-                            Compatible, valid team-pool wallets from every
-                            member; community duplicates, disabled wallets,
-                            active raffle reservations, and wallets already used
-                            here are excluded.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          className="kos-btn shrink-0 justify-center"
-                          disabled={
-                            teamWalletPreviewLoading || teamWalletCount === 0
-                          }
-                          onClick={() =>
-                            void loadTeamWalletPreview(
-                              teamWalletCount,
-                              teamWalletMode,
-                            )
-                          }
-                        >
-                          {teamWalletPreviewLoading
-                            ? "Generating…"
-                            : teamWalletPreviewIsCurrent
-                              ? "Regenerate selection"
-                              : "Preview selection"}
-                        </button>
-                      </div>
-                      {teamWalletPreview.maxSelectable === 0 ? (
-                        <p className="mt-3 text-sm text-amber-300">
-                          No eligible team wallets are available for this
-                          raffle&apos;s chains right now.
-                        </p>
-                      ) : teamWalletPreview.maxSelectable <
-                        teamWalletPreview.remainingWalletsNeeded ? (
-                        <p className="mt-3 text-sm text-amber-300">
-                          Only {teamWalletPreview.maxSelectable} eligible team
-                          wallet
-                          {teamWalletPreview.maxSelectable === 1
-                            ? " is"
-                            : "s are"}{" "}
-                          currently available, so that is the maximum for this
-                          fill.
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                      <TeamWalletSummary
-                        label="Team Wallets to Add"
-                        value={teamWalletCount}
-                      />
-                      <TeamWalletSummary
-                        label="Available"
-                        value={teamWalletPreview.availableWallets}
-                      />
-                      <TeamWalletSummary
-                        label="Selection Mode"
-                        value={teamWalletModeLabel(teamWalletMode)}
-                      />
-                    </div>
-
-                    {teamWalletError ? (
-                      <p className="rounded-2xl border border-red-400/20 bg-red-500/[0.08] px-4 py-3 text-sm text-red-200">
-                        {teamWalletError}
-                      </p>
-                    ) : null}
-
-                    <div>
-                      <div className="flex items-center justify-between gap-3">
-                        <h3 className="text-sm font-semibold">
-                          Selected Wallets
-                        </h3>
-                        <span className="text-xs text-kos-muted">
-                          Selected: {teamWalletCount} of{" "}
-                          {teamWalletPreview.availableWallets} available
-                        </span>
-                      </div>
-                      {!teamWalletPreviewIsCurrent ? (
-                        <div className="mt-2 rounded-2xl border border-dashed border-white/[0.12] p-4 text-sm text-kos-muted">
-                          Preview the updated count and selection mode before
-                          confirming.
-                        </div>
-                      ) : (
-                        <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-1">
-                          {teamWalletPreview.selectedWallets.map((wallet) => (
-                            <div
-                              key={wallet.id}
-                              className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-black/10 px-3 py-2.5 text-sm"
-                            >
-                              <span
-                                className="min-w-0 truncate font-mono text-xs"
-                                title={wallet.address}
-                              >
-                                {shortWalletAddress(wallet.address)}
-                              </span>
-                              <span className="shrink-0 text-right text-xs text-kos-muted">
-                                {wallet.ownerName}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                  {teamWalletModal === "fill"
+                    ? "Add team wallets"
+                    : "Release team wallets"}
+                </h2>
+                {!teamWalletPreview ? (
+                  <div className="mt-4 text-[15px] text-kos-muted">
+                    Checking which wallets are free…
                   </div>
                 ) : (
-                  <p className="mt-5 text-sm leading-6 text-kos-muted">
-                    Release all wallets reserved by this cancelled raffle back
-                    to Available. The released history will remain visible.
-                  </p>
+                  <>
+                    <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-kos-border py-4 sm:grid-cols-4">
+                      {(
+                        [
+                          ["Spots", teamWalletPreview.requiredWallets],
+                          ["From winners", teamWalletPreview.communityWallets],
+                          [
+                            "From the team",
+                            teamWalletPreview.teamWalletsReserved +
+                              (teamWalletModal === "fill"
+                                ? teamWalletCount
+                                : 0),
+                          ],
+                          ["Total", teamWalletTotal],
+                        ] as const
+                      ).map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-sm text-kos-muted">{label}</dt>
+                          <dd className="mt-0.5 text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    <p className="mt-3 text-sm text-kos-muted">
+                      {teamWalletTotal > teamWalletPreview.requiredWallets
+                        ? `${teamWalletTotal - teamWalletPreview.requiredWallets} more than the raffle’s ${teamWalletPreview.requiredWallets} spots. That’s normal when you hold spots back for the team.`
+                        : teamWalletTotal === teamWalletPreview.requiredWallets
+                          ? "Exactly one wallet for every spot."
+                          : `${teamWalletPreview.requiredWallets - teamWalletTotal} of ${teamWalletPreview.requiredWallets} spots still have no wallet.`}
+                    </p>
+
+                    {teamWalletModal === "fill" ? (
+                      <div className="mt-5 space-y-5">
+                        <div>
+                          <label
+                            className="kos-label"
+                            htmlFor="team-wallet-count"
+                          >
+                            Team wallets to add
+                          </label>
+                          <div className="grid grid-cols-[3rem_minmax(5rem,1fr)_3rem] gap-2 sm:max-w-xs">
+                            <button
+                              type="button"
+                              className="kos-btn justify-center px-0 text-xl"
+                              aria-label="Remove one team wallet"
+                              disabled={
+                                teamWalletPreviewLoading || teamWalletCount <= 1
+                              }
+                              onClick={() =>
+                                updateTeamWalletCount(teamWalletCount - 1)
+                              }
+                            >
+                              −
+                            </button>
+                            <input
+                              id="team-wallet-count"
+                              type="number"
+                              className="kos-input text-center text-lg font-semibold"
+                              min={teamWalletPreview.maxSelectable ? 1 : 0}
+                              max={teamWalletPreview.maxSelectable}
+                              disabled={teamWalletPreview.maxSelectable === 0}
+                              value={teamWalletCount}
+                              onChange={(event) =>
+                                updateTeamWalletCount(
+                                  Number(event.target.value),
+                                )
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="kos-btn justify-center px-0 text-xl"
+                              aria-label="Add one team wallet"
+                              disabled={
+                                teamWalletPreviewLoading ||
+                                teamWalletCount >=
+                                  teamWalletPreview.maxSelectable
+                              }
+                              onClick={() =>
+                                updateTeamWalletCount(teamWalletCount + 1)
+                              }
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label
+                            className="kos-label"
+                            htmlFor="team-wallet-mode"
+                          >
+                            How to choose them
+                          </label>
+                          <select
+                            id="team-wallet-mode"
+                            className="kos-input"
+                            value={teamWalletMode}
+                            onChange={(event) => {
+                              setTeamWalletMode(
+                                event.target.value as typeof teamWalletMode,
+                              );
+                              setTeamWalletError(null);
+                            }}
+                          >
+                            <option value="ROUND_ROBIN">
+                              Take turns between members
+                            </option>
+                            <option value="RANDOM">Random</option>
+                            <option value="PRIORITY">Member priority</option>
+                          </select>
+                        </div>
+
+                        <div className="border-y border-kos-border py-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <div className="font-medium">
+                                {teamWalletPreview.availableWallets} eligible
+                                wallet
+                                {teamWalletPreview.availableWallets === 1
+                                  ? ""
+                                  : "s"}{" "}
+                                available
+                              </div>
+                              <p className="mt-1 text-sm text-kos-muted">
+                                Leaves out winners’ own wallets, disabled
+                                wallets and any already reserved or used here.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              className="kos-btn shrink-0 justify-center"
+                              disabled={
+                                teamWalletPreviewLoading ||
+                                teamWalletCount === 0
+                              }
+                              onClick={() =>
+                                void loadTeamWalletPreview(
+                                  teamWalletCount,
+                                  teamWalletMode,
+                                )
+                              }
+                            >
+                              {teamWalletPreviewLoading
+                                ? "Choosing…"
+                                : teamWalletPreviewIsCurrent
+                                  ? "Choose again"
+                                  : "Show the selection"}
+                            </button>
+                          </div>
+                          {teamWalletPreview.maxSelectable === 0 ? (
+                            <p className="mt-3 text-sm text-kos-warn">
+                              No eligible team wallets are available for this
+                              raffle&apos;s chains right now.
+                            </p>
+                          ) : teamWalletPreview.maxSelectable <
+                            teamWalletPreview.remainingWalletsNeeded ? (
+                            <p className="mt-3 text-sm text-kos-warn">
+                              Only {teamWalletPreview.maxSelectable} eligible
+                              team wallet
+                              {teamWalletPreview.maxSelectable === 1
+                                ? " is"
+                                : "s are"}{" "}
+                              currently available, so that is the maximum for
+                              this fill.
+                            </p>
+                          ) : null}
+                        </div>
+
+                        {teamWalletError ? (
+                          <p role="alert" className="text-sm text-kos-bad">
+                            {teamWalletError}
+                          </p>
+                        ) : null}
+
+                        <div>
+                          <div className="flex items-center justify-between gap-3">
+                            <h3 className="font-semibold">Selected wallets</h3>
+                            <span className="text-sm text-kos-muted">
+                              {teamWalletCount} of{" "}
+                              {teamWalletPreview.availableWallets}
+                            </span>
+                          </div>
+                          {!teamWalletPreviewIsCurrent ? (
+                            <p className="mt-1 text-sm text-kos-muted">
+                              You changed the count or the way they’re chosen.
+                              Show the selection again before you reserve.
+                            </p>
+                          ) : teamWalletPreview.selectedWallets.length ? (
+                            <div className="mt-2 max-h-64 divide-y divide-kos-border overflow-y-auto border-y border-kos-border">
+                              {teamWalletPreview.selectedWallets.map(
+                                (wallet) => (
+                                  <div
+                                    key={wallet.id}
+                                    className="flex items-center justify-between gap-3 py-2.5 text-sm"
+                                  >
+                                    <span
+                                      className="min-w-0 truncate"
+                                      title={wallet.address}
+                                    >
+                                      {shortWalletAddress(wallet.address)}
+                                    </span>
+                                    <span className="shrink-0 text-right text-kos-muted">
+                                      {wallet.ownerName}
+                                    </span>
+                                  </div>
+                                ),
+                              )}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-5 text-sm leading-6 text-kos-muted">
+                        Wallets this cancelled raffle was holding go back to the
+                        pool. The history stays.
+                      </p>
+                    )}
+
+                    <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                      <button
+                        type="button"
+                        className="kos-btn"
+                        disabled={busy !== null}
+                        onClick={() => setTeamWalletModal(null)}
+                      >
+                        Cancel
+                      </button>
+                      {teamWalletModal === "fill" ? (
+                        <button
+                          type="button"
+                          className="kos-btn-primary"
+                          disabled={
+                            busy !== null ||
+                            teamWalletPreviewLoading ||
+                            teamWalletCount === 0 ||
+                            !teamWalletPreviewIsCurrent
+                          }
+                          onClick={confirmTeamWalletFill}
+                        >
+                          {busy === "team-wallets"
+                            ? "Reserving…"
+                            : `Reserve ${teamWalletCount}`}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="kos-btn-primary"
+                          disabled={
+                            busy !== null ||
+                            teamWalletPreview.teamWalletsReserved === 0
+                          }
+                          onClick={confirmTeamWalletRelease}
+                        >
+                          {busy === "team-wallets"
+                            ? "Releasing…"
+                            : `Release ${teamWalletPreview.teamWalletsReserved}`}
+                        </button>
+                      )}
+                    </div>
+                  </>
                 )}
-
-                <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                  <button
-                    type="button"
-                    className="kos-btn"
-                    disabled={busy !== null}
-                    onClick={() => setTeamWalletModal(null)}
-                  >
-                    Cancel
-                  </button>
-                  {teamWalletModal === "fill" ? (
-                    <button
-                      type="button"
-                      className="kos-btn-primary"
-                      disabled={
-                        busy !== null ||
-                        teamWalletPreviewLoading ||
-                        teamWalletCount === 0 ||
-                        !teamWalletPreviewIsCurrent
-                      }
-                      onClick={confirmTeamWalletFill}
-                    >
-                      {busy === "team-wallets"
-                        ? "Reserving…"
-                        : `Confirm & Reserve ${teamWalletCount}`}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="kos-btn-primary"
-                      disabled={
-                        busy !== null ||
-                        teamWalletPreview.teamWalletsReserved === 0
-                      }
-                      onClick={confirmTeamWalletRelease}
-                    >
-                      {busy === "team-wallets"
-                        ? "Releasing…"
-                        : `Release ${teamWalletPreview.teamWalletsReserved}`}
-                    </button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      ) : null}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
-}
-
-function TeamWalletMetric({
-  label,
-  value,
-  accent = false,
-}: {
-  label: string;
-  value: number;
-  accent?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border p-3 ${
-        accent
-          ? "border-blue-400/25 bg-blue-500/10"
-          : "border-white/[0.08] bg-white/[0.025]"
-      }`}
-    >
-      <div className="text-[10px] uppercase tracking-[0.16em] text-kos-muted">
-        {label}
-      </div>
-      <div className="mt-1 text-2xl font-semibold">{value}</div>
-    </div>
-  );
-}
-
-function TeamWalletSummary({
-  label,
-  value,
-}: {
-  label: string;
-  value: string | number;
-}) {
-  return (
-    <div className="min-w-0 rounded-2xl border border-white/[0.08] bg-black/10 p-3">
-      <div className="text-[9px] uppercase tracking-[0.13em] text-kos-muted">
-        {label}
-      </div>
-      <div
-        className="mt-1 truncate text-sm font-semibold"
-        title={String(value)}
-      >
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function teamWalletModeLabel(mode: TeamWalletMode): string {
-  if (mode === "ROUND_ROBIN") return "Round Robin";
-  if (mode === "RANDOM") return "Random";
-  return "Priority";
 }
 
 function shortWalletAddress(address: string): string {

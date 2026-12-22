@@ -141,7 +141,9 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
         status: r.status,
         spots: r.spots,
         entryCount: r.entryCount,
+        startAt: r.startAt,
         endAt: r.endAt,
+        bannerUrl: r.bannerUrl,
       })),
     });
   } catch (err) {

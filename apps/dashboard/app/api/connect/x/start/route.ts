@@ -9,10 +9,10 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.redirect(new URL("/login?next=/me", req.url));
+    return NextResponse.redirect(new URL("/login?next=/me/profile", req.url));
   }
   if (!xConfigured()) {
-    return NextResponse.redirect(new URL("/me?x=not_configured", req.url));
+    return NextResponse.redirect(new URL("/me/profile?x=not_configured", req.url));
   }
 
   const base = process.env.DASHBOARD_URL || req.nextUrl.origin;
