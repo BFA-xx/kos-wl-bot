@@ -4,6 +4,8 @@ import { selectConfiguredWallet } from "./winner-wallet";
 /** One thing on the team home that is waiting for a person. */
 export interface TeamNeed {
   kind:
+    | "server"
+    | "channels"
     | "post-failed"
     | "results"
     | "wallets"
@@ -37,6 +39,20 @@ export function needText(need: TeamNeed, now: number): NeedText {
   const name = need.raffle?.projectName ?? "";
   const path = need.raffle ? `raffles/${need.raffle.id}` : "";
   switch (need.kind) {
+    case "server":
+      return {
+        title: "Connect your Discord server",
+        meta: "Raffles need one. It takes about a minute",
+        action: "Finish setup",
+        path: "setup",
+      };
+    case "channels":
+      return {
+        title: "Choose where raffles go",
+        meta: "New raffles then start with the right channel filled in",
+        action: "Choose channels",
+        path: "setup",
+      };
     case "post-failed":
       return {
         title: `${name} couldn’t be posted to Discord`,

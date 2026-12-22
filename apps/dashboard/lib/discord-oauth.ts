@@ -1,3 +1,5 @@
+import type { RawChannel, RawRole } from "@/lib/setup";
+
 /**
  * Discord OAuth2 helpers (Phase 2).
  *
@@ -201,18 +203,26 @@ export function guildIconUrl(g: {
   return `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=64`;
 }
 
+/** Lets the bot make channels. Only the setup asks for it. */
+const MANAGE_CHANNELS = 1n << 4n;
+
 /**
  * Bot invite URL. If a guildId is given, Discord preselects that server and
- * hides the picker so the owner just clicks "Authorize".
+ * hides the picker so the owner just clicks "Authorize". Using it again for a
+ * server the bot is in adds the permissions it lacks.
  */
-export function botInviteUrl(guildId?: string): string {
+export function botInviteUrl(
+  guildId?: string,
+  { makeChannels = false }: { makeChannels?: boolean } = {},
+): string {
   const clientId = process.env.DISCORD_CLIENT_ID ?? "";
   // Existing raffle permissions plus Manage Roles and public-thread
   // create/send/manage permissions required by Raids.
+  const permissions = 326686469184n | (makeChannels ? MANAGE_CHANNELS : 0n);
   const params = new URLSearchParams({
     client_id: clientId,
     scope: "bot applications.commands",
-    permissions: "326686469184",
+    permissions: permissions.toString(),
   });
   if (guildId) {
     params.set("guild_id", guildId);
@@ -287,4 +297,106 @@ export async function botIsInGuild(guildId: string): Promise<boolean> {
     headers: { authorization: `Bot ${botToken}` },
   });
   return res.ok;
+}
+
+async function botGet<T>(path: string): Promise<T | null> {
+  const token = botToken();
+  if (!token) return null;
+  const res = await fetch(`https://discord.com/api/v10${path}`, {
+    headers: { authorization: `Bot ${token}` },
+    cache: "no-store",
+  });
+  return res.ok ? ((await res.json()) as T) : null;
+}
+
+let botUserId: string | null = null;
+
+/** The bot's own user ID. It never changes, so it is asked for once. */
+async function fetchBotId(): Promise<string | null> {
+  botUserId ??= (await botGet<{ id: string }>("/users/@me"))?.id ?? null;
+  return botUserId;
+}
+
+export interface GuildInside {
+  botId: string;
+  /** The bot's roles in this server. */
+  botRoleIds: string[];
+  channels: RawChannel[];
+  roles: RawRole[];
+}
+
+/**
+ * Everything the setup looks at in a server: channels with their rules, roles,
+ * and the bot's own roles. Null when Discord doesn't answer or the bot left.
+ */
+export async function fetchGuildInside(
+  guildId: string,
+): Promise<GuildInside | null> {
+  const botId = await fetchBotId();
+  if (!botId) return null;
+  const [channels, roles, member] = await Promise.all([
+    botGet<RawChannel[]>(`/guilds/${guildId}/channels`),
+    botGet<RawRole[]>(`/guilds/${guildId}/roles`),
+    botGet<{ roles: string[] }>(`/guilds/${guildId}/members/${botId}`),
+  ]);
+  if (!channels || !roles || !member) return null;
+  return {
+    botId,
+    botRoleIds: member.roles,
+    channels: channels
+      .filter((channel) => channel.type === 0 || channel.type === 5)
+      .sort((a, b) => a.position - b.position),
+    roles: roles.sort((a, b) => b.position - a.position),
+  };
+}
+
+const VIEW_AND_READ = (1n << 10n) | (1n << 16n);
+const SEND = 1n << 11n;
+const EMBED = 1n << 14n;
+
+/**
+ * Make a text channel that everyone can read and only the bot can post in.
+ * Null when Discord refuses.
+ */
+export async function createReadOnlyChannel(
+  guildId: string,
+  botId: string,
+  channel: { name: string; topic: string },
+): Promise<{ id: string; name: string } | null> {
+  const token = botToken();
+  if (!token) return null;
+  const res = await fetch(
+    `https://discord.com/api/v10/guilds/${guildId}/channels`,
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bot ${token}`,
+        "content-type": "application/json",
+        "x-audit-log-reason": encodeURIComponent("KOS setup"),
+      },
+      body: JSON.stringify({
+        ...channel,
+        type: 0,
+        permission_overwrites: [
+          {
+            id: guildId,
+            type: 0,
+            allow: VIEW_AND_READ.toString(),
+            deny: SEND.toString(),
+          },
+          {
+            id: botId,
+            type: 1,
+            allow: (VIEW_AND_READ | SEND | EMBED).toString(),
+            deny: "0",
+          },
+        ],
+      }),
+    },
+  );
+  if (!res.ok) {
+    console.error("channel create refused", res.status);
+    return null;
+  }
+  return (await res.json()) as { id: string; name: string };
 }

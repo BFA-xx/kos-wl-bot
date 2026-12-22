@@ -104,6 +104,7 @@ function Raffle({
       <div className="relative -mx-4 sm:-mx-6 md:mx-0">
         <RaffleArt
           lively
+          whole
           src={raffle.bannerUrl}
           name={raffle.projectName}
           className="h-[300px] w-full sm:h-[380px] md:kos-cut md:sticky md:top-24 md:h-[min(620px,calc(100dvh-8rem))] md:[--cut:56px]"

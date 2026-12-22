@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { RaffleArt } from "@/components/member/RaffleArt";
-import { IconCheck, IconUsers, IconCard } from "@/components/icons";
+import { IconCheck, IconUsers, IconCard, IconServer } from "@/components/icons";
 import { needText, type TeamNeed } from "@/lib/team-needs";
 
 const SHOWN = 4;
 const KIND_ICONS = {
+  server: IconServer,
+  channels: IconServer,
   "task-proofs": IconCheck,
   "raid-proofs": IconUsers,
   rewards: IconCard,

@@ -205,6 +205,19 @@ export function Landing() {
             here is saved or sent.
           </p>
           <TryRaffle name={name} onName={setName} />
+          <div className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <Link
+              href="/login?next=/onboarding"
+              data-magnetic
+              className="kos-btn min-h-14 px-7 text-lg max-sm:w-full"
+            >
+              Set up your community
+            </Link>
+            <p className="max-w-[40ch] text-[15px] leading-snug text-kos-muted">
+              Pick your Discord server, add KOS and choose a channel. It takes
+              about two minutes.
+            </p>
+          </div>
         </section>
 
         <section

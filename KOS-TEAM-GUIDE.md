@@ -3,7 +3,7 @@
 Welcome to **KOS**, the whitelist & raffle platform for Web3 communities. This
 guide walks your team through running raffles end to end.
 
-**Dashboard:** https://kos-wl-bot-dashboard-3a8x.vercel.app
+**Dashboard:** https://raffle.koslabs.app
 **Need help?** Email **Theonlyrealoutis@gmail.com** or DM **[@Tosincrypt](https://x.com/Tosincrypt)** on X — the developer behind KOS.
 
 ---
@@ -12,20 +12,26 @@ guide walks your team through running raffles end to end.
 Click **Continue with Discord**. Signing in creates your account automatically —
 no passwords. Your access to a community is decided by your role in it.
 
-## 2. Create your organization
-Your **organization** is your community's space on KOS: its own dashboard, team,
-branding and data (fully isolated from every other community). Set your logo,
-banner and description under **Settings → Branding** (drag & drop an image or
-paste a URL).
+## 2. Set up your community
+Open **https://raffle.koslabs.app/onboarding** and answer four questions. It
+takes about two minutes:
 
-## 3. Connect your Discord server
-**Settings → Discord servers**:
-1. Click **Invite bot** to add the KOS bot to your server (you must be the
-   **server owner** or have **Manage Server**).
-2. Click **Connect**.
+1. **Which server is it?** Pick your Discord server. You need to own it or have
+   **Manage Server** in it. The name and picture come from there.
+2. **Add KOS.** Discord opens and lists what the bot may do. Press
+   **Authorize**; the page carries on by itself.
+3. **Where do raffles go?** Your channels are filled in when their names give
+   them away. Without a fitting channel, KOS can make **#raffles** and
+   **#winners** for you.
+4. **Who helps you?** Pick the Discord roles that may run raffles, and copy an
+   invite link for teammates who use the site.
 
-Once connected, every raffle in that server appears on your dashboard. You can
-connect more than one server.
+You can stop and come back: your dashboard then says **Finish setup**.
+
+## 3. Change it later
+- **Settings → Discord servers → ⋯ → Channels and roles** opens the same
+  questions again. **Add a server** there connects another one.
+- **Settings → Branding** has your logo, banner and description.
 
 ## 4. Host a raffle
 Two ways:

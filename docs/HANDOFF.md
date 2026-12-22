@@ -5,6 +5,35 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## Easier community setup and whole banners (2026-12-22)
+
+- The redesign below went live on 2026-12-22 as
+  https://github.com/BFA-xx/kos-wl-bot/pull/11 (`f67ad32`). The database was not
+  changed and the bot was not redeployed.
+- Why the setup changed: communities were being made without a server, or with
+  one but without a raffle channel, because naming one led to a settings page
+  with seven tabs. `/onboarding` now goes from picking a server to the first
+  raffle in four questions. How it fits together is in `ARCHITECTURE.md`,
+  "Setting up a community".
+- A community is only created once the bot is in its server. Someone who stops
+  before that leaves nothing behind.
+- Browsers inside apps open Discord over the page instead of beside it. The
+  picked server is kept in the address, so going back lands on the same step.
+- The team home asks for a missing server first, and for a raffle channel last
+  when none of the team's servers has one. Both lead back into the setup.
+- Settings, Discord servers: one "Add a server" button, and "Channels and roles"
+  in each server's menu. The list of servers to add moved into the setup.
+- The setup's invite link asks for Manage Channels so KOS can make `#raffles` and
+  `#winners`. Teams set up before keep the permissions they gave.
+- `RaffleArt` has `whole`: the raffle pages show all of a wide banner over a
+  blurred copy of itself. They used to cut the ends off banners three times as
+  wide as they are tall, which is most of them.
+- `KOS-TEAM-GUIDE.md` and `RUNBOOK.md` pointed at a Vercel address that answers 404. They now say `raffle.koslabs.app`.
+- Checked with a stand-in for Discord on a production build with sample data. Not
+  checked: the real Discord window, and channels made in a real server.
+- GitHub's "Member and organization visuals" check has failed since September
+  because its `macos-14` machine was retired, not because of any page.
+
 ## Every remaining page restyled (2026-12-22)
 
 - No page uses the old layout any more. This pass covered the team pages

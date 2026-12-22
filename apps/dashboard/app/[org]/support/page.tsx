@@ -7,16 +7,16 @@ export const metadata = { title: "Guide and help — KOS" };
 
 const STEPS: { title: string; body: string; path: string; link: string }[] = [
   {
+    title: "Set up your server",
+    body: "Pick your Discord server, add KOS, and choose where raffles go and who can run them. You need to own the server or have Manage Server.",
+    path: "setup",
+    link: "Open the setup",
+  },
+  {
     title: "Make it yours",
     body: "Add a logo and a banner. Members see them in the community list and on every raffle.",
     path: "settings#look",
     link: "Name and pictures",
-  },
-  {
-    title: "Connect your Discord server",
-    body: "Add the KOS bot to your server, then press Connect. You need to own the server or have Manage Server.",
-    path: "settings#servers",
-    link: "Discord servers",
   },
   {
     title: "Run a raffle",

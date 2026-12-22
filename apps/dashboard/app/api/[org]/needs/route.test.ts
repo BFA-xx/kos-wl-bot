@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireOrgAccess: vi.fn(),
+  guildCount: vi.fn(),
   logFindMany: vi.fn(),
   raffleFindMany: vi.fn(),
   walletFindMany: vi.fn(),
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/db", () => ({
   prisma: {
+    guild: { count: mocks.guildCount },
     log: { findMany: mocks.logFindMany },
     raffle: { findMany: mocks.raffleFindMany },
     walletProfile: { findMany: mocks.walletFindMany },
@@ -52,6 +54,7 @@ const load = async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireOrgAccess.mockResolvedValue(access);
+  mocks.guildCount.mockResolvedValue(0);
   mocks.logFindMany.mockResolvedValue([]);
   mocks.raffleFindMany.mockResolvedValue([]);
   mocks.walletFindMany.mockResolvedValue([]);
@@ -115,5 +118,39 @@ describe("GET /api/[org]/needs", () => {
   it("passes access errors through", async () => {
     mocks.requireOrgAccess.mockRejectedValue(new AccessError(403, "No access"));
     expect(await load()).toEqual({ status: 403, body: { error: "No access" } });
+  });
+
+  it("asks for a server before anything else when there is none", async () => {
+    mocks.requireOrgAccess.mockResolvedValue({ ...access, guildIds: [] });
+    mocks.rewardCount.mockResolvedValue(2);
+    expect((await load()).body.needs).toEqual([
+      { kind: "server", count: 1 },
+      { kind: "rewards", count: 2 },
+    ]);
+  });
+
+  it("asks for a raffle channel last, and only when no server has one", async () => {
+    mocks.requireOrgAccess.mockResolvedValue({
+      ...access,
+      guildIds: ["guild-1", "guild-2"],
+    });
+    mocks.rewardCount.mockResolvedValue(2);
+    mocks.guildCount.mockResolvedValue(2);
+    expect((await load()).body.needs).toEqual([
+      { kind: "rewards", count: 2 },
+      { kind: "channels", count: 2 },
+    ]);
+    mocks.guildCount.mockResolvedValue(1);
+    expect((await load()).body.needs).toEqual([{ kind: "rewards", count: 2 }]);
+  });
+
+  it("leaves the setup out for people who can't do it", async () => {
+    mocks.requireOrgAccess.mockResolvedValue({
+      ...access,
+      isOwner: false,
+      guildIds: [],
+    });
+    expect((await load()).body.needs).toEqual([]);
+    expect(mocks.guildCount).not.toHaveBeenCalled();
   });
 });

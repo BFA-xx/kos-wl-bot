@@ -26,6 +26,8 @@ export default function LoginPage() {
     if (n && n.startsWith("/")) setNext(n);
   }, []);
 
+  const setup = next.startsWith("/onboarding");
+
   // New art, and new colours with it, every few seconds or on a tap.
   const [turn, setTurn] = useState(1);
   const art = artName(turn);
@@ -44,11 +46,12 @@ export default function LoginPage() {
         </div>
         <div className="flex flex-1 flex-col pt-8 lg:justify-center lg:pb-24 lg:pt-0">
           <h1 className="max-w-[11ch] text-[52px] font-semibold leading-[0.96] tracking-[-0.055em] sm:text-7xl xl:text-[88px]">
-            Enter raffles. Win your spot.
+            {setup ? "Bring your community." : "Enter raffles. Win your spot."}
           </h1>
           <p className="mt-5 max-w-[42ch] text-lg leading-snug text-kos-muted">
-            Whitelist raffles from your communities, with winners picked at
-            random.
+            {setup
+              ? "Sign in with Discord, then pick your server. Setting up takes about two minutes."
+              : "Whitelist raffles from your communities, with winners picked at random."}
           </p>
 
           {error ? (

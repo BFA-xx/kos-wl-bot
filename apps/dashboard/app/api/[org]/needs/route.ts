@@ -23,100 +23,113 @@ export async function GET(
     const scope = guildScope(guildIds);
     const now = Date.now();
 
-    const [failed, held, drawn, unbannered, taskProofs, raidProofs, rewards] =
-      await Promise.all([
-        can(PERMISSIONS.RAFFLE_EDIT)
-          ? prisma.log.findMany({
-              where: {
-                ...scope,
-                action: "PUBLISH_FAILED",
-                createdAt: { gte: new Date(now - 72 * HOUR) },
-                raffle: { status: "CANCELLED", endAt: { gt: new Date(now) } },
+    const [
+      withoutChannel,
+      failed,
+      held,
+      drawn,
+      unbannered,
+      taskProofs,
+      raidProofs,
+      rewards,
+    ] = await Promise.all([
+      can(PERMISSIONS.SETTINGS_EDIT) && guildIds.length > 0
+        ? prisma.guild.count({
+            where: { id: { in: guildIds }, defaultRaffleChannelId: null },
+          })
+        : 0,
+      can(PERMISSIONS.RAFFLE_EDIT)
+        ? prisma.log.findMany({
+            where: {
+              ...scope,
+              action: "PUBLISH_FAILED",
+              createdAt: { gte: new Date(now - 72 * HOUR) },
+              raffle: { status: "CANCELLED", endAt: { gt: new Date(now) } },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 20,
+            select: { message: true, raffle: { select: raffleCard } },
+          })
+        : [],
+      can(PERMISSIONS.RAFFLE_END)
+        ? prisma.raffle.findMany({
+            where: {
+              ...scope,
+              status: "ENDED",
+              holdResults: true,
+              drawnAt: { not: null },
+              resultsPublishedAt: null,
+              resultsPublishRequestedAt: null,
+            },
+            orderBy: { drawnAt: "asc" },
+            take: 10,
+            select: {
+              ...raffleCard,
+              _count: { select: { winners: { where: { replaced: false } } } },
+            },
+          })
+        : [],
+      can(PERMISSIONS.WALLET_VIEW)
+        ? prisma.raffle.findMany({
+            where: {
+              ...scope,
+              status: "ENDED",
+              collectWallets: true,
+              endAt: { gte: new Date(now - 14 * 24 * HOUR) },
+              // Winners can't add a wallet before they know they won.
+              OR: [
+                { holdResults: false },
+                { resultsPublishedAt: { not: null } },
+              ],
+              winners: { some: { replaced: false, wallet: null } },
+            },
+            orderBy: { endAt: "desc" },
+            take: 10,
+            select: {
+              ...raffleCard,
+              walletChains: true,
+              winners: {
+                where: { replaced: false },
+                select: { userId: true, wallet: { select: { chain: true } } },
               },
-              orderBy: { createdAt: "desc" },
-              take: 20,
-              select: { message: true, raffle: { select: raffleCard } },
-            })
-          : [],
-        can(PERMISSIONS.RAFFLE_END)
-          ? prisma.raffle.findMany({
-              where: {
-                ...scope,
-                status: "ENDED",
-                holdResults: true,
-                drawnAt: { not: null },
-                resultsPublishedAt: null,
-                resultsPublishRequestedAt: null,
-              },
-              orderBy: { drawnAt: "asc" },
-              take: 10,
-              select: {
-                ...raffleCard,
-                _count: { select: { winners: { where: { replaced: false } } } },
-              },
-            })
-          : [],
-        can(PERMISSIONS.WALLET_VIEW)
-          ? prisma.raffle.findMany({
-              where: {
-                ...scope,
-                status: "ENDED",
-                collectWallets: true,
-                endAt: { gte: new Date(now - 14 * 24 * HOUR) },
-                // Winners can't add a wallet before they know they won.
-                OR: [
-                  { holdResults: false },
-                  { resultsPublishedAt: { not: null } },
-                ],
-                winners: { some: { replaced: false, wallet: null } },
-              },
-              orderBy: { endAt: "desc" },
-              take: 10,
-              select: {
-                ...raffleCard,
-                walletChains: true,
-                winners: {
-                  where: { replaced: false },
-                  select: { userId: true, wallet: { select: { chain: true } } },
-                },
-              },
-            })
-          : [],
-        can(PERMISSIONS.RAFFLE_EDIT)
-          ? prisma.raffle.findMany({
-              where: {
-                ...scope,
-                status: "UPCOMING",
-                bannerUrl: null,
-                startAt: { gt: new Date(now), lt: new Date(now + 48 * HOUR) },
-              },
-              orderBy: { startAt: "asc" },
-              take: 10,
-              select: { ...raffleCard, startAt: true },
-            })
-          : [],
-        can(PERMISSIONS.RAFFLE_CREATE)
-          ? prisma.taskCompletion.count({
-              where: {
-                status: "NEEDS_REVIEW",
-                task: { organizationId: org.id },
-              },
-            })
-          : 0,
-        can(PERMISSIONS.RAID_EDIT)
-          ? prisma.raidSubmission.count({
-              where: {
-                status: "PENDING",
-                raid: { organizationId: org.id, status: { not: "CANCELLED" } },
-              },
-            })
-          : 0,
-        can(PERMISSIONS.SETTINGS_EDIT)
-          ? prisma.rewardRedemption.count({
-              where: { status: "PENDING", organizationId: org.id },
-            })
-          : 0,
-      ]);
+            },
+          })
+        : [],
+      can(PERMISSIONS.RAFFLE_EDIT)
+        ? prisma.raffle.findMany({
+            where: {
+              ...scope,
+              status: "UPCOMING",
+              bannerUrl: null,
+              startAt: { gt: new Date(now), lt: new Date(now + 48 * HOUR) },
+            },
+            orderBy: { startAt: "asc" },
+            take: 10,
+            select: { ...raffleCard, startAt: true },
+          })
+        : [],
+      can(PERMISSIONS.RAFFLE_CREATE)
+        ? prisma.taskCompletion.count({
+            where: {
+              status: "NEEDS_REVIEW",
+              task: { organizationId: org.id },
+            },
+          })
+        : 0,
+      can(PERMISSIONS.RAID_EDIT)
+        ? prisma.raidSubmission.count({
+            where: {
+              status: "PENDING",
+              raid: { organizationId: org.id, status: { not: "CANCELLED" } },
+            },
+          })
+        : 0,
+      can(PERMISSIONS.SETTINGS_EDIT)
+        ? prisma.rewardRedemption.count({
+            where: { status: "PENDING", organizationId: org.id },
+          })
+        : 0,
+    ]);
 
     const winnerIds = [
       ...new Set(
@@ -136,6 +149,9 @@ export async function GET(
 
     const seen = new Set<number>();
     const needs: TeamNeed[] = [
+      ...(guildIds.length === 0 && can(PERMISSIONS.GUILD_CONNECT)
+        ? [{ kind: "server" as const, count: 1 }]
+        : []),
       // A raffle can fail more than once; the newest reason is the useful one.
       ...failed.flatMap(({ raffle, message }) => {
         if (!raffle || seen.has(raffle.id)) return [];
@@ -166,6 +182,8 @@ export async function GET(
           ["task-proofs", taskProofs],
           ["raid-proofs", raidProofs],
           ["rewards", rewards],
+          // Every server without a channel means nobody chose one yet.
+          ["channels", withoutChannel === guildIds.length ? withoutChannel : 0],
         ] as const
       )
         .filter(([, total]) => total > 0)
