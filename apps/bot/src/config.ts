@@ -143,10 +143,11 @@ const schema = z.object({
    * services/controlChannel.ts. Leave it unset and dashboard-written work
    * simply waits out SCHEDULER_IDLE_SECONDS, exactly as it did before.
    */
-  CONTROL_CHANNEL_ID: z
-    .string()
-    .regex(/^\d{17,20}$/u, "CONTROL_CHANNEL_ID must be a Discord channel ID")
-    .optional(),
+  CONTROL_CHANNEL_ID: optionalString(
+    z
+      .string()
+      .regex(/^\d{17,20}$/u, "CONTROL_CHANNEL_ID must be a Discord channel ID"),
+  ),
 });
 
 const parsed = schema.safeParse(process.env);

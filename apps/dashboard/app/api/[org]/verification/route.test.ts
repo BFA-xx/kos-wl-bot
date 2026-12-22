@@ -9,7 +9,10 @@ const mocks = vi.hoisted(() => ({
   logCount: vi.fn(),
   memberCount: vi.fn(),
   logAudit: vi.fn(),
+  nudgeBot: vi.fn(),
 }));
+
+vi.mock("@/lib/bot-nudge", () => ({ nudgeBot: mocks.nudgeBot }));
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -161,6 +164,41 @@ describe("verification dashboard settings route", () => {
         }),
       }),
     );
+  });
+
+  it("wakes the bot once a control request has been saved", async () => {
+    const response = await PATCH(
+      new Request("https://example.test", {
+        method: "PATCH",
+        body: JSON.stringify({
+          guildId,
+          verificationChannelId: "123456789012345679",
+          publishPanel: true,
+        }),
+      }),
+      { params: { org: "alpha" } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.nudgeBot).toHaveBeenCalledTimes(1);
+    // Nudged any earlier, the bot could sweep before the request is visible.
+    expect(mocks.nudgeBot.mock.invocationCallOrder[0]).toBeGreaterThan(
+      mocks.settingsUpsert.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("does not wake the bot for a wording-only edit", async () => {
+    const response = await PATCH(
+      new Request("https://example.test", {
+        method: "PATCH",
+        body: JSON.stringify({ guildId, welcomeTitle: "KOS Access" }),
+      }),
+      { params: { org: "alpha" } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.settingsUpsert).toHaveBeenCalled();
+    expect(mocks.nudgeBot).not.toHaveBeenCalled();
   });
 
   it("does not allow one organization to address another server", async () => {

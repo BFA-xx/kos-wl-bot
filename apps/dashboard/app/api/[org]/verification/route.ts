@@ -8,6 +8,7 @@ import {
   parseVerificationSettingsPatch,
   VERIFICATION_DEFAULTS,
 } from "@/lib/verification";
+import { nudgeBot } from "@/lib/bot-nudge";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -172,6 +173,9 @@ export async function PATCH(
         previousUnverifiedRoleId: changedUnverifiedRole,
       },
     });
+    // Only a control request is bot work; a wording-only edit queues nothing.
+    if (hasControlRequest)
+      await nudgeBot(`verification settings updated for server ${guildId}`);
     return NextResponse.json({
       ok: true,
       queued: hasControlRequest,
