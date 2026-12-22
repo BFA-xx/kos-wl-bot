@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { slugify } from "@/lib/slug";
 import { BUILTIN_ROLES, OWNER_ROLE } from "@/lib/permissions";
 import type { Organization } from "@prisma/client";
 
@@ -22,16 +23,17 @@ export const RESERVED_SLUGS = new Set([
   "me",
   "c",
   "hub",
+  "about",
+  "privacy",
+  "connect",
+  "auth",
+  "integrations",
+  "internal",
+  "invites",
+  "orgs",
 ]);
 
-export function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32);
-}
+export { slugify };
 
 export function isValidSlug(slug: string): boolean {
   return /^[a-z0-9][a-z0-9-]{1,31}$/.test(slug) && !RESERVED_SLUGS.has(slug);
@@ -42,6 +44,30 @@ export async function slugAvailable(slug: string): Promise<boolean> {
   if (!isValidSlug(slug)) return false;
   const existing = await prisma.organization.findUnique({ where: { slug } });
   return !existing;
+}
+
+/**
+ * A free web address made from a name: "prx", or "prx-2" when that is taken.
+ * Null when nothing usable can be made, like a name written only in emoji.
+ */
+export async function freeSlug(name: string): Promise<string | null> {
+  const base = slugify(name);
+  const options = [
+    base,
+    ...[2, 3, 4, 5, 6, 7, 8, 9].map(
+      (n) => `${base.slice(0, 30).replace(/-+$/u, "")}-${n}`,
+    ),
+  ].filter(isValidSlug);
+  if (options.length === 0) return null;
+  const used = new Set(
+    (
+      await prisma.organization.findMany({
+        where: { slug: { in: options } },
+        select: { slug: true },
+      })
+    ).map((org) => org.slug),
+  );
+  return options.find((slug) => !used.has(slug)) ?? null;
 }
 
 /**

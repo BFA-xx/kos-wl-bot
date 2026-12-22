@@ -4,7 +4,7 @@ Your live setup:
 - **Bot** → EC2 (`ubuntu@34.226.109.172`), managed by **pm2** as `kos-bot`.
   The box is shared with the Mintooor mint bot (its pm2 apps are `mintooor-*`, its API
   owns port 4000) — only ever restart `kos-bot`, never `pm2 restart all`.
-- **Dashboard** → Vercel (`kos-wl-bot-dashboard-3a8x.vercel.app`).
+- **Dashboard** → Vercel (`raffle.koslabs.app`, project `kos-wl-bot-dashboard-3a8x`).
 - **Database** → Neon (shared by both).
 
 Connect to the server:

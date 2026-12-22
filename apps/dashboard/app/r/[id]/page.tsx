@@ -174,6 +174,7 @@ export default async function ShareableRafflePage({
           <div className="-mx-4 sm:-mx-6 md:mx-0">
             <RaffleArt
               lively
+              whole
               src={bannerUrl}
               name={raffle.projectName}
               className="h-[300px] w-full sm:h-[380px] md:kos-cut md:sticky md:top-6 md:h-[min(640px,calc(100dvh-3rem))] md:[--cut:56px]"

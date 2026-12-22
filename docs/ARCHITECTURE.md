@@ -132,6 +132,27 @@ same-page return when no session exists.
 - `RaffleTeamWalletFill` and `TeamWalletUsage`: immutable fill-batch and
   reservation/release history linking pool wallets to completed raffles.
 
+### Setting up a community
+
+`/onboarding` (`components/setup/SetupFlow`) is the only way in, one question at
+a time: server, bot, channels, helpers. `/:org/setup` redirects to
+`/onboarding?org=`, which carries on at the channels of the primary server
+(`&server=` picks another), or at picking a server with `&add=1`.
+
+- `GET /api/orgs/servers` lists the person's own servers and whether each is
+  taken. The slug is only returned to that team's members.
+- `GET /api/orgs/servers/:id` is polled while Discord is open and answers when
+  the bot is in the server.
+- `POST /api/orgs` with a `guildId` checks the server (`lib/guild-connect`)
+  before it creates anything, then creates and connects in one request. Nobody
+  who stops halfway leaves an empty community behind.
+- `/api/:org/guilds/:id/setup` needs `SETTINGS_EDIT`. `GET` returns channels
+  (with the Discord permissions the bot lacks in each), roles and suggestions;
+  `POST` makes `#raffles` and `#winners`; `PATCH` saves only the fields it is
+  given. The guessing is in `lib/setup.ts` and makes no calls.
+- The setup's invite link asks for Manage Channels. Every other invite link
+  still leaves it out.
+
 ### Phase 3 account and task domain
 
 - `ConnectedAccount`: one external account per provider per KOS user; one
