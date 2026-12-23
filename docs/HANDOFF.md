@@ -5,7 +5,7 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
-## Visual check on sample data (2026-12-23, not finished)
+## Visual check on sample data (2026-12-23)
 
 - `visual-regression.yml` no longer looks at the live site. It builds the site on
   GitHub's machine, fills an empty database with made-up teams, and compares ten
@@ -26,8 +26,11 @@ Previous audited production baseline: `d079d52`
   labels. The top bar is hidden for every picture.
 - To make the pictures again after changing a page: delete the old ones, run the
   check, and look at each `*-actual.png` it uploads before saving it.
-- The pictures in `e2e/__screenshots__` still show the old design. The new ones
-  have to come from a run on GitHub, which has not happened yet.
+- The pictures in `e2e/__screenshots__` show the redesign, including the calendar
+  and sharing change. They were taken on GitHub on 2026-12-23 and looked at one by
+  one. They hold sample data only.
+- GitHub is sometimes short of Macs. A run that stops after 15 minutes without
+  doing any step did not get one. Run it again.
 
 ## Calendar, sharing and a home page with nothing open (2026-12-23)
 
