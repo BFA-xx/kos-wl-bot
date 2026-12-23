@@ -5,6 +5,33 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## Visual check on sample data (2026-12-23)
+
+- `visual-regression.yml` no longer looks at the live site. It builds the site on
+  GitHub's machine, fills an empty database with made-up teams, and compares ten
+  pictures. It needs no secrets, and it checks a change before it goes live. The
+  reasons are in `DECISIONS.md`, D059.
+- It runs on `ubuntu-24.04`, which the pinned Playwright supports. A Mac was tried
+  first, but GitHub had none free for two of three runs.
+- The check had never passed. September's runs stopped because its two secrets
+  were never added; December's stopped because `macos-14` was gone.
+- `e2e/sample/data.ts` adds the teams. It refuses a database that is not on the
+  same computer or is not empty. `e2e/sample/discord.cjs` stands in for Discord
+  and is only loaded while the check runs.
+- `community-experience.spec.ts` uses the Blackout theme, like the other spec.
+  With Live, the communities page changes to the colours of the hour about a
+  second after it opens, and settings takes its colours from the team's logo.
+- The communities and settings pictures no longer have grey boxes over them. The
+  boxes hid real data, and on a phone they covered the "Banner" and "About"
+  labels. The top bar is hidden for every picture.
+- To make the pictures again after changing a page: delete the old ones, run the
+  check, and look at each `*-actual.png` it uploads before saving it.
+- The pictures in `e2e/__screenshots__` show the redesign, including the calendar
+  and sharing change. They were taken on GitHub on 2026-12-23 and looked at one by
+  one. They hold sample data only.
+- Text is drawn slightly differently on a Mac. Add `--ignore-snapshots` when
+  running these tests on one, and never save pictures taken there.
+
 ## Calendar by month, and a Collab Hub calendar that fits (2026-12-23)
 
 - The team and shared calendars switch between Week and Month. The browser
@@ -75,8 +102,8 @@ Previous audited production baseline: `d079d52`
 - `KOS-TEAM-GUIDE.md` and `RUNBOOK.md` pointed at a Vercel address that answers 404. They now say `raffle.koslabs.app`.
 - Checked with a stand-in for Discord on a production build with sample data. Not
   checked: the real Discord window, and channels made in a real server.
-- GitHub's "Member and organization visuals" check has failed since September
-  because its `macos-14` machine was retired, not because of any page.
+- GitHub's "Member and organization visuals" check fails for reasons of its own,
+  not because of any page. See the entry above.
 
 ## Every remaining page restyled (2026-12-22)
 

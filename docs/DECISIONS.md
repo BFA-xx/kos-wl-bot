@@ -523,7 +523,7 @@ required before large-scale multi-process operation.
 
 ## D047 — Authenticated visual CI is protected production testing
 
-**Status:** Accepted
+**Status:** Superseded by D059
 **Decision:** Run committed desktop/mobile baselines against production using a
 dedicated ordinary KOS user, short-lived signed session state, and a GitHub
 environment with required review. Skip fork pull requests and upload only
@@ -765,3 +765,17 @@ who hold Ethereum/Base/RH rows from before — pick up the new networks the next
 time they open the form, without clobbering a Base-specific override they set
 on purpose. Discord's 25-entry cap on select menus and slash choices is the
 hard ceiling on the list; the registry test asserts it.
+
+## D059 — Visual CI builds the site and uses sample data
+
+**Status:** Accepted; supersedes D047
+**Decision:** The visual check builds the dashboard from the pull request, runs
+it on the same machine with an empty database, adds made-up teams, and answers
+Discord's server list from a local file. It uses placeholder keys, no GitHub
+secrets, and nothing from production. The session is still an ordinary signed
+one (D027).
+**Why:** Checking production meant storing the key that signs every session in
+GitHub. It also compared a pull request with the site as it was before the
+change, so a new design could only fail or pass after it was live. The pictures
+changed with real communities, and failure files from a public repository can be
+downloaded by anyone signed in to GitHub.

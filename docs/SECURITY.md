@@ -78,12 +78,9 @@
 - Monitor `logs` table + process logs; every admin action is audited with actor,
   action, and metadata.
 
-## Protected visual tests
+## Visual tests
 
-- Authenticated visual CI must run through the protected
-  `visual-regression` GitHub environment with a required reviewer.
-- Store only `DASHBOARD_SESSION_TOKEN` and the dedicated ordinary
-  `KOS_E2E_USER_ID` as environment secrets; never commit Playwright storage
-  state or upload it as an artifact.
-- Same-repository pull requests may run after approval. Fork pull requests are
-  skipped so production session material is never exposed to untrusted code.
+- Visual CI runs on sample data with placeholder keys. Never give it production
+  secrets or point it at the live site: its failure files are public and hold
+  the session cookie.
+- Never commit Playwright storage state.
