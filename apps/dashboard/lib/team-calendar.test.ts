@@ -8,9 +8,15 @@ import {
   dayRunning,
   dayStart,
   itemNote,
+  monthKey,
+  monthsAway,
+  monthStart,
+  monthTitle,
+  monthWeeks,
   rangeTitle,
   weeksAway,
   weekStart,
+  weekThatFits,
   type CalendarItem,
 } from "./team-calendar";
 
@@ -169,6 +175,92 @@ describe("team calendar", () => {
       "sooner",
       "through",
       "forever",
+    ]);
+  });
+
+  it("shows a month as whole weeks, and only as many as it needs", () => {
+    const month = monthStart(now);
+    expect(month).toBe(dec(1));
+    expect(monthTitle(month)).toBe("December 2026");
+    expect(monthTitle(month, "short")).toBe("Dec 2026");
+    expect(monthWeeks(month)).toEqual({
+      from: new Date(2026, 10, 30).getTime(),
+      weeks: 5,
+    });
+    // Exactly four weeks, and one that spills over six.
+    expect(monthWeeks(new Date(2027, 1, 1).getTime()).weeks).toBe(4);
+    expect(monthWeeks(new Date(2027, 4, 1).getTime()).weeks).toBe(6);
+    // Ten years of months hold their first and last day.
+    for (let away = -60; away <= 60; away++) {
+      const start = monthStart(now, away);
+      const { from: first, weeks } = monthWeeks(start);
+      expect(new Date(first).getDay()).toBe(1);
+      expect(first).toBeLessThanOrEqual(start);
+      expect(dayStart(first, 7)).toBeGreaterThan(start);
+      const end = monthStart(start, 1);
+      expect(dayStart(first, weeks * 7)).toBeGreaterThanOrEqual(end);
+      expect(dayStart(first, (weeks - 1) * 7)).toBeLessThan(end);
+    }
+  });
+
+  it("always has the months either side loaded", () => {
+    for (let away = -30; away <= 30; away++) {
+      const month = monthStart(now, away);
+      const at = monthWeeks(month);
+      const blocks = calendarBlocks(at.from, 5, 5);
+      blocks.slice(1).forEach((block, index) => {
+        expect(block.from).toBe(blocks[index]!.to);
+      });
+      const before = monthWeeks(monthStart(month, -1));
+      const after = monthWeeks(monthStart(month, 1));
+      expect(blocks[0]!.from).toBeLessThanOrEqual(before.from);
+      expect(blocks.at(-1)!.to).toBeGreaterThanOrEqual(
+        dayStart(after.from, after.weeks * 7),
+      );
+    }
+  });
+
+  it("opens a shared month, and nonsense on this one", () => {
+    expect(monthKey(now)).toBe("2026-12");
+    expect(monthsAway("2026-12", now)).toBe(0);
+    expect(monthsAway("2026-09", now)).toBe(-3);
+    expect(monthsAway("2027-02", now)).toBe(2);
+    expect(monthsAway(monthKey(monthStart(now, -40)), now)).toBe(-40);
+    for (const odd of [null, "", "2026-13", "2026-1", "1200-01", "soon"])
+      expect(monthsAway(odd, now)).toBe(0);
+  });
+
+  it("counts what a full day has no room for", () => {
+    const bars = calendarBars(
+      [
+        item("long", dec(21), dec(28)),
+        item("one", dec(22, 9), dec(22, 20)),
+        item("two", dec(22, 10), dec(24)),
+        item("late", dec(26), dec(27)),
+      ],
+      from,
+      7,
+    );
+    const names = (rows: number) =>
+      weekThatFits(bars, rows).shown.map((bar) => bar.item.id);
+    expect(names(3)).toEqual(["long", "one", "two", "late"]);
+    expect(weekThatFits(bars, 3).more).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(names(2)).toEqual(["long", "one", "late"]);
+    expect(weekThatFits(bars, 2).more).toEqual([0, 1, 1, 0, 0, 0, 0]);
+    // No room at all: everything is counted, nothing is lost.
+    expect(names(0)).toEqual([]);
+    expect(weekThatFits(bars, 0).more).toEqual([1, 3, 2, 1, 1, 2, 1]);
+  });
+
+  it("puts what matters first when asked", () => {
+    const over = item("over", dec(21), dec(23), { status: "ENDED" });
+    const live = item("live", dec(22), dec(24));
+    const row = (rank?: (one: CalendarItem) => number) =>
+      calendarBars([over, live], from, 7, rank).map((bar) => bar.item.id);
+    expect(row()).toEqual(["over", "live"]);
+    expect(row((one) => (one.status === "ENDED" ? 1 : 0))).toEqual([
+      "live",
+      "over",
     ]);
   });
 });
