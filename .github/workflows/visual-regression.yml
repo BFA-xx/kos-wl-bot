@@ -19,8 +19,21 @@ jobs:
   visuals:
     name: Member and organization visuals
     # The stored pictures are made on this runner. Make them again after changing it.
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kos
+          POSTGRES_PASSWORD: kos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kos"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     # The site is built here and filled with sample data. These are placeholders,
     # not secrets, and nothing from the live site is used.
     env:
@@ -51,19 +64,8 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: ${{ github.workspace }}
 
-      - name: Install the database
-        run: |
-          brew install postgresql@16
-          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
-
-      - name: Start an empty database
-        env:
-          # PostgreSQL on a Mac does not start without a language setting.
-          LC_ALL: C
-        run: |
-          initdb -D "$RUNNER_TEMP/db" -U kos --auth=trust -E UTF8 --locale=C
-          pg_ctl -D "$RUNNER_TEMP/db" -l "$RUNNER_TEMP/db.log" -w start
-          pnpm --filter @kos/db exec prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Set up the empty database
+        run: pnpm --filter @kos/db exec prisma migrate deploy --schema=prisma/schema.prisma
 
       - name: Build the site
         run: pnpm build
@@ -72,7 +74,7 @@ jobs:
         run: pnpm exec tsx e2e/sample/data.ts
 
       - name: Install pinned Chromium
-        run: pnpm exec playwright install chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Compare desktop and mobile pictures
         env:

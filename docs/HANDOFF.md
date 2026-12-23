@@ -11,8 +11,8 @@ Previous audited production baseline: `d079d52`
   GitHub's machine, fills an empty database with made-up teams, and compares ten
   pictures. It needs no secrets, and it checks a change before it goes live. The
   reasons are in `DECISIONS.md`, D059.
-- It runs on `macos-26`. GitHub no longer runs `macos-14`, and `macos-15` stops on
-  2027-11-29.
+- It runs on `ubuntu-24.04`, which the pinned Playwright supports. A Mac was tried
+  first, but GitHub had none free for two of three runs.
 - The check had never passed. September's runs stopped because its two secrets
   were never added; December's stopped because `macos-14` was gone.
 - `e2e/sample/data.ts` adds the teams. It refuses a database that is not on the
@@ -29,8 +29,8 @@ Previous audited production baseline: `d079d52`
 - The pictures in `e2e/__screenshots__` show the redesign, including the calendar
   and sharing change. They were taken on GitHub on 2026-12-23 and looked at one by
   one. They hold sample data only.
-- GitHub is sometimes short of Macs. A run that stops after 15 minutes without
-  doing any step did not get one. Run it again.
+- Text is drawn slightly differently on a Mac. Add `--ignore-snapshots` when
+  running these tests on one, and never save pictures taken there.
 
 ## Calendar, sharing and a home page with nothing open (2026-12-23)
 
