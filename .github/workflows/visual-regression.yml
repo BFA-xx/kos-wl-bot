@@ -16,18 +16,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  production-visuals:
+  visuals:
     name: Member and organization visuals
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: macos-14
+    # The stored pictures are made on this runner. Make them again after changing it.
+    runs-on: macos-26
     timeout-minutes: 20
-    environment: visual-regression
+    # The site is built here and filled with sample data. These are placeholders,
+    # not secrets, and nothing from the live site is used.
     env:
       CI: "true"
-      KOS_E2E_BASE_URL: https://raffle.koslabs.app
-      KOS_E2E_STORAGE_STATE: .playwright/auth-state-ci.json
-      DASHBOARD_SESSION_TOKEN: ${{ secrets.DASHBOARD_SESSION_TOKEN }}
-      KOS_E2E_USER_ID: ${{ secrets.KOS_E2E_USER_ID }}
+      DATABASE_URL: postgresql://kos:kos@127.0.0.1:5432/kos?schema=public
+      DASHBOARD_SESSION_TOKEN: "0000000000000000000000000000000000000000000000000000000000000000"
+      WALLET_ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3001
+      NEXT_PUBLIC_RAFFLE_ORIGIN: http://127.0.0.1:3001
+      KOS_E2E_USER_ID: "100000000000000001"
     defaults:
       run:
         working-directory: apps/dashboard
@@ -48,15 +51,32 @@ jobs:
         run: pnpm install --frozen-lockfile
         working-directory: ${{ github.workspace }}
 
-      - name: Validate protected test identity
+      - name: Install the database
         run: |
-          test -n "$DASHBOARD_SESSION_TOKEN"
-          test -n "$KOS_E2E_USER_ID"
+          brew install postgresql@16
+          echo "$(brew --prefix postgresql@16)/bin" >> "$GITHUB_PATH"
+
+      - name: Start an empty database
+        env:
+          # PostgreSQL on a Mac does not start without a language setting.
+          LC_ALL: C
+        run: |
+          initdb -D "$RUNNER_TEMP/db" -U kos --auth=trust -E UTF8 --locale=C
+          pg_ctl -D "$RUNNER_TEMP/db" -l "$RUNNER_TEMP/db.log" -w start
+          pnpm --filter @kos/db exec prisma migrate deploy --schema=prisma/schema.prisma
+
+      - name: Build the site
+        run: pnpm build
+
+      - name: Add the sample data
+        run: pnpm exec tsx e2e/sample/data.ts
 
       - name: Install pinned Chromium
         run: pnpm exec playwright install chromium
 
-      - name: Run authenticated desktop and mobile baselines
+      - name: Compare desktop and mobile pictures
+        env:
+          NODE_OPTIONS: --require ./e2e/sample/discord.cjs
         run: pnpm test:e2e -- e2e/community-experience.spec.ts e2e/member-and-collab.spec.ts
 
       - name: Upload visual failure evidence

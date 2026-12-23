@@ -48,8 +48,8 @@ evidence rather than older commit references embedded in historical sections.
   and the Phase 2 organization migration helper.
 - `scripts/deploy-ec2.sh`: rsync/build/register/restart workflow for the bot.
 - `.github/workflows/quality.yml`: non-secret DB/bot/dashboard verification.
-- `.github/workflows/visual-regression.yml`: protected authenticated
-  production baselines and failure artifacts.
+- `.github/workflows/visual-regression.yml`: signed-in pages compared with
+  stored pictures, on sample data from `apps/dashboard/e2e/sample`.
 - `docs/ROLLOUT.md`: Discord installation, cohort, and scaling runbook.
 - `infra/nginx`: older all-in-one VPS dashboard proxy example.
 
@@ -293,8 +293,8 @@ Wallets and OAuth tokens reuse the AES-256-GCM `enc:v1` envelope and
   community membership, X branding, and Discord OAuth concurrency/rate-limit
   handling. Authenticated Playwright coverage includes desktop/mobile
   Communities and Branding visual baselines. Broader Discord/draw browser
-  coverage is still missing. Protected Playwright CI needs the externally
-  configured `visual-regression` GitHub environment and its two secrets.
+  coverage is still missing. Playwright CI builds the site with sample data and
+  needs no secrets.
 - Root `pnpm build` quotes workspace filters and builds DB, bot, and dashboard.
 - Older public setup/deployment docs and `.env.example` lag Phase 2/3 and still
   emphasize the legacy internal API.

@@ -118,21 +118,15 @@ pm2 logs kos-bot --lines 100 --nostream
 Healthy JSON includes `ready: true`, the connected guild count, and a scheduler
 object with a recent `lastTickAt` and `lastTickOk: true`.
 
-## Protected visual CI setup
+## Visual check
 
-The `Authenticated visual regression` workflow intentionally uses a protected
-GitHub environment named `visual-regression` and an ordinary, non-admin KOS
-test user. A repository administrator must create the environment, add a
-required reviewer, and set these environment secrets:
+`Authenticated visual regression` builds the site from the pull request and
+compares it with the pictures in `apps/dashboard/e2e/__screenshots__`. It uses
+sample data and placeholder keys, so it needs no setup and no secrets.
 
-- `DASHBOARD_SESSION_TOKEN`: the same session-signing secret used by the
-  production dashboard.
-- `KOS_E2E_USER_ID`: the Discord ID of the dedicated ordinary visual-test user.
-
-Do not store a reusable browser state or session cookie in Git. Fork pull
-requests do not receive these credentials and the protected job is skipped.
 Failed runs upload the Playwright report, traces, screenshots, and image diffs
-for 14 days.
+for 14 days. The repository is public, so never point this workflow at the live
+site: those files hold the session cookie and whole pages.
 
 ## Current product boundaries
 

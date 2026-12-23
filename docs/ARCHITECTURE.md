@@ -672,10 +672,10 @@ building account-link deep links.
 ## Verification posture
 
 GitHub `Quality` CI covers shared DB build plus bot/dashboard typecheck, tests,
-and production builds on every pull request and `main` push. The protected
-`Authenticated visual regression` workflow runs committed desktop/mobile
-baselines against production for same-repository pull requests or a manual
-dispatch, using an ordinary test identity and failure-only artifacts.
+and production builds on every pull request and `main` push. The
+`Authenticated visual regression` workflow builds the dashboard, fills an empty
+database with sample teams, and compares desktop and mobile pictures. It uses no
+secrets and nothing from production.
 
 Vitest covers public raffle policy, duplicate scheduling/variants, and the
 duplicate API's tenant boundary. Additional safety nets are strict TypeScript,

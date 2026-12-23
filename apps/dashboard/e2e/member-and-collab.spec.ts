@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { keepStickyShellFromCoveringWorkspace } from "./shell";
 
 const orgSlug = process.env.KOS_E2E_ORG_SLUG || "kos";
 const bannerUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`
@@ -249,13 +250,6 @@ async function fulfillJson(page: Page, pattern: string, body: unknown) {
       body: JSON.stringify(body),
     }),
   );
-}
-
-async function keepStickyShellFromCoveringWorkspace(page: Page) {
-  await page.addStyleTag({
-    content: "header.sticky { display: none !important; }",
-  });
-  await expect(page.locator("header.sticky")).toBeHidden();
 }
 
 test.describe("authenticated member and collaboration workspaces", () => {

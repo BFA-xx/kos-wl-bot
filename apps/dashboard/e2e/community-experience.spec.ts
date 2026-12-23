@@ -1,8 +1,16 @@
 import { expect, test } from "@playwright/test";
+import { keepStickyShellFromCoveringWorkspace } from "./shell";
 
 const orgSlug = process.env.KOS_E2E_ORG_SLUG || "kos";
 
 test.describe("authenticated community experience", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      // A fixed theme: Live changes with the time of day and the team's logo.
+      window.localStorage.setItem("kos-theme", "blackout");
+    });
+  });
+
   test("separates joined communities from the full directory", async ({
     page,
   }) => {
@@ -23,16 +31,10 @@ test.describe("authenticated community experience", () => {
       page.getByText("Joined", { exact: true }).first(),
     ).toBeVisible();
 
+    await keepStickyShellFromCoveringWorkspace(page);
+
     await expect(page.getByTestId("communities-directory")).toHaveScreenshot(
       "communities-mine.png",
-      {
-        maskColor: "#27272a",
-        mask: [
-          page.getByTestId("communities-metrics"),
-          page.getByTestId("community-live-status"),
-          page.locator("img"),
-        ],
-      },
     );
 
     await page.getByRole("link", { name: /Discover all/u }).click();
@@ -42,16 +44,10 @@ test.describe("authenticated community experience", () => {
     ).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("community-card").first()).toBeVisible();
 
+    // Otherwise the pointer rests on a card and lifts it.
+    await page.mouse.move(0, 0);
     await expect(page.getByTestId("communities-directory")).toHaveScreenshot(
       "communities-all.png",
-      {
-        maskColor: "#27272a",
-        mask: [
-          page.getByTestId("communities-metrics"),
-          page.getByTestId("community-live-status"),
-          page.locator("img"),
-        ],
-      },
     );
   });
 
@@ -63,17 +59,10 @@ test.describe("authenticated community experience", () => {
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(page.getByTestId("branding-form")).toBeVisible();
     await expect(page.getByLabel("Community X profile")).toBeVisible();
+    await keepStickyShellFromCoveringWorkspace(page);
 
     await expect(page.getByTestId("branding-form")).toHaveScreenshot(
       "community-branding.png",
-      {
-        maskColor: "#27272a",
-        mask: [
-          page.getByTestId("branding-form").locator("input"),
-          page.getByTestId("branding-form").locator("textarea"),
-          page.getByTestId("branding-form").locator("img"),
-        ],
-      },
     );
   });
 });
