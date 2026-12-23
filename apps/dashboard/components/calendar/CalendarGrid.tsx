@@ -13,6 +13,7 @@ import {
 } from "@/lib/team-calendar";
 import { plural } from "@/lib/format";
 import { DayCard } from "./DayCard";
+import { DayList } from "./DayList";
 
 /** The dates along the top. */
 const HEAD = 64;
@@ -146,15 +147,9 @@ export function CalendarGrid({
           </p>
         ) : null}
       </div>
-      <DayCard
-        day={opened}
-        from={date}
-        onClose={close}
-        items={items}
-        today={today}
-        now={now}
-        base={base}
-      />
+      <DayCard day={opened} from={date} today={today} onClose={close}>
+        {(day) => <DayList items={items} day={day} now={now} base={base} />}
+      </DayCard>
     </div>
   );
 }

@@ -5,6 +5,21 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## Calendar by month, and a Collab Hub calendar that fits (2026-12-23)
+
+- The team and shared calendars switch between Week and Month. The browser
+  remembers the choice. Sharing a month gives a picture and a link of that month.
+- The month is four, five or six Monday weeks, as tall as the room left in the
+  window. A day with more than fits says how many more; clicking it lists them
+  all. On a phone the month is a block of dates with the chosen day below.
+- The Collab Hub calendar was always six rows of fixed height under the totals
+  and the filters, so it ran 500px past a laptop screen. It now shares the month
+  grid above. In calendar view the totals are hidden, and search and filters sit
+  in the calendar's own line. Its weeks start on Monday now, like the other one.
+- No migration, new permission or environment variable. The bot is unchanged.
+- Checked on a production build with sample data in Chromium. Not checked:
+  Safari, Firefox, a real trackpad or a real phone.
+
 ## Calendar, sharing and a home page with nothing open (2026-12-23)
 
 - The home page no longer has an empty column when nothing is open. It leads

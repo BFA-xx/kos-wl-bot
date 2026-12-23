@@ -8,12 +8,16 @@ import { useParams, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { Segmented } from "./Segmented";
 import { NewRaffleModal } from "./NewRaffleModal";
+import {
+  CollabCalendar,
+  type CollabCalendarMode,
+  type CollabDate,
+} from "./calendar/CollabCalendar";
 import { PartnerMark, RaffleBanner } from "./CollabMedia";
 import { ImageDrop } from "./ImageDrop";
 import {
   IconArrowDown,
   IconArrowUp,
-  IconBack,
   IconCheck,
   IconClose,
   IconPlus,
@@ -22,6 +26,7 @@ import { useCan } from "@/lib/org-context";
 import { PERMISSIONS } from "@/lib/permissions";
 import { collaborationChainLabels } from "@/lib/collab-presentation";
 import type { CollabStatus } from "@/lib/collab-shared";
+import { dayStart } from "@/lib/team-calendar";
 import { confirmHold } from "@/components/live/HoldDialog";
 import { WorkButton } from "@/components/live/WorkButton";
 import { Loading } from "@/components/live/Handoff";
@@ -258,7 +263,6 @@ const EMPTY_DRAFT: DraftRow = {
 };
 
 type View = "TABLE" | "BOARD" | "CALENDAR";
-type CalendarMode = "MONTH" | "WEEK" | "AGENDA";
 type ColumnKey =
   | "project"
   | "x"
@@ -391,8 +395,8 @@ export function CollabHub() {
   const [sortKey, setSortKey] = useState<SortKey>("createdAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [view, setView] = useState<View>("TABLE");
-  const [calendarMode, setCalendarMode] = useState<CalendarMode>("MONTH");
-  const [calendarDate, setCalendarDate] = useState(() => new Date());
+  const [calendarMode, setCalendarMode] = useState<CollabCalendarMode>("MONTH");
+  const [calendarDay, setCalendarDay] = useState(() => Date.now());
   const [columnWidths, setColumnWidths] = useState(DEFAULT_COLUMN_WIDTHS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
@@ -866,6 +870,8 @@ export function CollabHub() {
     setTagFilter("");
   }
 
+  const dates = useMemo(() => collabDates(rows, org), [rows, org]);
+
   const rowProps = (row: CollabRow): RowProps => ({
     row,
     org,
@@ -888,9 +894,35 @@ export function CollabHub() {
   });
 
   const header = { active: sortKey, direction: sortDirection };
+  // The calendar fills the window, so the totals make way for it and the
+  // search moves into its own line.
+  const calendar = view === "CALENDAR";
+  const find = (
+    <div className="flex gap-2">
+      <SearchField
+        ref={searchRef}
+        pageSearch
+        label="Search collabs"
+        placeholder="Project, X handle or host"
+        value={search}
+        onChange={setSearch}
+      />
+      <button
+        type="button"
+        className="kos-btn kos-focus min-h-11 whitespace-nowrap"
+        aria-expanded={filtersOpen}
+        onClick={() => setFiltersOpen((open) => !open)}
+      >
+        Filters{activeFilters ? ` (${activeFilters})` : ""}
+      </button>
+    </div>
+  );
 
   return (
-    <div data-testid="collab-hub-workspace" className="min-w-0 pb-10">
+    <div
+      data-testid="collab-hub-workspace"
+      className={`min-w-0 ${calendar ? "" : "pb-10"}`}
+    >
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
           Collab Hub
@@ -898,7 +930,7 @@ export function CollabHub() {
         <ViewSwitcher value={view} onChange={changeView} />
         {canCreate ? (
           <button
-            className="kos-btn-primary kos-focus min-h-11 w-full whitespace-nowrap sm:w-auto"
+            className="kos-btn-primary kos-focus min-h-11 whitespace-nowrap max-sm:flex-1 max-sm:px-3"
             onClick={() => setAdding(true)}
           >
             <IconPlus strokeWidth={2.25} /> Add collab
@@ -906,77 +938,62 @@ export function CollabHub() {
         ) : null}
       </header>
 
-      <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-kos-border py-4 sm:grid-cols-3 lg:grid-cols-6">
-        {(
-          [
-            ["All collabs", metrics.total, ""],
-            ["Hosting now", metrics.hosting, "HOSTING"],
-            ["Waiting for wallets", metrics.hosted, "HOSTED"],
-            ["Completed", metrics.completed, "COMPLETED"],
-          ] as const
-        ).map(([label, value, status]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={statusFilter === status}
-            onClick={() => setStatusFilter(status)}
-            className="kos-focus group rounded-lg text-left"
-          >
-            <span
-              className={`block text-sm underline-offset-4 group-hover:underline ${
-                statusFilter === status
-                  ? "text-kos-fg underline"
-                  : "text-kos-muted"
-              }`}
-            >
-              {label}
-            </span>
-            <span className="mt-1 block text-2xl font-semibold tracking-[-0.03em] tabular-nums">
-              {data ? value.toLocaleString("en-US") : "–"}
-            </span>
-          </button>
-        ))}
-        {(
-          [
-            ["Spots in total", metrics.totalSpots.toLocaleString("en-US")],
+      {calendar ? null : (
+        <div className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-kos-border py-4 sm:grid-cols-3 lg:grid-cols-6">
+          {(
             [
-              "Average to finish",
-              `${metrics.averageDays} ${metrics.averageDays === 1 ? "day" : "days"}`,
-            ],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label}>
-            <span className="block text-sm text-kos-muted">{label}</span>
-            <span className="mt-1 block text-2xl font-semibold tracking-[-0.03em] tabular-nums">
-              {data ? value : "–"}
-            </span>
-          </div>
-        ))}
-      </div>
+              ["All collabs", metrics.total, ""],
+              ["Hosting now", metrics.hosting, "HOSTING"],
+              ["Waiting for wallets", metrics.hosted, "HOSTED"],
+              ["Completed", metrics.completed, "COMPLETED"],
+            ] as const
+          ).map(([label, value, status]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={statusFilter === status}
+              onClick={() => setStatusFilter(status)}
+              className="kos-focus group rounded-lg text-left"
+            >
+              <span
+                className={`block text-sm underline-offset-4 group-hover:underline ${
+                  statusFilter === status
+                    ? "text-kos-fg underline"
+                    : "text-kos-muted"
+                }`}
+              >
+                {label}
+              </span>
+              <span className="mt-1 block text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+                {data ? value.toLocaleString("en-US") : "–"}
+              </span>
+            </button>
+          ))}
+          {(
+            [
+              ["Spots in total", metrics.totalSpots.toLocaleString("en-US")],
+              [
+                "Average to finish",
+                `${metrics.averageDays} ${metrics.averageDays === 1 ? "day" : "days"}`,
+              ],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label}>
+              <span className="block text-sm text-kos-muted">{label}</span>
+              <span className="mt-1 block text-2xl font-semibold tracking-[-0.03em] tabular-nums">
+                {data ? value : "–"}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <section
         data-testid="collab-controls"
         aria-label="Find collabs"
-        className="mt-5"
+        className={calendar ? "" : "mt-5"}
       >
-        <div className="flex gap-2">
-          <SearchField
-            ref={searchRef}
-            pageSearch
-            label="Search collabs"
-            placeholder="Project, X handle or host"
-            value={search}
-            onChange={setSearch}
-          />
-          <button
-            type="button"
-            className="kos-btn kos-focus min-h-11 whitespace-nowrap"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen((open) => !open)}
-          >
-            Filters{activeFilters ? ` (${activeFilters})` : ""}
-          </button>
-        </div>
+        {calendar ? null : find}
         {filtersOpen ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <label>
@@ -1115,7 +1132,7 @@ export function CollabHub() {
         />
       ) : null}
 
-      <div className="mt-6">
+      <div className={calendar ? "mt-5" : "mt-6"}>
         {isLoading ? (
           <Loading label="Loading collabs" rows={7} art />
         ) : error ? (
@@ -1131,14 +1148,15 @@ export function CollabHub() {
             onMove={(row, status) => updateRow(row, { status })}
           />
         ) : view === "CALENDAR" ? (
-          <CalendarView
-            rows={rows}
-            org={org}
+          <CollabCalendar
+            dates={dates}
             mode={calendarMode}
-            date={calendarDate}
-            onModeChange={setCalendarMode}
-            onDateChange={setCalendarDate}
-          />
+            day={calendarDay}
+            onMode={setCalendarMode}
+            onDay={setCalendarDay}
+          >
+            {find}
+          </CollabCalendar>
         ) : !rows.length ? (
           <p className="text-[15px] text-kos-muted">
             {data?.collaborations.length
@@ -2912,380 +2930,61 @@ function BoardCard({
   );
 }
 
-type CalendarEventTone = "hosting" | "wallets" | "done";
-
-interface CollaborationCalendarEvent {
-  id: string;
-  date: Date;
-  label: string;
-  tone: CalendarEventTone;
-  row: CollabRow;
-}
-
-function calendarEvents(rows: CollabRow[]): CollaborationCalendarEvent[] {
+/** Every date worth seeing in a calendar: hosting, wallets due, finished. */
+function collabDates(rows: CollabRow[], org: string): CollabDate[] {
   return rows
     .flatMap((row) => {
-      const events: CollaborationCalendarEvent[] = [];
-      if (row.hostAt) {
-        events.push({
-          id: `${row.id}-hosting`,
-          date: new Date(row.hostAt),
-          label: "Hosting",
-          tone: "hosting",
-          row,
-        });
-      }
-      if (row.walletSubmissionDeadline) {
-        events.push({
-          id: `${row.id}-wallets`,
-          date: new Date(row.walletSubmissionDeadline),
-          label: "Wallets due",
-          tone: "wallets",
-          row,
-        });
-      }
-      row.raffles.forEach(({ raffle }) => {
-        if (raffle.status === "ENDED") {
-          events.push({
-            id: `${row.id}-raffle-${raffle.id}`,
-            date: new Date(raffle.endAt),
-            label: "Raffle ended",
-            tone: "done",
-            row,
-          });
-        }
+      const date = (
+        id: string,
+        at: string,
+        label: string,
+        tone: CollabDate["tone"],
+      ): CollabDate => ({
+        id: `${row.id}-${id}`,
+        time: new Date(at).getTime(),
+        name: row.projectName,
+        label,
+        tone,
+        href: `/${org}/collabs/${row.id}`,
+        logo: row.partner.logoUrl ?? projectBanner(row),
       });
-      if (
-        row.status === "COMPLETED" &&
-        row.completedAt &&
-        !events.some(
-          (event) =>
-            event.tone === "done" &&
-            event.date.toDateString() ===
-              new Date(row.completedAt!).toDateString(),
-        )
-      ) {
-        events.push({
-          id: `${row.id}-completed`,
-          date: new Date(row.completedAt),
-          label: "Completed",
-          tone: "done",
-          row,
-        });
-      }
-      return events;
-    })
-    .filter((event) => !Number.isNaN(event.date.getTime()))
-    .sort((left, right) => left.date.getTime() - right.date.getTime());
-}
-
-function dateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function startOfCalendarWeek(value: Date): Date {
-  const start = new Date(
-    value.getFullYear(),
-    value.getMonth(),
-    value.getDate(),
-  );
-  start.setDate(start.getDate() - start.getDay());
-  return start;
-}
-
-function CalendarView({
-  rows,
-  org,
-  mode,
-  date,
-  onModeChange,
-  onDateChange,
-}: {
-  rows: CollabRow[];
-  org: string;
-  mode: CalendarMode;
-  date: Date;
-  onModeChange: (mode: CalendarMode) => void;
-  onDateChange: (date: Date) => void;
-}) {
-  const events = useMemo(() => calendarEvents(rows), [rows]);
-  const byDay = useMemo(() => {
-    const grouped = new Map<string, CollaborationCalendarEvent[]>();
-    events.forEach((event) => {
-      const key = dateKey(event.date);
-      grouped.set(key, [...(grouped.get(key) ?? []), event]);
-    });
-    return grouped;
-  }, [events]);
-  const weekStart = startOfCalendarWeek(date);
-  const weekDays = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(weekStart);
-    day.setDate(day.getDate() + index);
-    return day;
-  });
-  const firstOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-  const monthGridStart = startOfCalendarWeek(firstOfMonth);
-  const monthDays = Array.from({ length: 42 }, (_, index) => {
-    const day = new Date(monthGridStart);
-    day.setDate(day.getDate() + index);
-    return day;
-  });
-  const shown =
-    mode === "WEEK"
-      ? weekDays.flatMap((day) => byDay.get(dateKey(day)) ?? [])
-      : mode === "MONTH"
-        ? events.filter(
-            (event) =>
-              event.date.getMonth() === date.getMonth() &&
-              event.date.getFullYear() === date.getFullYear(),
+      const dates: CollabDate[] = [];
+      if (row.hostAt)
+        dates.push(date("hosting", row.hostAt, "Hosting", "hosting"));
+      if (row.walletSubmissionDeadline)
+        dates.push(
+          date(
+            "wallets",
+            row.walletSubmissionDeadline,
+            "Wallets due",
+            "wallets",
+          ),
+        );
+      for (const { raffle } of row.raffles)
+        if (raffle.status === "ENDED")
+          dates.push(
+            date(`raffle-${raffle.id}`, raffle.endAt, "Raffle ended", "done"),
+          );
+      if (row.status === "COMPLETED" && row.completedAt) {
+        const completed = date(
+          "completed",
+          row.completedAt,
+          "Completed",
+          "done",
+        );
+        // Often the day its raffle ended, which already says so.
+        if (
+          !dates.some(
+            (one) =>
+              one.tone === "done" &&
+              dayStart(one.time) === dayStart(completed.time),
           )
-        : events;
-  const label =
-    mode === "AGENDA"
-      ? "Every date"
-      : mode === "WEEK"
-        ? `${weekDays[0]!.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-          })} to ${weekDays[6]!.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-          })}`
-        : date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const navigate = (direction: number) => {
-    const next = new Date(date);
-    if (mode === "WEEK") next.setDate(next.getDate() + direction * 7);
-    else next.setMonth(next.getMonth() + direction);
-    onDateChange(next);
-  };
-  const today = dateKey(new Date());
-  const step =
-    "kos-focus flex h-11 w-11 items-center justify-center rounded-xl border border-kos-border hover:bg-white/[0.06]";
-  const unit = mode === "WEEK" ? "week" : "month";
-
-  return (
-    <section data-testid="collab-calendar" aria-label="Calendar">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-h-11 w-full items-center gap-2 sm:mr-auto sm:w-auto">
-          <h2 className="mr-auto text-2xl font-semibold tracking-[-0.03em] sm:mr-3">
-            {label}
-          </h2>
-          {mode !== "AGENDA" ? (
-            <>
-              <button
-                className={step}
-                onClick={() => navigate(-1)}
-                aria-label={`Previous ${unit}`}
-              >
-                <IconBack width={20} height={20} />
-              </button>
-              <button
-                className={step}
-                onClick={() => navigate(1)}
-                aria-label={`Next ${unit}`}
-              >
-                <IconBack width={20} height={20} className="rotate-180" />
-              </button>
-            </>
-          ) : null}
-        </div>
-        {mode !== "AGENDA" ? (
-          <button
-            className="kos-btn kos-focus min-h-11"
-            onClick={() => onDateChange(new Date())}
-          >
-            Today
-          </button>
-        ) : null}
-        <Choices
-          label="Calendar range"
-          value={mode}
-          options={[
-            ["MONTH", "Month"],
-            ["WEEK", "Week"],
-            ["AGENDA", "List"],
-          ]}
-          onChange={onModeChange}
-        />
-      </div>
-
-      {mode === "MONTH" ? (
-        <div className="mt-5 hidden md:block">
-          <div className="grid grid-cols-7 pb-2 text-sm text-kos-muted">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
-              <div key={day} className="px-2">
-                {day}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 border-l border-t border-kos-border">
-            {monthDays.map((day) => {
-              const key = dateKey(day);
-              const dayEvents = byDay.get(key) ?? [];
-              const inMonth = day.getMonth() === date.getMonth();
-              return (
-                <div
-                  key={key}
-                  aria-current={key === today ? "date" : undefined}
-                  className={`min-h-28 min-w-0 border-b border-r border-kos-border p-1.5 ${key === today ? "bg-kos-card" : ""}`}
-                >
-                  <div
-                    className={`mb-1 px-1 text-sm font-medium ${
-                      key === today
-                        ? "text-kos-hot"
-                        : inMonth
-                          ? ""
-                          : "text-kos-muted"
-                    }`}
-                  >
-                    {day.getDate()}
-                  </div>
-                  <div className="space-y-1">
-                    {dayEvents.slice(0, 3).map((event) => (
-                      <CalendarEventPill
-                        key={event.id}
-                        event={event}
-                        org={org}
-                      />
-                    ))}
-                    {dayEvents.length > 3 ? (
-                      <button
-                        className="kos-focus px-1 text-xs text-kos-muted underline underline-offset-2 hover:text-kos-fg"
-                        onClick={() => {
-                          onDateChange(day);
-                          onModeChange("WEEK");
-                        }}
-                      >
-                        {dayEvents.length - 3} more
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-sm text-kos-muted">
-            Solid is a hosting day. Outlined is a wallet deadline. Plain is
-            finished.
-          </p>
-        </div>
-      ) : mode === "WEEK" ? (
-        <div className="mt-5 hidden min-h-[320px] grid-cols-7 md:grid">
-          {weekDays.map((day) => {
-            const key = dateKey(day);
-            const dayEvents = byDay.get(key) ?? [];
-            return (
-              <div
-                key={key}
-                aria-current={key === today ? "date" : undefined}
-                className={`min-w-0 border-l border-kos-border p-2 ${key === today ? "bg-kos-card" : ""}`}
-              >
-                <div
-                  className={`mb-3 text-center ${key === today ? "text-kos-hot" : ""}`}
-                >
-                  <div
-                    className={`text-sm ${key === today ? "" : "text-kos-muted"}`}
-                  >
-                    {day.toLocaleDateString("en-GB", { weekday: "short" })}
-                  </div>
-                  <div className="text-[22px] font-semibold leading-tight tracking-[-0.03em]">
-                    {day.getDate()}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  {dayEvents.map((event) => (
-                    <CalendarEventPill
-                      key={event.id}
-                      event={event}
-                      org={org}
-                      roomy
-                    />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : null}
-
-      <div className={mode === "AGENDA" ? "mt-5" : "mt-5 md:hidden"}>
-        {shown.length ? (
-          <ul className="border-b border-kos-border">
-            {shown.map((event) => (
-              <li key={event.id} className="border-t border-kos-border">
-                <Link
-                  href={`/${org}/collabs/${event.row.id}`}
-                  className="kos-focus group flex min-h-16 items-center gap-4 rounded-lg py-2.5"
-                >
-                  <span className="w-16 shrink-0 text-[15px] font-semibold tabular-nums">
-                    {event.date.toLocaleDateString("en-GB", {
-                      day: "numeric",
-                      month: "short",
-                    })}
-                  </span>
-                  <PartnerMark
-                    name={event.row.projectName}
-                    src={event.row.partner.logoUrl ?? projectBanner(event.row)}
-                    className="kos-cut h-11 w-11 [--cut:8px]"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold underline-offset-4 group-hover:underline">
-                      {event.row.projectName}
-                    </span>
-                    <span
-                      className={`block text-sm ${event.tone === "wallets" ? "text-kos-warn" : "text-kos-muted"}`}
-                    >
-                      {event.label}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-[15px] text-kos-muted">
-            {mode === "AGENDA"
-              ? "No dates yet. Hosting dates and wallet deadlines show up here."
-              : `Nothing is planned for this ${unit}.`}
-          </p>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function CalendarEventPill({
-  event,
-  org,
-  roomy = false,
-}: {
-  event: CollaborationCalendarEvent;
-  org: string;
-  roomy?: boolean;
-}) {
-  const tone =
-    event.tone === "hosting"
-      ? "border-transparent bg-kos-primary text-kos-on"
-      : event.tone === "wallets"
-        ? "border-kos-warn text-kos-warn"
-        : "border-transparent bg-kos-border text-kos-fg";
-  return (
-    <Link
-      href={`/${org}/collabs/${event.row.id}`}
-      title={`${event.label}: ${event.row.projectName}`}
-      className={`kos-focus block rounded border px-1.5 text-xs font-medium underline-offset-2 hover:underline ${roomy ? "py-1.5 leading-snug" : "truncate py-0.5"} ${tone}`}
-    >
-      {event.row.projectName}
-      {roomy ? (
-        <span className="block font-normal">{event.label}</span>
-      ) : (
-        <span className="sr-only">, {event.label}</span>
-      )}
-    </Link>
-  );
+        )
+          dates.push(completed);
+      }
+      return dates;
+    })
+    .filter((date) => !Number.isNaN(date.time));
 }
 
 function BrandingOverrideModal({

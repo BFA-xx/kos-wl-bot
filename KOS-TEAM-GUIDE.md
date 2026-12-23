@@ -48,8 +48,9 @@ usernames. The **Dashboard** tab shows live activity; **Analytics** shows trends
 top raffles and top hosts.
 
 **Share** on the calendar and in **Analytics** makes a picture to post in Discord
-or on X. The calendar also gives you a link that keeps itself up to date. Drafts,
-hidden entry counts and people's names are never in them.
+or on X. The calendar also gives you a link that keeps itself up to date. Switch it
+between **Week** and **Month** to share either one. Drafts, hidden entry counts and
+people's names are never in them.
 
 ## 6. End & pick winners
 A raffle ends at its end time automatically, or hit **End Now** on the raffle
