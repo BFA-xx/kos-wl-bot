@@ -45,6 +45,7 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
           status: true,
           createdByName: true,
           bannerUrl: true,
+          hideEntries: true,
         },
       }),
       prisma.raffle.aggregate({ where: rScope, _sum: { entryCount: true }, _count: true }),

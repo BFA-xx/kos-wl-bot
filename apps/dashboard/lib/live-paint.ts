@@ -32,7 +32,7 @@ function turnTo(top: Entry | null) {
 }
 
 /** Uploaded banners live on this site, so ask for them from here. */
-function readableUrl(src: string): string {
+export function readableUrl(src: string): string {
   const own = /^https:\/\/raffle\.koslabs\.app(\/r\/\d+\/banner.*)$/u.exec(src);
   return own && location.hostname.endsWith("koslabs.app") ? own[1]! : src;
 }

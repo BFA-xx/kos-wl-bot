@@ -16,7 +16,11 @@ import { plural } from "@/lib/format";
 import { Bone, Loading } from "@/components/live/Handoff";
 import { LiveColour } from "@/components/live/LiveColour";
 import { RaffleArt } from "@/components/member/RaffleArt";
+import { StatsShare } from "@/components/team/StatsShare";
 import { TrendBars, type TrendPoint } from "@/components/team/TrendBars";
+import { IconShare } from "@/components/icons";
+import { useOrg } from "@/lib/org-context";
+import { datesBack, type StatsPicture } from "@/lib/stats-image";
 
 const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
@@ -32,6 +36,7 @@ interface Analytics {
     status: string;
     createdByName: string | null;
     bannerUrl: string | null;
+    hideEntries: boolean;
   }[];
   hosts: { name: string; raffles: number; entries: number }[];
   totalEntries: number;
@@ -47,7 +52,9 @@ const RANGES = [
 
 export default function AnalyticsPage() {
   const { org } = useParams<{ org: string }>();
+  const { name } = useOrg();
   const [days, setDays] = useState("30");
+  const [sharing, setSharing] = useState(false);
   const { data } = useSWR<Analytics>(
     `/api/${org}/analytics?days=${days}`,
     fetcher,
@@ -63,12 +70,62 @@ export default function AnalyticsPage() {
     );
 
   const top = data?.topRaffles[0];
+  const sum = (points: TrendPoint[]) =>
+    points.reduce((total, point) => total + point.value, 0);
+  const picture: StatsPicture | null = data
+    ? {
+        name,
+        span: datesBack(Number(days), Date.now()),
+        entries: sum(data.entriesSeries),
+        figures: [
+          { label: "New raffles", value: sum(data.rafflesSeries) },
+          { label: "Raffles so far", value: data.totalRaffles },
+        ],
+        bars: data.entriesSeries.map((point, index, all) => ({
+          value: point.value,
+          // The end belongs to the next bar, so step back into this one.
+          label: new Date(
+            index === all.length - 1
+              ? Date.parse(point.to) - 1
+              : Date.parse(point.from),
+          ).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+        })),
+        // A raffle that hides its entry count keeps it hidden here too.
+        top: data.topRaffles
+          .filter((raffle) => !raffle.hideEntries && raffle.entryCount > 0)
+          .slice(0, 3)
+          .map((raffle) => ({
+            // One project often runs a GTD and an FCFS raffle.
+            name: [raffle.projectName, raffle.title].filter(Boolean).join(", "),
+            entries: raffle.entryCount,
+          })),
+      }
+    : null;
   return (
     <>
       {top ? <LiveColour src={top.bannerUrl} name={top.projectName} /> : null}
       <PageTitle
         title="Analytics"
-        action={<Segmented options={RANGES} value={days} onChange={setDays} />}
+        action={
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented options={RANGES} value={days} onChange={setDays} />
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!data}
+              onClick={() => setSharing(true)}
+              className="kos-btn kos-focus min-h-11"
+            >
+              <IconShare width={18} height={18} strokeWidth={2} /> Share
+            </button>
+          </div>
+        }
+      />
+      <StatsShare
+        open={sharing}
+        stats={picture}
+        slug={org}
+        onClose={() => setSharing(false)}
       />
 
       {data ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitFontSize } from "./winner-image";
+import { fitFontSize } from "./share-image";
 
 describe("winner image text", () => {
   const measure = (perPixel: number) => (size: number) => size * perPixel;

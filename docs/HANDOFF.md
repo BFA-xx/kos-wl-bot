@@ -1,9 +1,38 @@
 # Engineering Handoff
 
-Last updated: 2026-12-22
+Last updated: 2026-12-23
 Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
+
+## Calendar, sharing and a home page with nothing open (2026-12-23)
+
+- The home page no longer has an empty column when nothing is open. It leads
+  with the next raffle to open, else with the latest result and "Run it again",
+  else with an invitation to run a first raffle (`components/team/HomeRaffles`).
+  `GET /api/[org]/overview` returns the last four finished raffles as `recent`.
+- Going back in the calendar used to blank it. Every step asked for a new two
+  weeks and kept nothing, so the page emptied, shrank and jumped to the top until
+  the answer came. `components/calendar/useCalendar` now loads fixed four-week
+  blocks ahead of where you are and keeps what it has when a refresh fails.
+- The calendar is as tall as the room left in the window, never taller
+  (`useRoom`). Under 240px of room the page scrolls instead, because the bars
+  can't be read. Narrow windows show one week. Phones show two weeks of dates and
+  the raffles of the day you tap; that list can still be longer than the screen.
+- One sideways flick is one week. `flicks()` tells a new flick from the glide of
+  the last one.
+- `/c/[slug]/calendar` is the calendar to share. It needs a KOS sign-in like the
+  community page, and shows public raffles only.
+- The calendar, the home numbers and Analytics have a share window
+  (`components/live/ShareSheet`) that makes a picture in the browser. Nothing is
+  uploaded. See `ARCHITECTURE.md`, "Shared pictures", for what must stay out.
+- Browsers refuse to read a picture from a host that doesn't allow it. A banner
+  on such a host is left out of the shared picture; banners uploaded to KOS are
+  fine.
+- `lib/winner-image.ts` now uses the helpers in `lib/share-image.ts`.
+- No migration, new permission or environment variable. The bot is unchanged.
+- Checked on a production build with sample data in Chromium. Not checked:
+  Safari, Firefox, a real trackpad or a real phone.
 
 ## Easier community setup and whole banners (2026-12-22)
 
@@ -181,7 +210,7 @@ Previous audited production baseline: `d079d52`
   duplicate route. `NewRaffleModal` is still used by the Duplicate menu and the
   Collab Hub.
 - `/[org]/calendar` shows two weeks of raffles, raids and campaigns from
-  `GET /api/[org]/calendar`. Phones get a list of days.
+  `GET /api/[org]/calendar`. (Phones got a list of days until 2026-12-23.)
 - Search is a dialog on Cmd/Ctrl+K and `/`, backed by `GET /api/[org]/search`.
   The Collab Hub keeps `/` for its own search, and now reads `?q=`.
 - No migration, new permission or environment variable.

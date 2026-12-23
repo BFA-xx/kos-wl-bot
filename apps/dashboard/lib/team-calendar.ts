@@ -32,8 +32,51 @@ export function weekStart(time: number): number {
 }
 
 /** The first moment of each day shown. */
-export function calendarDays(from: number): number[] {
-  return Array.from({ length: CALENDAR_DAYS }, (_, i) => dayStart(from, i));
+export function calendarDays(from: number, count = CALENDAR_DAYS): number[] {
+  return Array.from({ length: count }, (_, i) => dayStart(from, i));
+}
+
+export interface CalendarBlock {
+  from: number;
+  to: number;
+}
+
+const WEEK = 7 * 86_400_000;
+/** Any Monday will do, as long as it never changes. */
+const anchor = () => new Date(2024, 0, 1).getTime();
+
+/**
+ * Weeks are fetched four at a time, always cut at the same Mondays. These are
+ * the two blocks that hold the weeks on screen. They reach at least two weeks
+ * further back and one further on, so the next step is there before it is
+ * asked for.
+ */
+export function calendarBlocks(from: number): [CalendarBlock, CalendarBlock] {
+  // Rounded, because a week in which the clocks change is an hour off.
+  const week = Math.round((from - anchor()) / WEEK);
+  const first = Math.floor((week - 2) / 4);
+  const block = (index: number) => ({
+    from: dayStart(anchor(), index * 28),
+    to: dayStart(anchor(), (index + 1) * 28),
+  });
+  return [block(first), block(first + 1)];
+}
+
+/** Weeks between the week of `now` and the one a shared address names. */
+export function weeksAway(day: string | null, now: number): number {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(day ?? "");
+  if (!parts) return 0;
+  const [year, month, date] = parts.slice(1).map(Number);
+  const time = new Date(year!, month! - 1, date!).getTime();
+  const weeks = Math.round((weekStart(time) - weekStart(now)) / WEEK);
+  return Math.abs(weeks) <= 520 ? weeks : 0;
+}
+
+/** "2026-12-21", in local time, for the address. */
+export function dayKey(time: number): string {
+  const date = new Date(time);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 export interface CalendarBar {
@@ -48,9 +91,10 @@ export interface CalendarBar {
 export function calendarBars(
   items: CalendarItem[],
   from: number,
+  count = CALENDAR_DAYS,
 ): CalendarBar[] {
-  const days = calendarDays(from);
-  const end = dayStart(from, CALENDAR_DAYS);
+  const days = calendarDays(from, count);
+  const end = dayStart(from, count);
   const rows: number[] = [];
   return [...items]
     .sort(
@@ -127,9 +171,32 @@ export function dayMoments(
     .sort((a, b) => a.time - b.time);
 }
 
+/** What is on all day: open, but neither opening nor closing on it. */
+export function dayRunning(items: CalendarItem[], day: number): CalendarItem[] {
+  const next = dayStart(day, 1);
+  return items
+    .filter(
+      (item) =>
+        item.status !== "DRAFT" &&
+        Date.parse(item.startAt) < day &&
+        (item.endAt === null || Date.parse(item.endAt) >= next),
+    )
+    .sort(
+      (a, b) =>
+        (a.endAt ? Date.parse(a.endAt) : Infinity) -
+          (b.endAt ? Date.parse(b.endAt) : Infinity) ||
+        a.name.localeCompare(b.name),
+    );
+}
+
 /** "21 December to 3 January". The year shows once neither end is in this one. */
-export function rangeTitle(from: number, now: number): string {
-  const last = dayStart(from, CALENDAR_DAYS - 1);
+export function rangeTitle(
+  from: number,
+  now: number,
+  count = CALENDAR_DAYS,
+  month: "long" | "short" = "long",
+): string {
+  const last = dayStart(from, count - 1);
   const thisYear = new Date(now).getFullYear();
   const far = [from, last].every(
     (time) => new Date(time).getFullYear() !== thisYear,
@@ -137,7 +204,7 @@ export function rangeTitle(from: number, now: number): string {
   const text = (time: number, year: boolean) =>
     new Date(time).toLocaleDateString("en-GB", {
       day: "numeric",
-      month: "long",
+      month,
       ...(year ? { year: "numeric" } : {}),
     });
   return `${text(from, false)} to ${text(last, far)}`;
