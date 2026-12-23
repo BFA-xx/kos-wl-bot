@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { Segmented } from "@/components/ui";
-import { IconPlus } from "@/components/icons";
-import { RaffleQuickActions } from "@/components/RaffleQuickActions";
+import { IconPlus, IconShare } from "@/components/icons";
 import { RaffleArt } from "@/components/member/RaffleArt";
 import { fetchJson, useNow } from "@/components/member/useMemberRaffles";
 import { dayAndTime, shortTimeLeft } from "@/lib/member-raffles";
@@ -16,20 +15,19 @@ import { LiveColour, useArtColour } from "@/components/live/LiveColour";
 import { Rolling } from "@/components/live/Rolling";
 import { artChip } from "@/lib/live-colour";
 import { EntryBars } from "./EntryBars";
+import {
+  FirstRaffle,
+  LatestResults,
+  NextRaffle,
+  RaffleRow,
+  RowActions,
+  type FinishedRaffle,
+  type HomeRaffle,
+} from "./HomeRaffles";
 import { NeedsList } from "./NeedsList";
+import { StatsShare } from "./StatsShare";
+import { datesBack, type StatsPicture } from "@/lib/stats-image";
 import { Bone } from "@/components/live/Handoff";
-
-interface HomeRaffle {
-  id: number;
-  projectName: string;
-  title: string;
-  status: string;
-  spots: number;
-  entryCount: number;
-  startAt: string;
-  endAt: string;
-  bannerUrl: string | null;
-}
 
 interface Overview {
   error?: string;
@@ -44,6 +42,7 @@ interface Overview {
   };
   series: { label: string; value: number }[];
   live: HomeRaffle[];
+  recent: FinishedRaffle[];
 }
 
 type Range = "7d" | "1m" | "3m" | "all";
@@ -53,6 +52,7 @@ const RANGES: { key: Range; label: string; long: string }[] = [
   { key: "3m", label: "3M", long: "last 90 days" },
   { key: "all", label: "All", long: "all time" },
 ];
+const DAYS = { "7d": 7, "1m": 30, "3m": 90 };
 
 export function TeamHome() {
   const { slug } = useOrg();
@@ -74,7 +74,12 @@ export function TeamHome() {
   const failed = Boolean(overview.error || overview.data?.error);
   const [lit, setLit] = useState<number | null>(null);
   const running = data?.live.filter((raffle) => raffle.status === "LIVE") ?? [];
-  const shown = running.find((raffle) => raffle.id === lit) ?? running[0];
+  // With nothing open, the page takes the colours of what leads it instead.
+  const shown =
+    running.find((raffle) => raffle.id === lit) ??
+    running[0] ??
+    data?.live[0] ??
+    data?.recent[0];
 
   return (
     <>
@@ -107,22 +112,16 @@ export function TeamHome() {
       </div>
 
       <div className="mt-8 grid gap-x-12 gap-y-10 xl:grid-cols-[1.25fr_1fr]">
-        <section aria-labelledby="live-now" className="min-w-0">
-          <h2
-            id="live-now"
-            className="text-xl font-semibold tracking-[-0.02em]"
-          >
-            Live now
-          </h2>
-          <LiveRaffles
-            raffles={data?.live ?? null}
+        <div className="min-w-0">
+          <Raffles
+            data={data}
             failed={failed}
             now={now}
             slug={slug}
             onChange={() => void overview.mutate()}
             onLight={setLit}
           />
-        </section>
+        </div>
         <Entries
           data={data}
           failed={failed}
@@ -135,15 +134,15 @@ export function TeamHome() {
   );
 }
 
-function LiveRaffles({
-  raffles,
+function Raffles({
+  data,
   failed,
   now,
   slug,
   onChange,
   onLight,
 }: {
-  raffles: HomeRaffle[] | null;
+  data: Overview | undefined;
   failed: boolean;
   now: number | null;
   slug: string;
@@ -151,13 +150,13 @@ function LiveRaffles({
   /** The raffle whose colours the page should take. */
   onLight: (id: number) => void;
 }) {
-  if (!raffles || now === null)
+  if (!data || now === null)
     return failed ? (
-      <p role="alert" className="mt-4 text-sm text-kos-muted">
+      <p role="alert" className="text-sm text-kos-muted">
         Couldn’t load your raffles. Trying again.
       </p>
     ) : (
-      <div aria-hidden className="kos-outline mt-4 grid gap-5 sm:grid-cols-2">
+      <div aria-hidden className="kos-outline grid gap-5 sm:grid-cols-2">
         {[0, 1].map((tile) => (
           <div key={tile}>
             <Bone className="kos-cut h-44 w-full [--cut:22px]" />
@@ -167,35 +166,48 @@ function LiveRaffles({
         ))}
       </div>
     );
-  const live = raffles.filter((raffle) => raffle.status === "LIVE");
-  const upcoming = raffles
+  const live = data.live.filter((raffle) => raffle.status === "LIVE");
+  const upcoming = data.live
     .filter((raffle) => raffle.status === "UPCOMING")
     .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  if (live.length + upcoming.length + data.recent.length === 0)
+    return <FirstRaffle slug={slug} />;
+
+  const quiet = live.length === 0;
+  const rows = quiet ? upcoming.slice(1) : upcoming;
+  const place = { now, slug, onChange };
   return (
     <>
-      {live.length > 0 ? (
-        <ul className="mt-4 grid gap-x-5 gap-y-8 sm:grid-cols-2">
-          {live.map((raffle) => (
-            <LiveRaffle
-              key={raffle.id}
-              raffle={raffle}
-              now={now}
-              slug={slug}
-              onChange={onChange}
-              onLight={onLight}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-3 text-[15px] text-kos-muted">
-          No raffle is open right now.
-        </p>
+      {quiet ? null : (
+        <section aria-labelledby="live-now">
+          <h2
+            id="live-now"
+            className="text-xl font-semibold tracking-[-0.02em]"
+          >
+            Live now
+          </h2>
+          <ul
+            className={`mt-4 grid gap-x-5 gap-y-8 ${live.length > 1 ? "sm:grid-cols-2" : ""}`}
+          >
+            {live.map((raffle) => (
+              <LiveRaffle
+                key={raffle.id}
+                raffle={raffle}
+                alone={live.length === 1}
+                now={now}
+                slug={slug}
+                onChange={onChange}
+                onLight={onLight}
+              />
+            ))}
+          </ul>
+        </section>
       )}
 
       {upcoming.length > 0 ? (
-        <>
-          <div className="mt-9 flex items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">
+        <section aria-labelledby="next" className={quiet ? "" : "mt-9"}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="next" className="text-xl font-semibold tracking-[-0.02em]">
               Opening next
             </h2>
             <Link
@@ -205,32 +217,34 @@ function LiveRaffles({
               Open calendar
             </Link>
           </div>
-          <ul className="mt-2 divide-y divide-kos-border">
-            {upcoming.map((raffle) => (
-              <li key={raffle.id} className="flex items-center gap-2 py-2">
-                <Link
-                  href={`/${slug}/raffles/${raffle.id}`}
-                  className="kos-focus group flex min-h-12 min-w-0 flex-1 items-center gap-3.5 rounded-lg"
+          {quiet ? (
+            <NextRaffle raffle={upcoming[0]!} now={now} slug={slug} />
+          ) : null}
+          {rows.length > 0 ? (
+            <ul
+              className={`divide-y divide-kos-border ${quiet ? "mt-5 border-t border-kos-border" : "mt-2"}`}
+            >
+              {rows.map((raffle) => (
+                <RaffleRow
+                  key={raffle.id}
+                  raffle={raffle}
+                  slug={slug}
+                  onChange={onChange}
                 >
-                  <RaffleArt
-                    src={raffle.bannerUrl}
-                    name={raffle.projectName}
-                    className="kos-cut h-11 w-11 shrink-0 [--cut:8px]"
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold underline-offset-4 group-hover:underline">
-                      {raffle.projectName}
-                    </span>
-                    <span className="block text-sm text-kos-muted">
-                      Opens {lowerDay(dayAndTime(raffle.startAt, now))}
-                    </span>
-                  </span>
-                </Link>
-                <RowActions raffle={raffle} slug={slug} onChange={onChange} />
-              </li>
-            ))}
-          </ul>
-        </>
+                  Opens {lowerDay(dayAndTime(raffle.startAt, now))}
+                </RaffleRow>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+
+      {live.length + upcoming.length <= 2 ? (
+        <LatestResults
+          raffles={data.recent}
+          lead={live.length + upcoming.length === 0}
+          {...place}
+        />
       ) : null}
     </>
   );
@@ -238,12 +252,15 @@ function LiveRaffles({
 
 function LiveRaffle({
   raffle,
+  alone,
   now,
   slug,
   onChange,
   onLight,
 }: {
   raffle: HomeRaffle;
+  /** The only one open gets the whole width. */
+  alone: boolean;
   now: number;
   slug: string;
   onChange: () => void;
@@ -263,9 +280,10 @@ function LiveRaffle({
       >
         <RaffleArt
           lively
+          whole={alone}
           src={raffle.bannerUrl}
           name={raffle.projectName}
-          className="kos-cut h-44 w-full [--cut:22px]"
+          className={`kos-cut w-full [--cut:22px] ${alone ? "h-52 sm:h-72" : "h-44"}`}
         />
         <span
           className="absolute bottom-0 right-0 border-l-4 border-t-4 border-kos-bg px-3 py-1.5 text-sm font-semibold tabular-nums"
@@ -301,34 +319,6 @@ function LiveRaffle({
   );
 }
 
-function RowActions({
-  raffle,
-  slug,
-  onChange,
-}: {
-  raffle: HomeRaffle;
-  slug: string;
-  onChange: () => void;
-}) {
-  const canCreate = useCan(PERMISSIONS.RAFFLE_CREATE);
-  const canEdit = useCan(PERMISSIONS.RAFFLE_EDIT);
-  const canDelete = useCan(PERMISSIONS.RAFFLE_DELETE);
-  return (
-    <div className="shrink-0">
-      <RaffleQuickActions
-        raffleId={raffle.id}
-        projectName={raffle.projectName}
-        canDuplicate={canCreate}
-        canDelete={canDelete}
-        orgSlug={slug}
-        raffleStatus={raffle.status}
-        onDeleted={onChange}
-        editHref={canEdit ? `/${slug}/raffles/${raffle.id}?edit=1` : undefined}
-      />
-    </div>
-  );
-}
-
 function Entries({
   data,
   failed,
@@ -342,7 +332,8 @@ function Entries({
   onRange: (range: Range) => void;
   slug: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const { name } = useOrg();
+  const [sharing, setSharing] = useState(false);
   const stats = data?.stats;
   const chosen = RANGES.find((option) => option.key === range)!;
   // These are rolling 24-hour stretches, so the last one is not "today".
@@ -352,24 +343,20 @@ function Entries({
       : point,
   );
 
-  async function copyStats() {
-    if (!stats) return;
-    const text = [
-      `KOS Raffle Stats, ${chosen.long}`,
-      `Raffles: ${stats.rangeRaffles}`,
-      `Entries: ${stats.rangeEntries}`,
-      `Unique participants: ${stats.uniqueParticipants}`,
-      `Winners: ${stats.rangeWinners}`,
-      `Live now: ${stats.liveRaffles}`,
-    ].join("\n");
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* The clipboard can be blocked; the numbers are on screen anyway. */
-    }
-  }
+  const picture: StatsPicture | null = stats
+    ? {
+        name,
+        span: range === "all" ? "all time" : datesBack(DAYS[range], Date.now()),
+        entries: stats.rangeEntries,
+        figures: [
+          { label: "Raffles", value: stats.rangeRaffles },
+          { label: "People", value: stats.uniqueParticipants },
+          { label: "Winners", value: stats.rangeWinners },
+        ],
+        // Without "Last 24h", which is only true today.
+        bars: data?.series ?? [],
+      }
+    : null;
 
   return (
     <section aria-labelledby="entries" className="min-w-0">
@@ -419,12 +406,12 @@ function Entries({
           <div className="mt-3 flex flex-wrap items-center gap-x-5">
             <button
               type="button"
-              onClick={copyStats}
-              className="kos-focus min-h-11 rounded-lg text-sm font-medium text-kos-muted hover:text-kos-fg"
+              aria-haspopup="dialog"
+              onClick={() => setSharing(true)}
+              className="kos-focus inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-medium text-kos-muted hover:text-kos-fg"
             >
-              <span aria-live="polite">
-                {copied ? "Copied" : "Copy these numbers"}
-              </span>
+              <IconShare width={16} height={16} strokeWidth={2} /> Share these
+              numbers
             </button>
             <Link
               href={`/${slug}/analytics`}
@@ -445,6 +432,12 @@ function Entries({
           <Bone className="mt-6 h-12 w-full" />
         </div>
       )}
+      <StatsShare
+        open={sharing}
+        stats={picture}
+        slug={slug}
+        onClose={() => setSharing(false)}
+      />
     </section>
   );
 }

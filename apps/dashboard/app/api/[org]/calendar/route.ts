@@ -2,12 +2,17 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { AccessError, guildScope, requireOrgAccess } from "@/lib/access";
 import { hasPermission, PERMISSIONS } from "@/lib/permissions";
+import {
+  CALENDAR_RAFFLE,
+  calendarRange,
+  raffleItem,
+  reallyEnded,
+  stillOn,
+} from "@/lib/calendar-items";
 import type { CalendarItem } from "@/lib/team-calendar";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const MAX_SPAN = 62 * 86_400_000;
 
 /** Raffles, raids and campaigns that are on at any point between two times. */
 export async function GET(
@@ -16,11 +21,10 @@ export async function GET(
 ) {
   try {
     const access = await requireOrgAccess(params.org);
-    const from = new Date(req.nextUrl.searchParams.get("from") ?? "");
-    const to = new Date(req.nextUrl.searchParams.get("to") ?? "");
-    const span = to.getTime() - from.getTime();
-    if (!(span > 0 && span <= MAX_SPAN))
+    const range = calendarRange(req.nextUrl.searchParams);
+    if (!range)
       return NextResponse.json({ error: "Pick valid dates." }, { status: 400 });
+    const { from, to } = range;
 
     const organizationId = access.org.id;
     const shown = { status: { not: "CANCELLED" as const } };
@@ -29,17 +33,9 @@ export async function GET(
       prisma.raffle.findMany({
         where: { ...guildScope(access.guildIds), ...shown, ...during },
         orderBy: { startAt: "asc" },
-        take: 200,
-        select: {
-          id: true,
-          projectName: true,
-          title: true,
-          status: true,
-          startAt: true,
-          endAt: true,
-          endedAt: true,
-          bannerUrl: true,
-        },
+        // Four weeks of a busy community; dropping any would leave gaps.
+        take: 500,
+        select: CALENDAR_RAFFLE,
       }),
       hasPermission(access, PERMISSIONS.RAID_VIEW)
         ? prisma.raid.findMany({
@@ -77,25 +73,8 @@ export async function GET(
         : [],
     ]);
 
-    // Something ended early stops on the day it really ended.
-    const ended = (row: { endAt: Date; endedAt: Date | null }) =>
-      (row.endedAt && row.endedAt < row.endAt
-        ? row.endedAt
-        : row.endAt
-      ).toISOString();
-
     const items: CalendarItem[] = [
-      ...raffles.map((raffle) => ({
-        id: `raffle-${raffle.id}`,
-        kind: "raffle" as const,
-        name: raffle.projectName,
-        detail: raffle.title,
-        status: raffle.status,
-        startAt: raffle.startAt.toISOString(),
-        endAt: ended(raffle),
-        bannerUrl: raffle.bannerUrl,
-        path: `raffles/${raffle.id}`,
-      })),
+      ...raffles.map((raffle) => raffleItem(raffle, `raffles/${raffle.id}`)),
       ...raids.map((raid) => ({
         id: `raid-${raid.id}`,
         kind: "raid" as const,
@@ -103,7 +82,7 @@ export async function GET(
         detail: "",
         status: raid.status,
         startAt: raid.startAt.toISOString(),
-        endAt: ended(raid),
+        endAt: reallyEnded(raid),
         bannerUrl: null,
         path: "raids",
       })),
@@ -119,7 +98,7 @@ export async function GET(
         bannerUrl: null,
         path: "campaigns",
       })),
-    ].filter((item) => !item.endAt || Date.parse(item.endAt) > from.getTime());
+    ].filter((item) => stillOn(item, from));
     return NextResponse.json({ items });
   } catch (err) {
     if (err instanceof AccessError)

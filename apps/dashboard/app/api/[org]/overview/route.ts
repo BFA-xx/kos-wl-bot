@@ -69,6 +69,7 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
       uniqueRows,
       live,
       chartRows,
+      recent,
     ] = await Promise.all([
       prisma.raffle.count({ where: rScope }),
       prisma.raffle.count({ where: { ...rScope, status: "LIVE" } }),
@@ -102,6 +103,26 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
           take: 50000,
         });
       })(),
+      prisma.raffle.findMany({
+        where: { ...rScope, status: "ENDED" },
+        orderBy: [{ endedAt: { sort: "desc", nulls: "last" } }, { id: "desc" }],
+        take: 4,
+        select: {
+          id: true,
+          projectName: true,
+          title: true,
+          status: true,
+          spots: true,
+          entryCount: true,
+          startAt: true,
+          endAt: true,
+          endedAt: true,
+          bannerUrl: true,
+          holdResults: true,
+          resultsPublishedAt: true,
+          _count: { select: { winners: { where: { replaced: false } } } },
+        },
+      }),
     ]);
 
     const { span, buckets } = chartConfig(range);
@@ -144,6 +165,12 @@ export async function GET(req: NextRequest, { params }: { params: { org: string 
         startAt: r.startAt,
         endAt: r.endAt,
         bannerUrl: r.bannerUrl,
+      })),
+      recent: recent.map(({ _count, holdResults, resultsPublishedAt, endedAt, ...r }) => ({
+        ...r,
+        endAt: endedAt ?? r.endAt,
+        winners: _count.winners,
+        held: holdResults && !resultsPublishedAt,
       })),
     });
   } catch (err) {

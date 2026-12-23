@@ -642,6 +642,22 @@ textarea {
     transform: translateY(0);
   }
 }
+/* Weeks come in from the side they were asked from. The dates stay put. */
+.kos-weeks[data-way] {
+  animation: kos-weeks 0.28s cubic-bezier(0.2, 0.85, 0.2, 1) both;
+}
+.kos-weeks[data-way="back"] {
+  --way: -28px;
+}
+.kos-weeks[data-way="on"] {
+  --way: 28px;
+}
+@keyframes kos-weeks {
+  from {
+    opacity: 0.35;
+    transform: translateX(var(--way));
+  }
+}
 .kos-fade {
   animation: kos-fade-up 0.28s ease both;
 }
