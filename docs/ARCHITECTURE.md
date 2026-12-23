@@ -267,13 +267,22 @@ Rerolls and publication requests take turns under the raffle row lock.
 - Both use `components/calendar/Calendar` and build their items with
   `lib/calendar-items.ts`, so a raffle ends on the same day in both.
 - `lib/team-calendar.ts` holds the date work. `calendarBlocks` cuts time into
-  four-week blocks at fixed Mondays, so stepping a week reuses what is loaded.
-- `?week=YYYY-MM-DD` opens a week. This week has no parameter.
+  four-week blocks at fixed Mondays, so stepping reuses what is loaded. The week
+  view loads two blocks and the month view five, which covers the months on
+  either side.
+- `?week=YYYY-MM-DD` opens a week and `?month=YYYY-MM` a month. A link to now
+  carries `?view=weeks` or `?view=month` instead, so it never goes stale. With no
+  parameter the calendar opens on the view last used in that browser.
+- `components/calendar/MonthGrid` draws a month at exactly the height it is
+  given, and counts what a day has no room for (`weekThatFits`).
+- The Collab Hub calendar (`components/calendar/CollabCalendar`) uses the same
+  `MonthGrid`, `PhoneCalendar`, `useRoom` and `useSideways`.
 
 ### Shared pictures
 
-`lib/calendar-image.ts`, `lib/stats-image.ts` and `lib/winner-image.ts` draw on a
-canvas in the browser with the helpers in `lib/share-image.ts`. A shared picture
+`lib/calendar-image.ts`, `lib/month-image.ts`, `lib/stats-image.ts` and
+`lib/winner-image.ts` draw on a canvas in the browser with the helpers in
+`lib/share-image.ts`. A shared picture
 leaves the team, so it must never carry:
 
 - drafts, raids or campaigns (`shareableItems`);

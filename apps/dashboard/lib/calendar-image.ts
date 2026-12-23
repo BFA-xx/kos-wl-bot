@@ -16,10 +16,10 @@ import {
   type CalendarItem,
 } from "./team-calendar";
 
-const WIDTH = 1600;
-const EDGE = 64;
+export const WIDTH = 1600;
+export const EDGE = 64;
 const TOP = 312;
-const FOOT = 104;
+export const FOOT = 104;
 
 /** What others may see: raffles that are out. Raids and drafts stay inside. */
 export function shareableItems(items: CalendarItem[]): CalendarItem[] {
@@ -88,27 +88,7 @@ export async function drawCalendarImage(input: {
   const wide = WIDTH - EDGE * 2;
   drawGround(sheet, WIDTH, height);
 
-  ctx.fillStyle = color("--kos-fg");
-  drawLogo(ctx, WIDTH - EDGE, 104, 150);
-  ctx.textBaseline = "alphabetic";
-  ctx.font = font(34, 500);
-  ctx.fillStyle = color("--kos-muted");
-  text(`${input.name} raffles`, EDGE, 100, wide - 220);
-  const title = rangeTitle(from, now, days);
-  ctx.fillStyle = color("--kos-fg");
-  ctx.letterSpacing = "-3px";
-  const size = fitFontSize(
-    (px) => {
-      ctx.font = font(px);
-      return ctx.measureText(title).width;
-    },
-    wide,
-    84,
-    48,
-  );
-  ctx.font = font(size);
-  ctx.fillText(title, EDGE - 3, 186);
-  ctx.letterSpacing = "0px";
+  drawHead(sheet, `${input.name} raffles`, rangeTitle(from, now, days));
 
   const column = wide / days;
   const bottom = height - FOOT;
@@ -195,13 +175,48 @@ export async function drawCalendarImage(input: {
     ctx.textAlign = "left";
   }
 
+  drawFoot(sheet, height, from);
+  return sheet.done();
+}
+
+type Sheet = NonNullable<Awaited<ReturnType<typeof startSheet>>>;
+
+/** Whose raffles, and when, over the calendar. */
+export function drawHead(sheet: Sheet, whose: string, title: string) {
+  const { ctx, color, font, text } = sheet;
+  const wide = WIDTH - EDGE * 2;
+  ctx.fillStyle = color("--kos-fg");
+  drawLogo(ctx, WIDTH - EDGE, 104, 150);
+  ctx.textBaseline = "alphabetic";
+  ctx.font = font(34, 500);
+  ctx.fillStyle = color("--kos-muted");
+  text(whose, EDGE, 100, wide - 220);
+  ctx.fillStyle = color("--kos-fg");
+  ctx.letterSpacing = "-3px";
+  const size = fitFontSize(
+    (px) => {
+      ctx.font = font(px);
+      return ctx.measureText(title).width;
+    },
+    wide,
+    84,
+    48,
+  );
+  ctx.font = font(size);
+  ctx.fillText(title, EDGE - 3, 186);
+  ctx.letterSpacing = "0px";
+}
+
+/** The time zone the times are in, and where to find KOS. */
+export function drawFoot(sheet: Sheet, height: number, day: number) {
+  const { ctx, color, font } = sheet;
   ctx.fillStyle = color("--kos-muted");
   ctx.font = font(24, 500);
   const zone = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short" })
-    .formatToParts(new Date(from))
+    .formatToParts(new Date(day))
     .find((part) => part.type === "timeZoneName")?.value;
   ctx.fillText(zone ? `Times are in ${zone}` : "", EDGE, height - 44);
   ctx.textAlign = "right";
   ctx.fillText("raffle.koslabs.app", WIDTH - EDGE, height - 44);
-  return sheet.done();
+  ctx.textAlign = "left";
 }

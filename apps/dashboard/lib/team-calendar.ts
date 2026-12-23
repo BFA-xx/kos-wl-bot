@@ -31,6 +31,32 @@ export function weekStart(time: number): number {
   return dayStart(time, -((new Date(time).getDay() + 6) % 7));
 }
 
+/** Midnight on the first of that month, or of one that many months away. */
+export function monthStart(time: number, offset = 0): number {
+  const date = new Date(time);
+  return new Date(date.getFullYear(), date.getMonth() + offset, 1).getTime();
+}
+
+/** The whole weeks that hold a month: four, five or six of them. */
+export function monthWeeks(month: number): { from: number; weeks: number } {
+  const from = weekStart(month);
+  const end = monthStart(month, 1);
+  let weeks = 4;
+  while (dayStart(from, weeks * 7) < end) weeks++;
+  return { from, weeks };
+}
+
+/** "December 2026" */
+export function monthTitle(
+  month: number,
+  style: "long" | "short" = "long",
+): string {
+  return new Date(month).toLocaleDateString("en-GB", {
+    month: style,
+    year: "numeric",
+  });
+}
+
 /** The first moment of each day shown. */
 export function calendarDays(from: number, count = CALENDAR_DAYS): number[] {
   return Array.from({ length: count }, (_, i) => dayStart(from, i));
@@ -47,19 +73,22 @@ const anchor = () => new Date(2024, 0, 1).getTime();
 
 /**
  * Weeks are fetched four at a time, always cut at the same Mondays. These are
- * the two blocks that hold the weeks on screen. They reach at least two weeks
- * further back and one further on, so the next step is there before it is
- * asked for.
+ * the blocks around the weeks on screen, from at least `back` weeks earlier.
+ * They reach far enough that the next step is there before it is asked for:
+ * two weeks need two blocks, and a month needs five from five weeks back.
  */
-export function calendarBlocks(from: number): [CalendarBlock, CalendarBlock] {
+export function calendarBlocks(
+  from: number,
+  back = 2,
+  count = 2,
+): CalendarBlock[] {
   // Rounded, because a week in which the clocks change is an hour off.
   const week = Math.round((from - anchor()) / WEEK);
-  const first = Math.floor((week - 2) / 4);
-  const block = (index: number) => ({
-    from: dayStart(anchor(), index * 28),
-    to: dayStart(anchor(), (index + 1) * 28),
-  });
-  return [block(first), block(first + 1)];
+  const first = Math.floor((week - back) / 4);
+  return Array.from({ length: count }, (_, index) => ({
+    from: dayStart(anchor(), (first + index) * 28),
+    to: dayStart(anchor(), (first + index + 1) * 28),
+  }));
 }
 
 /** Weeks between the week of `now` and the one a shared address names. */
@@ -72,6 +101,25 @@ export function weeksAway(day: string | null, now: number): number {
   return Math.abs(weeks) <= 520 ? weeks : 0;
 }
 
+/** Months between the month of `now` and the one an address names: "2026-12". */
+export function monthsAway(text: string | null, now: number): number {
+  const parts = /^(\d{4})-(0[1-9]|1[0-2])$/u.exec(text ?? "");
+  if (!parts) return 0;
+  const months = monthsBetween(
+    now,
+    new Date(Number(parts[1]), Number(parts[2]) - 1, 1).getTime(),
+  );
+  return Math.abs(months) <= 120 ? months : 0;
+}
+
+/** "2026-12", in local time, for the address. */
+export const monthKey = (time: number) => dayKey(time).slice(0, 7);
+
+export function monthsBetween(from: number, to: number): number {
+  const [a, b] = [new Date(from), new Date(to)];
+  return (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+}
+
 /** "2026-12-21", in local time, for the address. */
 export function dayKey(time: number): string {
   const date = new Date(time);
@@ -79,26 +127,34 @@ export function dayKey(time: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export interface CalendarBar {
-  item: CalendarItem;
+/** Anything with a name that is on from one time to another. */
+export type Span = Pick<CalendarItem, "name" | "startAt" | "endAt">;
+
+export interface CalendarBar<T extends Span = CalendarItem> {
+  item: T;
   /** First day column, from 0, and the column after the last one. */
   from: number;
   to: number;
   row: number;
 }
 
-/** Place each item on the grid, in the first row that is free. */
-export function calendarBars(
-  items: CalendarItem[],
+/**
+ * Place each item on the grid, in the first row that is free. The earliest
+ * goes first, unless `rank` says some matter more (a lower number wins).
+ */
+export function calendarBars<T extends Span>(
+  items: T[],
   from: number,
   count = CALENDAR_DAYS,
-): CalendarBar[] {
+  rank: (item: T) => number = () => 0,
+): CalendarBar<T>[] {
   const days = calendarDays(from, count);
   const end = dayStart(from, count);
-  const rows: number[] = [];
+  const rows: boolean[][] = [];
   return [...items]
     .sort(
       (a, b) =>
+        rank(a) - rank(b) ||
         Date.parse(a.startAt) - Date.parse(b.startAt) ||
         a.name.localeCompare(b.name),
     )
@@ -111,11 +167,29 @@ export function calendarBars(
       const last = days.filter((day) => day < ends).length - 1;
       const left = Math.max(0, first);
       const right = Math.max(left, last) + 1;
-      let row = rows.findIndex((busyUntil) => busyUntil <= left);
-      if (row === -1) row = rows.length;
-      rows[row] = right;
+      let row = rows.findIndex(
+        (busy) => !busy.slice(left, right).some(Boolean),
+      );
+      if (row === -1) row = rows.push(Array(count).fill(false)) - 1;
+      rows[row]!.fill(true, left, right);
       return [{ item, from: left, to: right, row }];
     });
+}
+
+/** What a week shows with room for so many rows, and how many a day hides. */
+export function weekThatFits<T extends Span>(
+  bars: CalendarBar<T>[],
+  rows: number,
+): { shown: CalendarBar<T>[]; more: number[] } {
+  const hidden = bars.filter((bar) => bar.row >= rows);
+  return {
+    shown: bars.filter((bar) => bar.row < rows),
+    more: Array.from(
+      { length: 7 },
+      (_, day) =>
+        hidden.filter((bar) => bar.from <= day && day < bar.to).length,
+    ),
+  };
 }
 
 /** The line under a bar's name: what happens next. */
