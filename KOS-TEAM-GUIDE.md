@@ -47,6 +47,10 @@ Open a raffle to watch entries stream in live, search participants, and copy
 usernames. The **Dashboard** tab shows live activity; **Analytics** shows trends,
 top raffles and top hosts.
 
+**Share** on the calendar and in **Analytics** makes a picture to post in Discord
+or on X. The calendar also gives you a link that keeps itself up to date. Drafts,
+hidden entry counts and people's names are never in them.
+
 ## 6. End & pick winners
 A raffle ends at its end time automatically, or hit **End Now** on the raffle
 page. Winners are drawn with a **verifiable, cryptographically-committed random

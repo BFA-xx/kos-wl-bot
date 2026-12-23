@@ -87,8 +87,8 @@ Organization-native data such as tasks is scoped directly by
 
 Middleware requires a valid session for every route except `/` (the home page for
 visitors; signed-in users are redirected on), `/about`, `/privacy`, `/login`,
-`/api/auth/*`, `/r/:reference`, Next.js assets, and public icons. `/c/:slug` pages are
-accessible without organization membership but still require a KOS session.
+`/api/auth/*`, `/r/:reference`, Next.js assets, and public icons. `/c/:slug` pages,
+the shared calendar among them, are accessible without organization membership but still require a KOS session.
 The canonical `/r/:community-x-:project-:id` route is anonymous and
 server-rendered; its client entry panel calls the
 authenticated `/api/me/raffles/:id` routes and offers Discord OAuth with a safe
@@ -257,6 +257,29 @@ Rerolls and publication requests take turns under the raffle row lock.
 - Duplication never copies participants, winners, entry counts, Discord message
   IDs, proof/draw state, created dates, or analytics. The bot publishes the new
   draft through the standard database scheduler flow.
+
+### Calendar
+
+- `/[org]/calendar` reads `GET /api/[org]/calendar`: the team's raffles (drafts
+  too), raids and campaigns. `/c/[slug]/calendar` is the page to share and reads
+  `GET /api/me/calendar/[slug]`: raffles that are upcoming, live or ended, for
+  any signed-in user, without entry counts. A suspended community answers 404.
+- Both use `components/calendar/Calendar` and build their items with
+  `lib/calendar-items.ts`, so a raffle ends on the same day in both.
+- `lib/team-calendar.ts` holds the date work. `calendarBlocks` cuts time into
+  four-week blocks at fixed Mondays, so stepping a week reuses what is loaded.
+- `?week=YYYY-MM-DD` opens a week. This week has no parameter.
+
+### Shared pictures
+
+`lib/calendar-image.ts`, `lib/stats-image.ts` and `lib/winner-image.ts` draw on a
+canvas in the browser with the helpers in `lib/share-image.ts`. A shared picture
+leaves the team, so it must never carry:
+
+- drafts, raids or campaigns (`shareableItems`);
+- the entry count of a raffle with `hideEntries`;
+- the names of people who entered or hosted;
+- "today" or "last 7 days". It is seen later, so it carries dates.
 
 ### Entry
 

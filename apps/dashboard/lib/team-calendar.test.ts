@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   calendarBars,
+  calendarBlocks,
   calendarDays,
+  dayKey,
   dayMoments,
+  dayRunning,
   dayStart,
   itemNote,
   rangeTitle,
+  weeksAway,
   weekStart,
   type CalendarItem,
 } from "./team-calendar";
@@ -104,6 +108,67 @@ describe("team calendar", () => {
     expect(day.map((moment) => moment.text)).toEqual([
       "early starts",
       "late closes and draws",
+    ]);
+  });
+
+  it("always has the next step back loaded before it is asked for", () => {
+    let last: ReturnType<typeof calendarBlocks> | null = null;
+    // Two years back, so every clock change is crossed.
+    for (let weeks = 0; weeks > -104; weeks--) {
+      const start = dayStart(from, weeks * 7);
+      const blocks = calendarBlocks(start);
+      expect(blocks[0].to).toBe(blocks[1].from);
+      expect(blocks[0].from).toBeLessThanOrEqual(dayStart(start, -14));
+      expect(blocks[1].to).toBeGreaterThanOrEqual(dayStart(start, 21));
+      // What this step shows was already loaded by the one before.
+      if (last) {
+        expect(last[0].from).toBeLessThanOrEqual(start);
+        expect(last[1].to).toBeGreaterThanOrEqual(dayStart(start, 14));
+      }
+      for (const block of blocks) {
+        expect(new Date(block.from).getDay()).toBe(1);
+        expect(new Date(block.from).getHours()).toBe(0);
+      }
+      last = blocks;
+    }
+  });
+
+  it("opens a shared address on its own week, and nonsense on this one", () => {
+    expect(dayKey(from)).toBe("2026-12-21");
+    expect(weeksAway("2026-12-21", now)).toBe(0);
+    expect(weeksAway("2026-12-09", now)).toBe(-2);
+    expect(weeksAway("2027-01-04", now)).toBe(2);
+    expect(weeksAway(dayKey(dayStart(from, -26 * 7)), now)).toBe(-26);
+    for (const bad of [null, "", "soon", "2026-12", "0001-01-01"])
+      expect(weeksAway(bad, now)).toBe(0);
+  });
+
+  it("shows one week when asked to", () => {
+    expect(rangeTitle(from, now, 7)).toBe("21 December to 27 December");
+    expect(rangeTitle(from, now, 14, "short")).toBe("21 Dec to 3 Jan");
+    const bars = calendarBars(
+      [item("long", dec(20), null), item("later", dec(29), dec(30))],
+      from,
+      7,
+    );
+    expect(bars.map((bar) => [bar.item.id, bar.from, bar.to])).toEqual([
+      ["long", 0, 7],
+    ]);
+  });
+
+  it("lists what stays open all day, soonest to close first", () => {
+    const items = [
+      item("forever", dec(1), null, { kind: "campaign" }),
+      item("through", dec(20), dec(26)),
+      item("sooner", dec(20), dec(24)),
+      item("closes", dec(20), dec(22, 9)),
+      item("opens", dec(22, 9), dec(25)),
+      item("draft", dec(20), dec(25), { status: "DRAFT" }),
+    ];
+    expect(dayRunning(items, dec(22)).map((one) => one.id)).toEqual([
+      "sooner",
+      "through",
+      "forever",
     ]);
   });
 });
