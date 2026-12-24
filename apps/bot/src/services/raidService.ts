@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import {
   ChannelType,
-  EmbedBuilder,
   ThreadAutoArchiveDuration,
   type Client,
   type Guild,
@@ -17,8 +16,13 @@ import {
   RaidSubmissionStatus,
   type Prisma,
 } from "@kos/db";
-import { KOS } from "../theme.js";
-import { discordRelative, discordShort } from "../utils/time.js";
+import { asCard, asCardEdit } from "../embeds/card.js";
+import {
+  buildRaidPost,
+  buildRaidSummary,
+  raidMentions,
+  type RaidPostData,
+} from "../embeds/raidPost.js";
 import { logger } from "../logger.js";
 import { editOwnPost } from "../utils/ownPost.js";
 
@@ -32,19 +36,6 @@ const ALLOWED_IMAGE_TYPES = new Set([
   "image/webp",
 ]);
 
-type RaidForEmbed = {
-  title: string;
-  tweetUrls: string[];
-  instructions: string;
-  endAt: Date;
-  status: RaidStatus;
-  rewardRoleId: string | null;
-  rewardRoleName: string;
-  participantLimit: number | null;
-  allowMultipleSubmissions: boolean;
-  validParticipantCount: number;
-};
-
 interface DurableAttachment {
   fileName: string;
   contentType: string;
@@ -53,28 +44,6 @@ interface DurableAttachment {
 }
 
 class ParticipantLimitReached extends Error {}
-
-/** Match raffle hosting: ping everyone, here, or nobody in the Raid post. */
-export function raidStartContent(
-  startPing: string,
-  announcementMessage: string | null | undefined,
-): {
-  content: string | undefined;
-  allowedMentions: { parse: "everyone"[] };
-} {
-  const mention =
-    startPing === "here"
-      ? "@here"
-      : startPing === "everyone"
-        ? "@everyone"
-        : "";
-  const announcement = announcementMessage?.trim() ?? "";
-  const content = [mention, announcement].filter(Boolean).join("\n");
-  return {
-    content: content || undefined,
-    allowedMentions: { parse: mention ? ["everyone"] : [] },
-  };
-}
 
 /** Run all database-driven raid transitions for one scheduler tick. */
 export async function processRaidLifecycle(
@@ -215,50 +184,6 @@ export async function handleRaidSubmission(message: Message): Promise<void> {
   await acknowledgeSubmission(message, recorded.status, recorded.reason);
 }
 
-export function buildRaidEmbed(raid: RaidForEmbed): EmbedBuilder {
-  const role = raid.rewardRoleId
-    ? `<@&${raid.rewardRoleId}>`
-    : `@${raid.rewardRoleName}`;
-  const links = raid.tweetUrls
-    .map(
-      (url, index) =>
-        `[Open X post${raid.tweetUrls.length > 1 ? ` ${index + 1}` : ""}](${url})`,
-    )
-    .join("\n");
-  const submissionRule = raid.allowMultipleSubmissions
-    ? "Post each proof in this thread. Exact duplicates are ignored."
-    : "Post your proof once in this thread. One valid submission per member.";
-  return new EmbedBuilder()
-    .setColor(
-      raid.status === RaidStatus.LIVE
-        ? KOS.colors.live
-        : raid.status === RaidStatus.ENDED
-          ? KOS.colors.ended
-          : KOS.colors.upcoming,
-    )
-    .setTitle(raid.title.slice(0, 256))
-    .setDescription(raid.instructions.slice(0, 4_000))
-    .addFields(
-      { name: "Raid post", value: links || "No post configured." },
-      {
-        name: raid.status === RaidStatus.ENDED ? "Ended" : "Ends",
-        value: `${discordRelative(raid.endAt)}\n${discordShort(raid.endAt)}`,
-        inline: true,
-      },
-      { name: "Reward", value: role, inline: true },
-      {
-        name: "Participants",
-        value: raid.participantLimit
-          ? `${raid.validParticipantCount} / ${raid.participantLimit}`
-          : `${raid.validParticipantCount}`,
-        inline: true,
-      },
-      { name: "How to take part", value: submissionRule },
-    )
-    .setFooter({ text: KOS.footer, iconURL: KOS.footerIcon })
-    .setTimestamp();
-}
-
 async function startRaid(client: Client, raidId: string): Promise<void> {
   const raid = await prisma.raid.findUnique({
     where: { id: raidId },
@@ -276,19 +201,9 @@ async function startRaid(client: Client, raidId: string): Promise<void> {
   ) {
     throw new Error("The configured raid channel is unavailable.");
   }
-  const startContent = raidStartContent(
-    raid.startPing,
-    raid.announcementMessage,
-  );
   const post = await channel.send({
-    content: startContent.content,
-    embeds: [
-      buildRaidEmbed({
-        ...raid,
-        rewardRoleId: rewardRole.id,
-      }),
-    ],
-    allowedMentions: startContent.allowedMentions,
+    ...asCard(buildRaidPost({ ...raid, rewardRoleId: rewardRole.id })),
+    allowedMentions: raidMentions(raid.startPing),
   });
   let threadId: string | null = null;
   if (
@@ -312,7 +227,7 @@ async function startRaid(client: Client, raidId: string): Promise<void> {
     if (thread) {
       await thread.send({
         content:
-          "Submit your comment link, quote link, repost link, or screenshot here. Mazli will react when your proof is recorded.",
+          "Add your proof here: a link to your comment, quote or repost, or a screenshot. Mazli reacts once it is recorded.",
         allowedMentions: { parse: [] },
       });
     }
@@ -431,7 +346,7 @@ async function processRaidCancellations(
     take: batchSize,
   });
   for (const raid of cancelled) {
-    await updateRaidPost(client, raid, true).catch((err) =>
+    await updateRaidPost(client, raid).catch((err) =>
       logger.warn(
         { err, raidId: raid.id },
         "cancelled raid post update failed",
@@ -467,7 +382,7 @@ async function processRaidEdits(
 
 async function updateRaidPost(
   client: Client,
-  raid: RaidForEmbed & {
+  raid: RaidPostData & {
     id?: string;
     guildId?: string;
     channelId?: string;
@@ -475,7 +390,6 @@ async function updateRaidPost(
     startPing?: string;
     announcementMessage?: string | null;
   },
-  cancelled = false,
 ): Promise<void> {
   if (!raid.channelId || !raid.messageId) return;
   const channel = await client.channels.fetch(raid.channelId).catch(() => null);
@@ -486,25 +400,9 @@ async function updateRaidPost(
     !("messages" in channel)
   )
     return;
-  const startContent = raidStartContent(
-    raid.startPing ?? "none",
-    raid.announcementMessage,
-  );
-  if (cancelled) {
-    const embed = buildRaidEmbed({ ...raid, status: RaidStatus.ENDED })
-      .setTitle(`✖ ${raid.title}`)
-      .setDescription("This raid was cancelled. Submissions are closed.");
-    await editOwnPost(channel, raid.messageId, {
-      content: startContent.content ?? null,
-      embeds: [embed],
-      allowedMentions: startContent.allowedMentions,
-    });
-    return;
-  }
   await editOwnPost(channel, raid.messageId, {
-    content: startContent.content ?? null,
-    embeds: [buildRaidEmbed(raid)],
-    allowedMentions: startContent.allowedMentions,
+    ...asCardEdit(buildRaidPost(raid)),
+    allowedMentions: raidMentions(raid.startPing),
   });
 }
 
@@ -556,32 +454,7 @@ async function upsertStaffSummary(
     !("send" in channel)
   )
     return;
-  const embed = new EmbedBuilder()
-    .setColor(KOS.colors.success)
-    .setTitle(`${raid.title} · raid results`.slice(0, 256))
-    .addFields(
-      { name: "Took part", value: String(counts.total), inline: true },
-      { name: "Accepted", value: String(counts.valid), inline: true },
-      {
-        name: "Turned down",
-        value: String(counts.invalid),
-        inline: true,
-      },
-      {
-        name: "Waiting for review",
-        value: String(counts.pending),
-        inline: true,
-      },
-      { name: "Duplicates", value: String(counts.duplicate), inline: true },
-      { name: "Roles given", value: String(counts.assigned), inline: true },
-      {
-        name: "Roles that failed",
-        value: String(counts.failed),
-        inline: true,
-      },
-    )
-    .setFooter({ text: KOS.footer, iconURL: KOS.footerIcon })
-    .setTimestamp();
+  const card = buildRaidSummary({ title: raid.title, counts });
   let summary = null;
   if (
     raid.summaryMessageId &&
@@ -591,11 +464,11 @@ async function upsertStaffSummary(
     summary = await channel.messages
       .fetch(raid.summaryMessageId)
       .catch(() => null);
-    if (summary) await summary.edit({ embeds: [embed] });
+    if (summary) await summary.edit(asCardEdit(card));
   }
   if (!summary) {
     summary = await channel.send({
-      embeds: [embed],
+      ...asCard(card),
       allowedMentions: { parse: [] },
     });
   }

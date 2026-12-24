@@ -21,6 +21,7 @@ import {
   plain,
   quiet,
   safeHttpUrl,
+  shorten,
   text,
   type CardParts,
 } from "./card.js";
@@ -280,13 +281,4 @@ function enterLabel(raffle: RafflePostData): string {
         ? "Results in review"
         : "Raffle ended";
   }
-}
-
-/** Cut at a word, so the end never looks broken. */
-function shorten(value: string, max: number): string {
-  if (value.length <= max) return value;
-  if (max < 40) return "";
-  const cut = value.slice(0, max - 1);
-  const space = cut.lastIndexOf(" ");
-  return `${cut.slice(0, space > max * 0.6 ? space : cut.length).trimEnd()}…`;
 }

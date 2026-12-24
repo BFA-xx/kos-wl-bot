@@ -7,8 +7,9 @@ Previous audited production baseline: `d079d52`
 
 ## Cleaner Discord posts (2026-12-24)
 
-- Raffle and results posts use Discord's card layout (`IsComponentsV2`), built in
-  `apps/bot/src/embeds/rafflePost.ts` and `winnerPost.ts` from `card.ts`. Such a
+- Raffle, results and raid posts use Discord's card layout (`IsComponentsV2`),
+  built in `rafflePost.ts`, `winnerPost.ts` and `raidPost.ts` in
+  `apps/bot/src/embeds` from `card.ts`. Such a
   message can't have `content` or `embeds`, and a post can't go back to the old
   layout once changed. Posts sent before this switch over on their next edit.
 - Names on a card notify people, so winners are listed once. Discord notifies at

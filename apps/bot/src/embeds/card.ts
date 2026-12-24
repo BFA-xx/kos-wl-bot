@@ -70,3 +70,12 @@ export function safeHttpUrl(value: string | null | undefined): string | null {
 /** Words that open a link. Brackets in the address would end it early. */
 export const link = (label: string, url: string) =>
   `[${label}](${url.replace(/\(/gu, "%28").replace(/\)/gu, "%29")})`;
+
+/** Cut at a word, so the end never looks broken. */
+export function shorten(value: string, max: number): string {
+  if (value.length <= max) return value;
+  if (max < 40) return "";
+  const cut = value.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${cut.slice(0, space > max * 0.6 ? space : cut.length).trimEnd()}…`;
+}
