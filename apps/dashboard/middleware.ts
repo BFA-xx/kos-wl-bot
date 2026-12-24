@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { CARRY_COOKIE, CARRY_TRIED, shouldCarry } from "@/lib/carry-sign-in";
 import { addressAfterMove } from "@/lib/old-address";
 import { verifySession } from "@/lib/session";
 
@@ -20,7 +21,45 @@ export async function middleware(req: NextRequest) {
     },
     process.env.DASHBOARD_URL,
   );
-  if (moved) return NextResponse.redirect(moved, 308);
+  const secret = process.env.DASHBOARD_SESSION_TOKEN;
+  if (moved) {
+    // Someone still signed in here takes that along (lib/carry-sign-in.ts).
+    if (
+      secret &&
+      !pathname.startsWith("/api/") &&
+      (await verifySession(req.cookies.get(SESSION_COOKIE)?.value, secret))
+    ) {
+      const to = new URL("/api/auth/carry", moved);
+      to.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
+      return NextResponse.redirect(to, 307);
+    }
+    return NextResponse.redirect(moved, 308);
+  }
+
+  /** Look for a sign-in at the old address before asking for a new one. */
+  const carry = () => {
+    if (
+      !shouldCarry(
+        {
+          method: req.method,
+          host: req.headers.get("host") ?? req.nextUrl.host,
+          pathname,
+          search: req.nextUrl.searchParams,
+          headers: req.headers,
+          tried: req.cookies.has(CARRY_COOKIE),
+        },
+        process.env.DASHBOARD_URL,
+      )
+    )
+      return null;
+    const to = new URL("/api/auth/carry", process.env.DASHBOARD_URL);
+    to.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
+    return NextResponse.redirect(to, 307);
+  };
+  if (pathname === "/login" || pathname === "/api/auth/discord/login") {
+    const there = secret ? carry() : null;
+    if (there) return there;
+  }
 
   const isDiscordMemberFeed =
     /^\/api\/[^/]+\/integrations\/discord-members$/u.test(pathname);
@@ -72,7 +111,6 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const secret = process.env.DASHBOARD_SESSION_TOKEN;
   if (!secret) return NextResponse.next(); // auth disabled
 
   const session = await verifySession(
@@ -84,10 +122,17 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
+  const there = carry();
+  if (there) return there;
   const url = req.nextUrl.clone();
   url.pathname = "/login";
   url.search = "";
-  url.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
+  const wanted = new URLSearchParams(req.nextUrl.search);
+  const looked = wanted.has(CARRY_TRIED);
+  wanted.delete(CARRY_TRIED);
+  const search = looked ? wanted.toString() : req.nextUrl.search.slice(1);
+  url.searchParams.set("next", `${pathname}${search ? `?${search}` : ""}`);
+  if (looked) url.searchParams.set(CARRY_TRIED, "0");
   return NextResponse.redirect(url);
 }
 

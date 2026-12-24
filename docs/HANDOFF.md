@@ -61,6 +61,12 @@ Previous audited production baseline: `d079d52`
 - The owner added the mazli.xyz callback addresses at Discord, X and Google.
   Discord's list was read back and has both. X and Google were not tested,
   because that needs someone signed in.
+- `lib/carry-sign-in.ts` brings sign-ins over, so the move doesn't sign people
+  out: mazli.xyz marks the browser, the old address signs a one-minute pass for
+  that mark, and mazli.xyz swaps it for the same sign-in with the same end date.
+  It is tried once per browser and stops by itself on 2027-01-01, when no old
+  sign-in can be left. Then delete it, `app/api/auth/carry` and its part of
+  `middleware.ts`.
 - The Telegram webhook still points at the old address, which keeps answering.
 - To go back: set the settings to `https://raffle.koslabs.app` again, and build.
 
