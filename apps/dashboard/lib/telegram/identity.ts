@@ -52,7 +52,7 @@ export async function syncTelegramIdentity(
       legacyUserId &&
       currentIdentity.legacyUserId !== legacyUserId
     ) {
-      throw new Error("Telegram identity is linked to another KOS account");
+      throw new Error("Telegram identity is linked to another Mazli account");
     }
 
     let identityId = currentIdentity.id;
@@ -66,7 +66,7 @@ export async function syncTelegramIdentity(
         },
       });
       if (conflict && conflict.id !== existingAccount.id) {
-        throw new Error("KOS account already has another Telegram identity");
+        throw new Error("Mazli account already has another Telegram identity");
       }
       await tx.identityAccount.update({
         where: { id: existingAccount.id },
@@ -219,21 +219,21 @@ export async function linkTelegramAccount(
 
   if (outcome === "expired") {
     await ctx.reply(
-      "This KOS linking request has expired. Start a new one from your KOS profile.",
+      "This Mazli linking request has expired. Start a new one from your Mazli profile.",
     );
   } else if (outcome === "taken") {
     await ctx.reply(
-      "This Telegram account is already linked to another KOS account.",
+      "This Telegram account is already linked to another Mazli account.",
     );
   } else {
     await ctx.reply(
-      "Onboarding complete. Telegram is connected to KOS, and you can now enter eligible raffles. Connect a wallet only when a raffle requires one.",
+      "Onboarding complete. Telegram is connected to Mazli, and you can now enter eligible raffles. Connect a wallet only when a raffle requires one.",
       {
         reply_markup: {
           inline_keyboard: [
             [
               {
-                text: "Open KOS profile",
+                text: "Open Mazli profile",
                 url: `${dashboardOrigin()}/me/profile`,
               },
             ],

@@ -78,7 +78,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   "member:manage": "Manage members",
   "telegram:moderate": "Moderate Telegram communities",
   "telegram:announce": "Post Telegram announcements",
-  "points:award": "Award KOS points",
+  "points:award": "Award Mazli points",
   "branding:edit": "Edit branding",
   "settings:edit": "Edit settings",
   "billing:manage": "Manage billing",

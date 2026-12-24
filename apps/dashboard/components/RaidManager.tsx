@@ -484,7 +484,7 @@ export function RaidManager() {
                 </ul>
               )}
               <p className="mt-6 max-w-2xl text-sm text-kos-muted">
-                KOS checks that a proof link is the right kind of X link. It
+                Mazli checks that a proof link is the right kind of X link. It
                 doesn’t ask X who posted it, so look at anything that seems off.
               </p>
             </>
@@ -725,7 +725,7 @@ function RaidComposer({
             {!form.rewardRoleId ? (
               <Field
                 label="Name of the new role"
-                hint="KOS makes it if your server doesn’t have it."
+                hint="Mazli makes it if your server doesn’t have it."
               >
                 {(id) => (
                   <input

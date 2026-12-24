@@ -23,7 +23,7 @@ Members  ──▶  slash commands/buttons  ──┘
 
 Local ports: **bot internal API 4000**, **dashboard 3001** (Mintooor uses 3000).
 
-Project location on your Mac: `/Users/adebayodaniel/KOS RAF`
+Project location on your Mac: `$HOME/KOS RAF`
 
 ---
 
@@ -45,7 +45,7 @@ pnpm -v
 
 ### A1. Install dependencies
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 pnpm install
 ```
 
@@ -70,7 +70,7 @@ psql postgres -c "CREATE DATABASE kos OWNER kos;"
 
 ### A4. Configure `.env`
 Your `.env` already has generated secrets + your Discord token. Confirm/fill these
-in `/Users/adebayodaniel/KOS RAF/.env` (edit with `nano .env`):
+in `$HOME/KOS RAF/.env` (edit with `nano .env`):
 
 ```
 NODE_ENV=development
@@ -100,7 +100,7 @@ openssl rand -hex 24
 
 ### A5. Initialize the database + register commands
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 pnpm db:generate
 DATABASE_URL="postgresql://kos:kos@localhost:5432/kos" pnpm db:migrate:deploy
 pnpm deploy:commands
@@ -109,12 +109,12 @@ pnpm deploy:commands
 ### A6. Run it (two terminals)
 Terminal 1 — bot:
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 pnpm dev:bot
 ```
 Terminal 2 — dashboard:
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 cp .env apps/dashboard/.env.local
 pnpm dev:dashboard
 ```
@@ -185,7 +185,7 @@ Git is already initialized with commits (no secrets included).
 1. Create an **empty private repo** at https://github.com/new (no README/license).
 2. Push:
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 git remote add origin https://github.com/YOUR_USERNAME/kos-wl-bot.git
 git push -u origin main
 ```
@@ -200,7 +200,7 @@ Vercel can't reach a local/EC2 Postgres, so use one shared managed DB.
    (`postgresql://user:pass@ep-xxx.neon.tech/neondb?sslmode=require`).
 2. Apply the schema from your laptop:
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 DATABASE_URL="<your-neon-url>" pnpm db:migrate:deploy
 ```
 3. Use this **same** `DATABASE_URL` for both the EC2 bot and Vercel dashboard.

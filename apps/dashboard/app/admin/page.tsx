@@ -32,7 +32,7 @@ export default async function AdminOrgsPage() {
 
   return (
     <>
-      <PageTitle title="Communities" subtitle="Every team on KOS." />
+      <PageTitle title="Communities" subtitle="Every team on Mazli." />
 
       <Figures
         items={[

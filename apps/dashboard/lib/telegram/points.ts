@@ -51,7 +51,7 @@ export async function awardKosPoints(input: AwardInput): Promise<{
   }
   const amount = input.amount ?? configured?.points ?? 0;
   if (!Number.isSafeInteger(amount))
-    throw new Error("Invalid KOS point amount");
+    throw new Error("Invalid Mazli point amount");
 
   try {
     await prisma.kosPointTransaction.create({
@@ -144,7 +144,7 @@ export async function getKosLeaderboard(
   return {
     leaders: positive.slice(0, 10).map((row) => ({
       ...row,
-      displayName: names.get(row.identityId) ?? "KOS member",
+      displayName: names.get(row.identityId) ?? "Mazli member",
     })),
     requesterRank: requesterIndex < 0 ? null : requesterIndex + 1,
     requesterPoints: requesterIndex < 0 ? 0 : positive[requesterIndex].points,

@@ -372,7 +372,7 @@ export async function createReadOnlyChannel(
       headers: {
         authorization: `Bot ${token}`,
         "content-type": "application/json",
-        "x-audit-log-reason": encodeURIComponent("KOS setup"),
+        "x-audit-log-reason": encodeURIComponent("Mazli setup"),
       },
       body: JSON.stringify({
         ...channel,

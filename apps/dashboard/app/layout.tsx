@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
+import { PUBLIC_RAFFLE_ORIGIN } from "@/lib/raffle-share";
 import { DEFAULT_THEME, themeInitScript } from "@/lib/themes";
 import { HoldDialog } from "@/components/live/HoldDialog";
 import { Magnet } from "@/components/live/Magnet";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "KOS Raffles — Dashboard",
+  metadataBase: new URL(PUBLIC_RAFFLE_ORIGIN),
+  title: "Mazli — Dashboard",
   description: "Premium NFT whitelist raffle management.",
 };
 

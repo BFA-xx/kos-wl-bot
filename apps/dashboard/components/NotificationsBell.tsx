@@ -122,7 +122,7 @@ export function NotificationsBell() {
                         </span>
                       ) : null}
                       <span className="mt-0.5 block text-sm text-kos-muted">
-                        {n.kind === "announcement" ? "News from KOS, " : ""}
+                        {n.kind === "announcement" ? "News from Mazli, " : ""}
                         {ago(n.createdAt, now ?? Date.now())}
                       </span>
                     </>

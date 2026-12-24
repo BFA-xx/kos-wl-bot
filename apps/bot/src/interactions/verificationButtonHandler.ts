@@ -166,7 +166,7 @@ async function handleVerificationStart(interaction: ButtonInteraction) {
       ...buildVerificationOutcomeMessage({
         success: false,
         message:
-          "KOS could not confirm your server membership. Please try again.",
+          "Mazli could not confirm your server membership. Please try again.",
       }),
       flags: MessageFlags.Ephemeral,
     });
@@ -455,7 +455,7 @@ async function requireVerificationManager(
 ): Promise<boolean> {
   if (await isKOSManager(interaction)) return true;
   await interaction.reply({
-    content: "You do not have permission to manage KOS verification.",
+    content: "You do not have permission to manage Mazli verification.",
     flags: MessageFlags.Ephemeral,
   });
   return false;

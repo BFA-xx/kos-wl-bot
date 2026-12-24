@@ -9,7 +9,7 @@ export const VERIFICATION_DEFAULTS = {
   unverifiedRoleId: null,
   allowedChannelIds: [] as string[],
   defaultRoleIds: [] as string[],
-  welcomeTitle: "Welcome to KOS.",
+  welcomeTitle: "Welcome.",
   welcomeDescription:
     "Before accessing the server, please verify yourself.\n\nClick the button below to continue.",
   welcomeColor: 12632256,
@@ -21,7 +21,7 @@ export const VERIFICATION_DEFAULTS = {
   requireCode: true,
   requireRulesAcceptance: false,
   preventCodeReuse: true,
-  successMessage: "Verification complete. Welcome to KOS.",
+  successMessage: "Verification complete. Welcome.",
   failureMessage: "That verification code is invalid, expired, or unavailable.",
   panelMessageId: null,
   panelPublishedAt: null,

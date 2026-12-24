@@ -33,7 +33,7 @@ live on the production dashboard, shared Neon database, and EC2 bot:
   attachments, linked raffles, wallet submission tracking, exports, and bot
   automations.
 
-The actual repository is `/Users/adebayodaniel/KOS RAF`. The remote is
+The actual repository is `$HOME/KOS RAF`. The remote is
 `BFA-xx/kos-wl-bot`; use the current `main` and `docs/HANDOFF.md` release
 evidence rather than older commit references embedded in historical sections.
 

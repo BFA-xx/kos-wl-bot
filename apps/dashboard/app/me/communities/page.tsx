@@ -102,7 +102,7 @@ export default async function CommunitiesPage({
     <div data-testid="communities-directory">
       <PageTitle
         title="Communities"
-        subtitle="The ones you’re in, and everyone else running raffles on KOS."
+        subtitle="The ones you’re in, and everyone else running raffles on Mazli."
         action={
           <Link href="/onboarding" className="kos-btn min-h-11">
             Create your own
@@ -166,7 +166,7 @@ export default async function CommunitiesPage({
           }
         >
           {view === "mine"
-            ? "None of your Discord servers use KOS yet."
+            ? "None of your Discord servers use Mazli yet."
             : "No communities yet."}
         </Empty>
       ) : (

@@ -17,7 +17,7 @@ export const configCommand: Command = {
   managerOnly: false,
   data: new SlashCommandBuilder()
     .setName("config")
-    .setDescription("Configure KOS Raffles for this server")
+    .setDescription("Configure Mazli for this server")
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setDMPermission(false)
     .addSubcommandGroup((g) =>
@@ -88,7 +88,9 @@ export const configCommand: Command = {
     .addSubcommand((s) =>
       s
         .setName("diagnose")
-        .setDescription("Check KOS channels, permissions, and web connection"),
+        .setDescription(
+          "Check Mazli channels, permissions, and web connection",
+        ),
     )
     .addSubcommand((s) =>
       s.setName("show").setDescription("Show current configuration"),
@@ -409,10 +411,10 @@ async function diagnose(
 
   const webStatus = connection
     ? `✅ Connected to **${connection.organization.name}** (/${connection.organization.slug})`
-    : "⚠️ Not connected to a KOS web organization";
+    : "⚠️ Not connected to a Mazli web organization";
   const embed = new EmbedBuilder()
     .setColor(ready ? KOS.colors.success : KOS.colors.upcoming)
-    .setTitle(`${ready ? "✅" : "⚠️"} KOS rollout diagnostic`)
+    .setTitle(`${ready ? "✅" : "⚠️"} Mazli rollout diagnostic`)
     .setDescription(
       ready
         ? "This server is configured for raffles, raids, proofs, points, and rewards."

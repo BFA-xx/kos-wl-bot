@@ -28,7 +28,7 @@ export default async function AdminLogsPage() {
         teams={audit.map((row) => ({
           id: row.id,
           action: row.action,
-          detail: `${row.organization.name}, ${row.actorId ? `by ${row.actorId}` : "by KOS itself"}`,
+          detail: `${row.organization.name}, ${row.actorId ? `by ${row.actorId}` : "by Mazli itself"}`,
           at: row.createdAt.toISOString(),
         }))}
         bot={botLogs.map((row) => ({

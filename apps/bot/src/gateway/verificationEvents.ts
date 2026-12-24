@@ -23,7 +23,7 @@ export async function handleVerificationMemberJoin(
       member.guild.members.me ??
       (await member.guild.members.fetchMe().catch(() => null));
     if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
-      throw new Error("KOS is missing Manage Roles.");
+      throw new Error("Mazli is missing Manage Roles.");
     }
     const role =
       member.guild.roles.cache.get(settings.unverifiedRoleId) ??
@@ -32,9 +32,9 @@ export async function handleVerificationMemberJoin(
         .catch(() => null));
     if (!role) throw new Error("Configured Unverified role no longer exists.");
     if (!role.editable) {
-      throw new Error("KOS bot role is not above the Unverified role.");
+      throw new Error("Mazli bot role is not above the Unverified role.");
     }
-    await member.roles.add(role, "KOS verification onboarding");
+    await member.roles.add(role, "Mazli verification onboarding");
   } catch (error) {
     const reason =
       error instanceof Error

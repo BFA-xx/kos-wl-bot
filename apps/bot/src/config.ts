@@ -121,7 +121,7 @@ const schema = z.object({
     .optional(),
 
   /** Branding overrides. */
-  KOS_BRAND_NAME: z.string().default("KOS Raffles"),
+  KOS_BRAND_NAME: z.string().default("Mazli"),
   KOS_LOGO_URL: optionalUrl,
 
   /**

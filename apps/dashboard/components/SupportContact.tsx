@@ -4,7 +4,7 @@ import { CopyText } from "@/components/live/CopyText";
 
 const EMAIL = "Theonlyrealoutis@gmail.com";
 const GMAIL = `https://mail.google.com/mail/?view=cm&fs=1&to=${EMAIL}&su=${encodeURIComponent(
-  "KOS Support",
+  "Mazli Support",
 )}`;
 
 export function SupportContact() {
@@ -21,12 +21,12 @@ export function SupportContact() {
         Write an email
       </a>
       <a
-        href="https://x.com/Tosincrypt"
+        href="https://x.com/heyoutis"
         target="_blank"
         rel="noreferrer"
         className="kos-btn min-h-11"
       >
-        Message @Tosincrypt on X
+        Message @heyoutis on X
       </a>
       <CopyText
         text={EMAIL}

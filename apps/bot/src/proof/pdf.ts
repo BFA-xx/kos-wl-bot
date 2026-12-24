@@ -192,7 +192,7 @@ export function renderProofPdf(data: ProofReportData): Promise<Buffer> {
     doc
       .fillColor(MUTED)
       .text(
-        `Generated ${new Date().toUTCString()} · Powered by KOS`,
+        `Generated ${new Date().toUTCString()} · Powered by Mazli`,
         M,
         H - 36,
         { width: W - M - M, align: "center" },

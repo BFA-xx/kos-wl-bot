@@ -109,7 +109,7 @@ async function handleMemberCodeSubmit(interaction: ModalSubmitInteraction) {
       .fetch(interaction.user.id)
       .catch(() => null);
     if (!member) {
-      throw new Error("KOS could not confirm your server membership.");
+      throw new Error("Mazli could not confirm your server membership.");
     }
     const result = await finalizeVerification({
       member,
@@ -266,7 +266,7 @@ async function requireVerificationManager(
 ): Promise<boolean> {
   if (await isKOSManager(interaction)) return true;
   await interaction.reply({
-    content: "You do not have permission to manage KOS verification.",
+    content: "You do not have permission to manage Mazli verification.",
     flags: MessageFlags.Ephemeral,
   });
   return false;

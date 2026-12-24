@@ -16,6 +16,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { colorToHex, VERIFICATION_DEFAULTS } from "@/lib/verification";
 import { confirmHold } from "@/components/live/HoldDialog";
 import { Loading } from "@/components/live/Handoff";
+import { MazliMark } from "@/components/MazliLogo";
 import { ago, plural } from "@/lib/format";
 import { CopyText } from "@/components/live/CopyText";
 import { Reveal } from "@/components/live/Reveal";
@@ -587,7 +588,7 @@ function SetupTab({
                       set("unverifiedRoleId", event.target.value)
                     }
                   >
-                    <option value="">Let KOS make one: Unverified</option>
+                    <option value="">Let Mazli make one: Unverified</option>
                     {roles.map((role) => (
                       <option key={role.id} value={role.id}>
                         @{role.name}
@@ -1092,12 +1093,12 @@ function DiscordPreview({ draft }: { draft: SettingsDraft }) {
   return (
     <div aria-hidden className="rounded-xl bg-[#313338] p-4 text-[#f2f3f5]">
       <div className="flex gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#5865f2] font-bold text-[#fff]">
-          K
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#5865f2] text-[#fff]">
+          <MazliMark className="h-5" />
         </span>
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-[15px] font-semibold">
-            KOS
+            Mazli
             <span className="rounded bg-[#5865f2] px-1.5 text-xs font-medium leading-5 text-[#fff]">
               APP
             </span>
@@ -1107,7 +1108,7 @@ function DiscordPreview({ draft }: { draft: SettingsDraft }) {
             style={{ borderLeftColor: draft.welcomeColor }}
           >
             <p className="break-words font-semibold">
-              {draft.welcomeTitle || "Welcome to KOS."}
+              {draft.welcomeTitle || "Welcome."}
             </p>
             <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#dbdee1]">
               {draft.welcomeDescription ||

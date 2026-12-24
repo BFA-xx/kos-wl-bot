@@ -46,7 +46,7 @@ export async function handleVerificationSelect(
 ): Promise<unknown> {
   if (!(await isKOSManager(interaction))) {
     return interaction.reply({
-      content: "You do not have permission to manage KOS verification.",
+      content: "You do not have permission to manage Mazli verification.",
       flags: MessageFlags.Ephemeral,
     });
   }
@@ -69,7 +69,7 @@ export async function handleVerificationSelect(
           (await interaction.guild.roles.fetch(roleId).catch(() => null));
         if (!role?.editable) {
           throw new Error(
-            `KOS cannot assign ${role ? `@${role.name}` : roleId}. Move the bot role above it.`,
+            `Mazli cannot assign ${role ? `@${role.name}` : roleId}. Move the bot role above it.`,
           );
         }
       }
@@ -182,7 +182,7 @@ async function handleRoleSelect(
         (await interaction.guild?.roles.fetch(roleId).catch(() => null));
       if (!role?.editable) {
         throw new Error(
-          `KOS cannot assign ${role ? `@${role.name}` : roleId}. Move the bot role above it.`,
+          `Mazli cannot assign ${role ? `@${role.name}` : roleId}. Move the bot role above it.`,
         );
       }
     }
@@ -207,7 +207,7 @@ async function handleRoleSelect(
     (await interaction.guild?.roles.fetch(nextRoleId).catch(() => null));
   if (!nextRole?.editable) {
     throw new Error(
-      `KOS cannot manage ${nextRole ? `@${nextRole.name}` : nextRoleId}. Move the bot role above it.`,
+      `Mazli cannot manage ${nextRole ? `@${nextRole.name}` : nextRoleId}. Move the bot role above it.`,
     );
   }
   const oldRoleId = settings.unverifiedRoleId;

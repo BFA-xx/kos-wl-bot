@@ -5,6 +5,58 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## New name: Mazli (2026-12-24)
+
+- The product is now called Mazli, formerly KOS Raffles. Everything people read
+  says Mazli: the site, the Telegram bot, the Discord bot, downloads and
+  shareable pictures. The footer, the about page and the privacy page mention
+  the old name once.
+- Kept on purpose: code names (`kos-` classes, `@kos/db`, `kos:` button ids, the
+  `KOS` provider value, `KOS_*` settings), the community called KOS and its
+  "KOS X PROJECT" titles, the "gm" and "gKOS" greetings, and KOS as the
+  operator in the privacy policy. "KOS Discord" still works in
+  Telegram groups, next to "Mazli Discord".
+- `components/MazliLogo.tsx` holds the shapes: `MazliLogo` (wordmark) and
+  `MazliMark` (the M). The second half of the M takes the theme's main colour;
+  use `plain` on a fill of that colour. Shareable pictures and `DrawnArt` use the
+  same shapes. Ready-made files are in `brand/`.
+- The home page has a section that credits Outis as the creator, in the
+  words and with the portrait from realoutis.com. Never put
+  the creator's legal name or personal email on a page, in a picture or in docs;
+  the privacy page now uses the handle and the support address too.
+- `app/opengraph-image.png` is what a shared link to the site shows. Raffle pages
+  still show their own banner.
+- New servers get a neutral welcome text ("Welcome."). The database default still
+  says KOS, so the bot sets its own when it makes the row; saved texts are
+  unchanged.
+- The home page has "Skip the busywork.", what a raffle takes by hand against
+  what Mazli does. Everything there was checked against the code. It does not
+  say the draw can be checked by anyone: the seed is made at the draw and only
+  its hash is published, the entry list stays private, weights are known to the
+  team only, and a replacement winner can be picked by hand.
+- To do when this goes live: update the Discord bot, check whether the server
+  sets `KOS_BRAND_NAME` or `KOS_LOGO_URL` (they override the name and picture),
+  register the Discord and Telegram commands again, and make new pictures for
+  the visual check. Only the owner can rename the Discord application, the
+  Telegram bot and the Google consent screen.
+
+## Moving to mazli.xyz (bought 2026-12-24, not connected yet)
+
+- The address is a setting, so the brand can go live before the domain. Share
+  links, link previews and pictures use `NEXT_PUBLIC_RAFFLE_ORIGIN` (dashboard)
+  and `PUBLIC_RAFFLE_ORIGIN` (bot); sign-ins and Telegram links use
+  `DASHBOARD_URL` and `APP_URL`.
+- `lib/old-address.ts` sends people from `raffle.koslabs.app` to the same page on
+  `DASHBOARD_URL` once that is another address. API callers, webhooks and
+  banner pictures are not moved, so keep the old domain connected.
+- Order: (1) the owner adds `https://mazli.xyz/api/auth/discord/callback`,
+  `https://mazli.xyz/api/connect/x/callback` and
+  `https://mazli.xyz/api/integrations/google/callback` next to the old ones at
+  Discord, X and Google; (2) connect the domain to the Vercel project; (3)
+  change the four settings, and `GOOGLE_REDIRECT_URI` if it is set, then deploy;
+  (4) the same on the bot's server; (5) set the Telegram webhook again. Everyone
+  has to sign in once more, because cookies belong to one address.
+
 ## Raffle page: banner frame and project details (2026-12-24)
 
 - The member raffle page and the public page share one layout,
@@ -62,8 +114,8 @@ Previous audited production baseline: `d079d52`
 - `scripts/deploy-ec2.sh` does not stop on a failed test or build before it
   restarts the bot, because the part that runs on the server has no `set -e`.
   This time the steps were run one by one instead.
-- The PRX raid "chaotic order" (ended 2026-11-17) is retried on every scheduler
-  tick, because the bot may not post its summary in PRX's `raids` channel.
+- The PRX raid "chaotic order" (ended 2026-11-17) was retried on every scheduler
+  tick while the bot could not post in PRX's `raids` channel. Solved since.
 
 ## Visual check on sample data (2026-12-23)
 
@@ -3525,7 +3577,7 @@ Recommended next task:
 
 ## Confirmed invariants and current product policies
 
-- The active repository is `/Users/adebayodaniel/KOS RAF`; its `origin` is
+- The active repository is `$HOME/KOS RAF`; its `origin` is
   `BFA-xx/kos-wl-bot` and the deployment branch is `main`.
 - "Active raffles" for the profile Tasks hub is defined as `Raffle.status = LIVE`
   within non-suspended organizations that have connected guilds.

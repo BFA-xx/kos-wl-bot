@@ -55,7 +55,7 @@ function mainMenuKeyboard(onboardingComplete = true): InlineKeyboard {
     .text("Access status", "nav:status")
     .text("Invite", "nav:invite")
     .row()
-    .url("KOS Settings", `${origin}/me/profile`);
+    .url("Mazli Settings", `${origin}/me/profile`);
 }
 
 async function render(
@@ -74,12 +74,12 @@ async function render(
 
 async function showMenu(ctx: Context, edit = false): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Message KOS Bot directly to open your private menu.");
+    await ctx.reply("Message Mazli Bot directly to open your private menu.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
   if (identity.status === "SUSPENDED") {
-    await ctx.reply("This KOS identity is currently unavailable.");
+    await ctx.reply("This Mazli identity is currently unavailable.");
     return;
   }
   await render(
@@ -87,7 +87,7 @@ async function showMenu(ctx: Context, edit = false): Promise<void> {
     [
       `<b>Welcome back, ${escapeTelegramHtml(telegramDisplayName(ctx.from))}.</b>`,
       "",
-      "Your KOS identity connects community access, raffles, points, and future ecosystem products.",
+      "Your Mazli identity connects community access, raffles, points, and future ecosystem products.",
     ].join("\n"),
     mainMenuKeyboard(identity.onboardingStatus === "COMPLETED"),
     edit,
@@ -113,12 +113,12 @@ async function showGettingStarted(
   await render(
     ctx,
     [
-      "<b>KOS ONBOARDING</b>",
+      "<b>MAZLI ONBOARDING</b>",
       "Step 1 of 6 - Welcome",
       "",
-      `Welcome to ${escapeTelegramHtml((communityName ?? communities) || "KOS")}.`,
-      "This short setup verifies Telegram, creates your KOS identity, and submits any community access request for team review.",
-      "Existing KOS profile and wallet connections are optional.",
+      `Welcome to ${escapeTelegramHtml((communityName ?? communities) || "Mazli")}.`,
+      "This short setup verifies Telegram, creates your Mazli identity, and submits any community access request for team review.",
+      "Existing Mazli profile and wallet connections are optional.",
     ].join("\n"),
     new InlineKeyboard()
       .text("Begin onboarding", onboardingCallback("telegram", communityId))
@@ -135,9 +135,9 @@ async function showWelcome(
   await render(
     ctx,
     [
-      `<b>${communityName ? `Welcome to ${escapeTelegramHtml(communityName)}` : "Welcome to KOS"}</b>`,
+      `<b>${communityName ? `Welcome to ${escapeTelegramHtml(communityName)}` : "Welcome to Mazli"}</b>`,
       "",
-      "Your gateway to the KOS ecosystem.",
+      "Your gateway to the Mazli ecosystem.",
     ].join("\n"),
     new InlineKeyboard().text("Get Started", "onboarding:start"),
   );
@@ -156,11 +156,11 @@ async function showTelegramOnboardingStep(
   await render(
     ctx,
     [
-      "<b>KOS ONBOARDING</b>",
+      "<b>MAZLI ONBOARDING</b>",
       "Step 2 of 6 - Telegram verified",
       "",
       `<b>${account}</b> is verified through your private Telegram session.`,
-      "KOS uses your immutable Telegram account ID, not your changeable username, as the secure identity link.",
+      "Mazli uses your immutable Telegram account ID, not your changeable username, as the secure identity link.",
     ].join("\n"),
     new InlineKeyboard().text(
       "Continue",
@@ -184,13 +184,13 @@ async function showIdentityOnboardingStep(
   await render(
     ctx,
     [
-      "<b>KOS ONBOARDING</b>",
+      "<b>MAZLI ONBOARDING</b>",
       "Step 3 of 6 - Identity created",
       "",
       `<b>${escapeTelegramHtml(identity.displayName)}</b>`,
-      `KOS ID: <code>${identity.id}</code>`,
+      `Mazli ID: <code>${identity.id}</code>`,
       "",
-      "This identity will connect your community access, raffles, points, referrals, and future KOS products.",
+      "This identity will connect your community access, raffles, points, referrals, and future Mazli products.",
     ].join("\n"),
     new InlineKeyboard().text(
       "Continue",
@@ -215,7 +215,7 @@ async function showConnectionsOnboardingStep(
   const keyboard = new InlineKeyboard();
   if (!identity.legacyUserId) {
     keyboard
-      .url("Connect existing KOS profile", `${dashboardOrigin()}/me/profile`)
+      .url("Connect existing Mazli profile", `${dashboardOrigin()}/me/profile`)
       .row();
   }
   keyboard
@@ -230,14 +230,14 @@ async function showConnectionsOnboardingStep(
   await render(
     ctx,
     [
-      "<b>KOS ONBOARDING</b>",
+      "<b>MAZLI ONBOARDING</b>",
       "Step 4 of 6 - Optional connections",
       "",
-      `Existing KOS profile: <b>${identity.legacyUserId ? "Connected" : "Not connected"}</b>`,
+      `Existing Mazli profile: <b>${identity.legacyUserId ? "Connected" : "Not connected"}</b>`,
       `Wallets: <b>${walletCount}</b>`,
       "",
       "",
-      "<b>Recommended:</b> connect a KOS raffle profile. It is not required to finish onboarding, but without one you cannot enter raffles, and points earned here stay on Telegram instead of following you across KOS.",
+      "<b>Recommended:</b> connect a Mazli raffle profile. It is not required to finish onboarding, but without one you cannot enter raffles, and points earned here stay on Telegram instead of following you across Mazli.",
       "A wallet is only needed for raffles that explicitly ask for one.",
     ].join("\n"),
     keyboard,
@@ -262,7 +262,7 @@ async function showXFollowOnboardingStep(
   const identity = await ensureTelegramIdentity(ctx.from);
   const gate = await evaluateXFollowGate(identity.id);
   const keyboard = new InlineKeyboard();
-  const lines = ["<b>KOS ONBOARDING</b>", "Step 5 of 6 - Follow KOS on X", ""];
+  const lines = ["<b>MAZLI ONBOARDING</b>", "Step 5 of 6 - Follow us on X", ""];
 
   if (gate.status === "not_configured") {
     // Nothing to follow: never strand a member on a step we cannot define.
@@ -292,7 +292,7 @@ async function showXFollowOnboardingStep(
     lines.push(
       `Follow <b>@${escapeTelegramHtml(gate.target)}</b> to finish onboarding.`,
       "",
-      "Connect your X account so we can confirm the follow. You sign in with X itself \u2014 no KOS account needed, and we never see your password.",
+      "Connect your X account so we can confirm the follow. You sign in with X itself \u2014 no Mazli account needed, and we never see your password.",
     );
     keyboard
       .url("Connect X", await createXLinkUrl(identity.id))
@@ -363,11 +363,11 @@ async function showOnboardingReview(
   await render(
     ctx,
     [
-      "<b>KOS ONBOARDING</b>",
+      "<b>MAZLI ONBOARDING</b>",
       "Step 6 of 6 - Review",
       "",
       "Telegram: <b>Verified</b>",
-      "KOS identity: <b>Ready</b>",
+      "Mazli identity: <b>Ready</b>",
       ...(xGate.status === "not_configured"
         ? []
         : [
@@ -379,14 +379,14 @@ async function showOnboardingReview(
                   : "Required"
             }</b>`,
           ]),
-      `Existing KOS profile: <b>${identity.legacyUserId ? "Connected" : "Optional"}</b>`,
+      `Existing Mazli profile: <b>${identity.legacyUserId ? "Connected" : "Optional"}</b>`,
       `Wallets: <b>${walletCount}</b>`,
       "",
       ...(requests.length
         ? ["Community access:", ...requests]
         : [
             "Community access: No community selected.",
-            "You can finish your KOS identity now and request community access later from a group welcome link.",
+            "You can finish your Mazli identity now and request community access later from a group welcome link.",
           ]),
     ].join("\n"),
     xSatisfied
@@ -396,7 +396,7 @@ async function showOnboardingReview(
               ? "Submit new access request"
               : hasPendingRequest
                 ? "Submit for team approval"
-                : "Finish KOS identity",
+                : "Finish Mazli identity",
             onboardingCallback("submit", communityId),
           )
           .row()
@@ -436,9 +436,9 @@ async function showReapplicationPrompt(
   await render(
     ctx,
     [
-      "<b>REAPPLY FOR KOS ACCESS</b>",
+      "<b>REAPPLY FOR MAZLI ACCESS</b>",
       "",
-      "Your KOS identity and history are still safe.",
+      "Your Mazli identity and history are still safe.",
       "Because you left the Telegram community, you can run the onboarding experience again and submit a fresh access request.",
     ].join("\n"),
     keyboard,
@@ -468,7 +468,7 @@ async function showOnboardingOutcome(
     ? "ONBOARDING SUBMITTED"
     : approved.length
       ? "ONBOARDING COMPLETE"
-      : "KOS IDENTITY READY";
+      : "MAZLI IDENTITY READY";
   const details = pending.length
     ? [
         `Access requests pending: <b>${pending.length}</b>`,
@@ -478,11 +478,11 @@ async function showOnboardingOutcome(
     : approved.length
       ? [
           `Approved communities: <b>${approved.length}</b>`,
-          "Your KOS community access is active.",
+          "Your Mazli community access is active.",
         ]
       : [
-          "Your KOS identity is complete.",
-          "Use the KOS Bot welcome link in a connected community to request access.",
+          "Your Mazli identity is complete.",
+          "Use the Mazli Bot welcome link in a connected community to request access.",
         ];
   await render(
     ctx,
@@ -490,7 +490,7 @@ async function showOnboardingOutcome(
       `<b>${title}</b>`,
       "",
       `<b>${escapeTelegramHtml(identity.displayName)}</b>`,
-      `KOS ID: <code>${identity.id}</code>`,
+      `Mazli ID: <code>${identity.id}</code>`,
       "",
       ...details,
     ].join("\n"),
@@ -505,7 +505,7 @@ async function showOnboardingOutcome(
 
 async function showProfile(ctx: Context, edit = false): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Open your KOS profile in a private chat with the bot.");
+    await ctx.reply("Open your Mazli profile in a private chat with the bot.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
@@ -531,13 +531,13 @@ async function showProfile(ctx: Context, edit = false): Promise<void> {
   await render(
     ctx,
     [
-      "<b>KOS PROFILE</b>",
+      "<b>MAZLI PROFILE</b>",
       "",
       `<b>${escapeTelegramHtml(identity.displayName)}</b>`,
-      `KOS ID: <code>${identity.id}</code>`,
+      `Mazli ID: <code>${identity.id}</code>`,
       `Profile: ${identity.legacyUserId ? "Connected" : "Telegram identity only"}`,
       "",
-      `<b>KOS Points</b>: ${kosPoints.points.toLocaleString("en-US")}`,
+      `<b>Mazli Points</b>: ${kosPoints.points.toLocaleString("en-US")}`,
       `<b>Level</b>: ${kosPoints.level ? `${kosPoints.level.level} - ${escapeTelegramHtml(kosPoints.level.name)}` : "Unranked"}`,
       `<b>Raffles</b>: ${entered} entered, ${wins} won`,
     ].join("\n"),
@@ -548,7 +548,7 @@ async function showProfile(ctx: Context, edit = false): Promise<void> {
 
 async function showPoints(ctx: Context, edit = false): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Use /points in a private chat with KOS Bot.");
+    await ctx.reply("Use /points in a private chat with Mazli Bot.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
@@ -566,7 +566,7 @@ async function showPoints(ctx: Context, edit = false): Promise<void> {
   await render(
     ctx,
     [
-      "<b>KOS POINTS</b>",
+      "<b>MAZLI POINTS</b>",
       "",
       `Balance: <b>${summary.points.toLocaleString("en-US")}</b>`,
       `Level: ${summary.level ? `${summary.level.level} - ${escapeTelegramHtml(summary.level.name)}` : "Unranked"}`,
@@ -583,7 +583,7 @@ async function showLeaderboard(
   edit = false,
 ): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Use /leaderboard in a private chat with KOS Bot.");
+    await ctx.reply("Use /leaderboard in a private chat with Mazli Bot.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
@@ -595,7 +595,7 @@ async function showLeaderboard(
   await render(
     ctx,
     [
-      `<b>KOS LEADERBOARD - ${period.toUpperCase()}</b>`,
+      `<b>MAZLI LEADERBOARD - ${period.toUpperCase()}</b>`,
       "",
       ...(lines.length ? lines : ["No point activity in this period yet."]),
       "",
@@ -615,7 +615,7 @@ async function showLeaderboard(
 
 async function showInvite(ctx: Context): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Use /invite in a private chat with KOS Bot.");
+    await ctx.reply("Use /invite in a private chat with Mazli Bot.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
@@ -624,7 +624,7 @@ async function showInvite(ctx: Context): Promise<void> {
   });
   if (!approved) {
     await ctx.reply(
-      "Your KOS community access must be approved before you can create invites.",
+      "Your Mazli community access must be approved before you can create invites.",
     );
     return;
   }
@@ -632,7 +632,7 @@ async function showInvite(ctx: Context): Promise<void> {
   const url = `https://t.me/${ctx.me.username}?start=invite_${code}`;
   await ctx.reply(
     [
-      "Invite someone to KOS with your personal link:",
+      "Invite someone to Mazli with your personal link:",
       url,
       "",
       "The referral completes only after the new member finishes onboarding.",
@@ -648,7 +648,7 @@ async function showInvite(ctx: Context): Promise<void> {
 
 async function showAccessStatus(ctx: Context, edit = false): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Use /status in a private chat with KOS Bot.");
+    await ctx.reply("Use /status in a private chat with Mazli Bot.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
@@ -682,13 +682,13 @@ async function showAccessStatus(ctx: Context, edit = false): Promise<void> {
   await render(
     ctx,
     [
-      "<b>KOS ACCESS</b>",
+      "<b>MAZLI ACCESS</b>",
       "",
       `Onboarding: ${identity.onboardingStatus}`,
       ...(lines.length
         ? lines
         : [
-            "No connected KOS community membership was found for this Telegram account.",
+            "No connected Mazli community membership was found for this Telegram account.",
           ]),
     ].join("\n"),
     keyboard,
@@ -698,7 +698,7 @@ async function showAccessStatus(ctx: Context, edit = false): Promise<void> {
 
 async function showAdmin(ctx: Context): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Use /admin in a private chat with KOS Bot.");
+    await ctx.reply("Use /admin in a private chat with Mazli Bot.");
     return;
   }
   const connected = await prisma.connectedAccount.findUnique({
@@ -712,10 +712,10 @@ async function showAdmin(ctx: Context): Promise<void> {
   });
   if (!connected) {
     await ctx.reply(
-      "Connect Telegram from your KOS profile before using admin tools.",
+      "Connect Telegram from your Mazli profile before using admin tools.",
       {
         reply_markup: new InlineKeyboard().url(
-          "Open KOS profile",
+          "Open Mazli profile",
           `${dashboardOrigin()}/me/profile`,
         ),
       },
@@ -757,10 +757,10 @@ async function showAdmin(ctx: Context): Promise<void> {
   await render(
     ctx,
     [
-      "<b>KOS ADMIN</b>",
+      "<b>MAZLI ADMIN</b>",
       "",
       `Authorized communities: ${organizations.length}`,
-      "Sensitive actions still require both Telegram admin status and KOS permissions.",
+      "Sensitive actions still require both Telegram admin status and Mazli permissions.",
     ].join("\n"),
     keyboard,
   );
@@ -769,14 +769,14 @@ async function showAdmin(ctx: Context): Promise<void> {
 async function handleStart(ctx: Context): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
     await ctx.reply(
-      "Message KOS Bot directly to create or open your identity.",
+      "Message Mazli Bot directly to create or open your identity.",
     );
     return;
   }
   const rawPayload = typeof ctx.match === "string" ? ctx.match : "";
   const payload = parseTelegramStartPayload(rawPayload);
   if (payload.kind === "invalid") {
-    await ctx.reply("That KOS link is invalid or has expired.");
+    await ctx.reply("That Mazli link is invalid or has expired.");
     return;
   }
   if (payload.kind === "link") {
@@ -795,12 +795,12 @@ async function handleStart(ctx: Context): Promise<void> {
   }
   if (payload.kind === "invite") {
     const outcome = await recordReferral(identity.id, payload.code);
-    if (outcome === "invalid") await ctx.reply("That KOS invite is not valid.");
+    if (outcome === "invalid") await ctx.reply("That Mazli invite is not valid.");
     else if (outcome === "self")
-      await ctx.reply("You cannot use your own KOS invite.");
+      await ctx.reply("You cannot use your own Mazli invite.");
     else if (outcome === "recorded")
       await ctx.reply("Invite accepted. Complete onboarding to activate it.");
-    else await ctx.reply("Your KOS invite is already recorded.");
+    else await ctx.reply("Your Mazli invite is already recorded.");
     await showWelcome(ctx);
     return;
   }
@@ -814,7 +814,7 @@ async function handleStart(ctx: Context): Promise<void> {
       select: { id: true, communityName: true, telegramChatId: true },
     });
     if (!community) {
-      await ctx.reply("That KOS community link is no longer active.");
+      await ctx.reply("That Mazli community link is no longer active.");
       return;
     }
     const membership = await ctx.api
@@ -901,7 +901,7 @@ async function submitOnboarding(
     gate.status !== "stood_down"
   ) {
     await ctx.answerCallbackQuery({
-      text: "Follow KOS on X to finish onboarding.",
+      text: "Follow us on X to finish onboarding.",
       show_alert: true,
     });
     await showXFollowOnboardingStep(ctx, true, communityId);

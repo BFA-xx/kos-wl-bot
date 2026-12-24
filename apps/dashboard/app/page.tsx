@@ -7,7 +7,7 @@ import { getUserOrgs } from "@/lib/access";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "KOS Raffles",
+  title: "Mazli",
   description:
     "Whitelist raffles for communities on Discord, Telegram and the web.",
 };

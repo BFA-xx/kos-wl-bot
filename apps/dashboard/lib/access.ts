@@ -88,7 +88,7 @@ export async function requireOrgAccess(
   // Suspended orgs are frozen: block every permission-gated action. The base
   // call (no permission) still resolves so the layout can render a notice.
   if (org.suspendedAt && permission) {
-    throw new AccessError(403, "This organization is suspended. Contact KOS support.");
+    throw new AccessError(403, "This organization is suspended. Contact Mazli support.");
   }
 
   const permissions = member?.role.permissions ?? [];

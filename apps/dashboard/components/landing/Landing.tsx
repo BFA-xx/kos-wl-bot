@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DiscordButton } from "@/components/DiscordButton";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo, MazliMark } from "@/components/MazliLogo";
 import { CardStack } from "@/components/live/CardStack";
 import { LiveColour, useArtColour } from "@/components/live/LiveColour";
 import { DrawnArt } from "@/components/live/DrawnArt";
 import { ThemePicker } from "@/components/ThemePicker";
 import { artChip } from "@/lib/live-colour";
+import portrait from "./outis.png";
 import { TryRaffle } from "./TryRaffle";
 
 /** `art` is any text; it only decides which drawing the card gets. */
@@ -45,6 +46,41 @@ const CARDS = [
   },
 ];
 
+/** What a raffle takes by hand, and what Mazli does instead. */
+const REASONS = [
+  {
+    job: "Who gets in",
+    byHand: "Open profiles one by one to check roles.",
+    mazli: "Roles, account age and wallets are checked before anyone enters.",
+  },
+  {
+    job: "Counting entries",
+    byHand: "Add up reactions and replies from every app.",
+    mazli: "Discord, Telegram and the web fill one list, one entry each.",
+  },
+  {
+    job: "Closing time",
+    byHand: "Someone has to be awake for it.",
+    mazli: "Entries close on time and winners are drawn at random.",
+  },
+  {
+    job: "Collecting wallets",
+    byHand: "Message every winner, then wait.",
+    mazli: "Ask for a wallet up front and every winner comes with one.",
+  },
+  {
+    job: "Handing over",
+    byHand: "Copy the names into a sheet.",
+    mazli: "The winner list goes to Google Sheets, CSV or PDF.",
+  },
+];
+
+const PLACES = [
+  ["#why", "Why Mazli"],
+  ["#try", "Try it"],
+  ["#made", "Creator"],
+] as const;
+
 const FACTS = [
   {
     heading: "If you enter raffles",
@@ -54,7 +90,7 @@ const FACTS = [
       ["Wallets on file", "When you win, the team already has the right one."],
       [
         "You hear about it",
-        "KOS tells you when a raffle you entered is drawn.",
+        "Mazli tells you when a raffle you entered is drawn.",
       ],
     ],
   },
@@ -62,11 +98,8 @@ const FACTS = [
     heading: "If you run them",
     rows: [
       ["Your rules", "Ask for roles, tasks or a wallet before anyone enters."],
-      [
-        "It ends itself",
-        "Entries close on time and winners are drawn at random.",
-      ],
-      ["Sheets, ready", "Send winners and their wallets to a Google Sheet."],
+      ["Look first", "Check the winners, then publish when you’re ready."],
+      ["Easy to post", "Turn your calendar or your numbers into a picture."],
       ["Every collab", "Partners, spots and deadlines sit in one place."],
     ],
   },
@@ -126,11 +159,25 @@ export function Landing() {
         <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-4 sm:px-6 md:h-20 lg:px-8">
           <Link
             href="/"
-            aria-label="KOS home"
+            aria-label="Mazli home"
             className="kos-focus inline-flex h-11 items-center"
           >
-            <KosLogo className="h-6" />
+            <MazliLogo className="h-6" />
           </Link>
+          <nav
+            aria-label="On this page"
+            className="ml-6 mr-auto hidden items-center gap-7 md:flex"
+          >
+            {PLACES.map(([href, label]) => (
+              <a
+                key={href}
+                href={href}
+                className="kos-focus inline-flex min-h-11 items-center text-[15px] font-medium text-kos-muted transition-colors hover:text-kos-fg"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
           <div className="flex items-center gap-2">
             <ThemePicker />
             <Link href="/login" className="kos-btn kos-focus min-h-11 px-5">
@@ -156,12 +203,20 @@ export function Landing() {
           <div className="mt-6 grid gap-x-14 gap-y-9 md:mt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
             <div className="md:pt-3">
               <p className="max-w-[34ch] text-lg leading-snug text-kos-muted sm:text-xl sm:leading-snug">
-                KOS runs whitelist raffles for communities on Discord, Telegram
-                and the web. See what’s open in yours.
+                Mazli runs whitelist raffles for communities on Discord,
+                Telegram and the web. See what’s open in yours.
               </p>
-              <DiscordButton className="mt-7 min-h-14 px-7 text-lg max-sm:w-full" />
+              <div className="mt-7 flex flex-wrap gap-3">
+                <DiscordButton className="min-h-14 px-7 text-lg max-sm:w-full" />
+                <a
+                  href="#why"
+                  className="kos-btn kos-focus min-h-14 px-7 text-lg max-sm:w-full"
+                >
+                  Why Mazli
+                </a>
+              </div>
               <p className="mt-4 text-[15px] text-kos-muted">
-                New here? Signing in makes your account.
+                Free to use. Signing in makes your account.
               </p>
             </div>
             <div
@@ -190,6 +245,86 @@ export function Landing() {
         </section>
 
         <section
+          id="why"
+          aria-labelledby="why-title"
+          className="mx-auto max-w-[1360px] scroll-mt-20 px-4 py-16 sm:px-6 md:py-24 lg:px-8"
+        >
+          <div className="grid items-end gap-x-16 gap-y-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+            <h2
+              id="why-title"
+              className="max-w-[12ch] text-[clamp(40px,7vw,96px)] font-semibold leading-[0.95] tracking-[-0.055em]"
+            >
+              Skip the busywork.
+            </h2>
+            <p className="max-w-[44ch] text-lg leading-snug text-kos-muted md:pb-2">
+              Running a raffle by hand means checking roles, counting entries
+              and chasing wallets. Mazli does that part for your team.
+            </p>
+          </div>
+
+          <div className="relative mt-10 md:mt-14">
+            <div
+              aria-hidden
+              className="kos-cut absolute inset-y-0 right-0 hidden w-[46%] bg-kos-primary [--cut:40px] md:block"
+            />
+            <div
+              aria-hidden
+              className="relative hidden h-20 grid-cols-[20%_34%_46%] items-center text-[15px] font-medium md:grid"
+            >
+              <span className="col-start-2 text-kos-muted">By hand</span>
+              <span className="pl-10 text-kos-on">
+                <MazliLogo plain className="h-5" />
+              </span>
+            </div>
+            <dl className="relative border-b border-kos-border md:border-b-0 md:pb-5">
+              {REASONS.map((row) => (
+                <div
+                  key={row.job}
+                  className="border-t border-kos-border py-5 md:grid md:grid-cols-[20%_34%_46%] md:items-center md:py-0"
+                >
+                  <dt className="text-xl font-semibold tracking-[-0.025em] md:pr-6">
+                    {row.job}
+                  </dt>
+                  <dd className="mt-1 text-[17px] leading-snug text-kos-muted md:mt-0 md:py-6 md:pr-10">
+                    <span className="sr-only">By hand: </span>
+                    {row.byHand}
+                  </dd>
+                  <dd className="mt-3 flex gap-3 text-lg font-medium leading-snug tracking-[-0.01em] md:mt-0 md:items-center md:py-6 md:pl-10 md:pr-10 md:text-xl md:leading-snug md:text-kos-on">
+                    <MazliMark lit className="mt-1 h-4 md:hidden" />
+                    <span className="[text-wrap:balance]">
+                      <span className="sr-only">With Mazli: </span>
+                      {row.mazli}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          <div className="mt-10 grid gap-x-16 gap-y-10 md:mt-16 md:grid-cols-2">
+            {[
+              [
+                "It’s free.",
+                "Run as many raffles as you like on your Discord server. There’s no card to add.",
+              ],
+              [
+                "Nothing to sign.",
+                "Members paste a wallet address, and it’s stored encrypted. Mazli never asks anyone to connect a wallet or sign.",
+              ],
+            ].map(([title, text]) => (
+              <div key={title}>
+                <h3 className="text-[clamp(34px,4.6vw,60px)] font-semibold leading-none tracking-[-0.05em]">
+                  {title}
+                </h3>
+                <p className="mt-3 max-w-[44ch] text-lg leading-snug text-kos-muted">
+                  {text}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section
           ref={example}
           aria-labelledby="try"
           className="mx-auto max-w-[1360px] scroll-mt-24 px-4 py-16 sm:px-6 md:py-28 lg:px-8"
@@ -214,14 +349,14 @@ export function Landing() {
               Set up your community
             </Link>
             <p className="max-w-[40ch] text-[15px] leading-snug text-kos-muted">
-              Pick your Discord server, add KOS and choose a channel. It takes
+              Pick your Discord server, add Mazli and choose a channel. It takes
               about two minutes.
             </p>
           </div>
         </section>
 
         <section
-          aria-label="What KOS does"
+          aria-label="What Mazli does"
           className="mx-auto grid max-w-[1360px] gap-x-16 gap-y-16 px-4 py-16 sm:px-6 md:grid-cols-2 md:py-24 lg:px-8"
         >
           {FACTS.map((group) => (
@@ -248,6 +383,62 @@ export function Landing() {
           ))}
         </section>
 
+        <section
+          aria-labelledby="made"
+          className="mx-auto max-w-[1360px] px-4 py-12 sm:px-6 md:py-16 lg:px-8"
+        >
+          <div className="grid gap-x-16 gap-y-7 border-t border-kos-border pt-10 md:grid-cols-2 md:pt-12">
+            <div className="flex items-center gap-5 self-start">
+              <img
+                src={portrait.src}
+                width={128}
+                height={128}
+                loading="lazy"
+                alt=""
+                className="kos-cut h-20 w-20 shrink-0 object-cover [--cut:12px]"
+              />
+              <div className="min-w-0">
+                <h2
+                  id="made"
+                  className="scroll-mt-32 text-3xl font-semibold leading-none tracking-[-0.04em] sm:text-[40px]"
+                >
+                  Created by Outis
+                </h2>
+                <p className="mt-2 text-[17px] leading-snug text-kos-muted">
+                  Web3 developer
+                </p>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <blockquote className="max-w-[36ch] [text-wrap:balance] text-xl font-medium leading-snug tracking-[-0.02em] sm:text-2xl sm:leading-snug">
+                “The best system is the one you stop thinking about. It just
+                runs.”
+              </blockquote>
+              <p className="mt-4 max-w-[54ch] text-[17px] leading-snug text-kos-muted">
+                Outis builds the software crypto projects launch on, from launch
+                sites and dashboards to Telegram and Discord bots. Mintooor,
+                artcheck and KOSpay are Outis builds too.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                {[
+                  ["https://www.realoutis.com", "realoutis.com"],
+                  ["https://x.com/heyoutis", "@heyoutis on X"],
+                ].map(([href, label]) => (
+                  <a
+                    key={href}
+                    href={href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="kos-btn kos-focus min-h-11 px-5"
+                  >
+                    {label}
+                  </a>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="mx-auto max-w-[1360px] px-4 pb-24 pt-10 sm:px-6 md:pb-36 md:pt-20 lg:px-8">
           <h2 className="max-w-[13ch] text-[clamp(46px,10vw,148px)] font-semibold leading-[0.93] tracking-[-0.06em]">
             See what’s open.
@@ -258,8 +449,19 @@ export function Landing() {
 
       <footer className="border-t border-kos-border">
         <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-4 py-6 sm:px-6 lg:px-8">
-          <KosLogo className="h-5" />
-          <nav aria-label="More" className="flex gap-6 text-[15px]">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <MazliLogo className="h-5" />
+            <p className="text-[15px] text-kos-muted">Formerly KOS Raffles</p>
+          </div>
+          <nav aria-label="More" className="flex flex-wrap gap-x-6 text-[15px]">
+            <a
+              href="https://x.com/heyoutis"
+              target="_blank"
+              rel="noreferrer"
+              className="kos-focus inline-flex min-h-11 items-center font-medium text-kos-muted hover:text-kos-fg"
+            >
+              Made by Outis
+            </a>
             {[
               ["/about", "About"],
               ["/privacy", "Privacy"],

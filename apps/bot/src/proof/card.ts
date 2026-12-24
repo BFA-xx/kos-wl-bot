@@ -181,7 +181,7 @@ export async function renderWinnerCard(data: WinnerCardData): Promise<Buffer> {
   hairline(ctx, PAD, H - 72, W - PAD);
   ctx.fillStyle = MUTED;
   ctx.font = reg(15);
-  ctx.fillText("Powered by KOS", PAD, H - 44);
+  ctx.fillText("Powered by Mazli", PAD, H - 44);
   ctx.textAlign = "right";
   ctx.fillText(data.timestamp.toUTCString(), W - PAD, H - 44);
   ctx.textAlign = "left";

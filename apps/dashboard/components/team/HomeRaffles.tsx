@@ -311,7 +311,7 @@ export function FirstRaffle({ slug }: { slug: string }) {
       </h2>
       <p className="mt-1 max-w-md text-[15px] text-kos-muted">
         {canCreate
-          ? "Pick a project, how many spots there are and when it closes. KOS posts it in your server and draws the winners."
+          ? "Pick a project, how many spots there are and when it closes. Mazli posts it in your server and draws the winners."
           : "Your team’s raffles show up here once the first one is made."}
       </p>
       {canCreate ? (

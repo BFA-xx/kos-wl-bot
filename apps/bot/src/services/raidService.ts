@@ -300,7 +300,7 @@ async function startRaid(client: Client, raidId: string): Promise<void> {
       .startThread({
         name: `${raid.title} · proof`.slice(0, 100),
         autoArchiveDuration: ThreadAutoArchiveDuration.OneDay,
-        reason: `KOS raid ${raid.id} proof collection`,
+        reason: `Mazli raid ${raid.id} proof collection`,
       })
       .catch((err) => {
         logger.warn(
@@ -313,7 +313,7 @@ async function startRaid(client: Client, raidId: string): Promise<void> {
     if (thread) {
       await thread.send({
         content:
-          "Submit your comment link, quote link, repost link, or screenshot here. KOS will react when your proof is recorded.",
+          "Submit your comment link, quote link, repost link, or screenshot here. Mazli will react when your proof is recorded.",
         allowedMentions: { parse: [] },
       });
     }
@@ -355,7 +355,7 @@ async function finalizeRaid(client: Client, raidId: string): Promise<void> {
       const member = await guild.members.fetch(participant.userId);
       await member.roles.add(
         role,
-        `Valid KOS raid participation: ${raid.title}`,
+        `Valid Mazli raid participation: ${raid.title}`,
       );
       await prisma.raidParticipant.update({
         where: { id: participant.id },
@@ -517,9 +517,9 @@ async function closeRaidThread(
   const thread = await client.channels.fetch(threadId).catch(() => null);
   if (!thread?.isThread()) return;
   await thread
-    .setLocked(true, "KOS raid submissions closed")
+    .setLocked(true, "Mazli raid submissions closed")
     .catch(() => undefined);
-  await thread.setArchived(true, "KOS raid ended").catch(() => undefined);
+  await thread.setArchived(true, "Mazli raid ended").catch(() => undefined);
 }
 
 async function upsertStaffSummary(
@@ -628,13 +628,13 @@ async function resolveRewardRole(
     role = await guild.roles.create({
       name: raid.rewardRoleName,
       mentionable: false,
-      reason: `KOS raid reward: ${raid.id}`,
+      reason: `Mazli raid reward: ${raid.id}`,
     });
     created = true;
   }
   if (!role.editable) {
     throw new Error(
-      "The KOS bot role must be above the selected reward role.",
+      "The Mazli bot role must be above the selected reward role.",
     );
   }
   await prisma.raid.update({

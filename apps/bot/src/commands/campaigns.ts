@@ -21,7 +21,7 @@ export const campaignsCommand: Command = {
   managerOnly: false,
   data: new SlashCommandBuilder()
     .setName("campaigns")
-    .setDescription("Join and track KOS community campaigns")
+    .setDescription("Join and track Mazli community campaigns")
     .setDMPermission(false)
     .addSubcommand((subcommand) =>
       subcommand
@@ -63,7 +63,7 @@ export const campaignsCommand: Command = {
     const org = await orgForGuild(interaction.guildId);
     if (!org) {
       return interaction.reply({
-        content: "This server is not connected to a KOS organization yet.",
+        content: "This server is not connected to a Mazli organization yet.",
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -152,7 +152,7 @@ async function listCampaigns(
         .setTitle(`${KOS.emoji.diamond} ${organizationName} campaigns`)
         .setDescription(description)
         .setFooter({
-          text: "Use /campaigns join to start a journey · Powered by KOS",
+          text: "Use /campaigns join to start a journey · Powered by Mazli",
         }),
     ],
     flags: MessageFlags.Ephemeral,
@@ -274,7 +274,7 @@ async function showProgress(
           value: `${progress.requiredDone}/${progress.requiredTotal} required steps${campaign.completionPoints ? ` · ${campaign.completionPoints} completion points` : ""}`,
         })
         .setFooter({
-          text: "Campaign progress uses the same KOS task, raffle, and points records.",
+          text: "Campaign progress uses the same Mazli task, raffle, and points records.",
         }),
     ],
   });

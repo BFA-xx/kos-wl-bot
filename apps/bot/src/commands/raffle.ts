@@ -39,7 +39,7 @@ export const raffleCommand: Command = {
   managerOnly: true,
   data: new SlashCommandBuilder()
     .setName("raffle")
-    .setDescription("Manage KOS whitelist raffles")
+    .setDescription("Manage Mazli whitelist raffles")
     .setDMPermission(false)
     // ---- create (opens a popup form, then a setup panel) ----
     .addSubcommand((sub) =>

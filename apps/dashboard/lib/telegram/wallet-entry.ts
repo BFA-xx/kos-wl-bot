@@ -87,7 +87,7 @@ export function walletPromptScreen(
           ]
         : []),
       `Send the address as your next message (${escapeTelegramHtml(walletChainHint(chain))}).`,
-      "It is saved to your KOS profile, the same as the website's Wallets page.",
+      "It is saved to your Mazli profile, the same as the website's Wallets page.",
     ].join("\n"),
     // Back re-runs the entry check, which redraws the checklist here.
     keyboard: new InlineKeyboard()
@@ -201,7 +201,7 @@ async function startWalletEntry(ctx: Context): Promise<void> {
   }
   if (!(await linkedUserId(ctx.from.id))) {
     await ctx.answerCallbackQuery({
-      text: "Connect Telegram from your KOS profile first.",
+      text: "Connect Telegram from your Mazli profile first.",
       show_alert: true,
     });
     return;
@@ -326,7 +326,7 @@ async function handleWalletAddressText(
       where: { id: conversation.id },
     });
     await paint(ctx.api, chatId, payload.messageId, {
-      text: "Connect Telegram from your KOS profile first.",
+      text: "Connect Telegram from your Mazli profile first.",
       keyboard: new InlineKeyboard().text("Back to raffles", "raffles:list"),
     });
     return;

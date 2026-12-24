@@ -121,7 +121,7 @@ export default async function AdminHealthPage() {
         </p>
       ) : null}
 
-      <SectionTitle>On KOS so far</SectionTitle>
+      <SectionTitle>On Mazli so far</SectionTitle>
       <Figures
         items={[
           { label: "Communities", value: orgs },

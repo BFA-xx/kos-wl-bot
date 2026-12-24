@@ -40,7 +40,7 @@ export async function buildVerificationAdminPanel(
   const allowed = visibleVerificationChannelIds(settings);
   const embed = new EmbedBuilder()
     .setColor(settings.enabled ? KOS.colors.success : KOS.colors.grey)
-    .setTitle(`${KOS.emoji.diamond} KOS Verification`)
+    .setTitle(`${KOS.emoji.diamond} Mazli Verification`)
     .setDescription(
       "Configure the complete member onboarding flow here. Changes are private until you publish or update the verification panel.",
     )
@@ -295,7 +295,7 @@ export function buildVerificationRolesPanel(
         .setColor(KOS.colors.silver)
         .setTitle(`${KOS.emoji.diamond} Verification Roles`)
         .setDescription(
-          "KOS adds Unverified on join, grants the default role(s) plus any code-specific roles, then removes Unverified. Keep the KOS bot role above every managed role.",
+          "Mazli adds Unverified on join, grants the default role(s) plus any code-specific roles, then removes Unverified. Keep the Mazli bot role above every managed role.",
         )
         .addFields(
           {

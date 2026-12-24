@@ -20,7 +20,7 @@ export const rewardsCommand: Command = {
   managerOnly: false,
   data: new SlashCommandBuilder()
     .setName("rewards")
-    .setDescription("Use KOS points rewards")
+    .setDescription("Use Mazli points rewards")
     .setDMPermission(false)
     .addSubcommand((s) =>
       s.setName("list").setDescription("List available rewards"),
@@ -88,7 +88,7 @@ export const rewardsCommand: Command = {
     const org = await orgForGuild(interaction.guildId);
     if (!org) {
       return interaction.reply({
-        content: "This server is not connected to a KOS organization yet.",
+        content: "This server is not connected to a Mazli organization yet.",
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -155,7 +155,7 @@ async function list(
         .setTitle(`${KOS.emoji.trophy} ${orgName} rewards`)
         .setDescription(body)
         .addFields({ name: "Your balance", value: `${balance} points`, inline: true })
-        .setFooter({ text: "Use /rewards redeem to claim · Powered by KOS" }),
+        .setFooter({ text: "Use /rewards redeem to claim · Powered by Mazli" }),
     ],
     flags: MessageFlags.Ephemeral,
   });

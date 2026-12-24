@@ -138,7 +138,7 @@ async function resolveGuild(client: Client, guildId: string): Promise<Guild> {
   const guild = await client.guilds.fetch(guildId).catch(() => null);
   if (!guild) {
     throw new Error(
-      "KOS is not connected to this Discord server. Reconnect the server and try again.",
+      "Mazli is not connected to this Discord server. Reconnect the server and try again.",
     );
   }
   return guild;

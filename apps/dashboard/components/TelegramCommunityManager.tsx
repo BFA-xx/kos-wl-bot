@@ -242,7 +242,7 @@ export function TelegramCommunityManager() {
               <div className="grid gap-6 sm:grid-cols-2">
                 <Field
                   label="Chat ID"
-                  hint="Add the KOS bot to the group as an admin first."
+                  hint="Add the Mazli bot to the group as an admin first."
                 >
                   {(id) => (
                     <input

@@ -149,10 +149,10 @@ export function EntryStep({ draft, set, data, slug }: StepProps) {
       {data.tasks.length > 0 ? (
         <section>
           <h2 className="mb-2 text-[15px] font-semibold">
-            Tasks KOS checks for you
+            Tasks Mazli checks for you
           </h2>
           <Choices
-            label="Tasks KOS checks for you"
+            label="Tasks Mazli checks for you"
             options={data.tasks.map((task) => ({
               value: task.id,
               label: task.title,

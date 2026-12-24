@@ -58,7 +58,7 @@ export async function requireTelegramCommunityPermission(
     community.status !== "ACTIVE" ||
     (featureFlag && !community.featureFlags.includes(featureFlag))
   ) {
-    await ctx.reply("This feature is not enabled for this KOS community.");
+    await ctx.reply("This feature is not enabled for this Mazli community.");
     return null;
   }
   return authorizeTelegramCommunityAdmin(ctx, community, permission);
@@ -72,7 +72,7 @@ export async function requirePrivateTelegramCommunityPermission(
 ): Promise<TelegramCommunityAccess | null> {
   if (!ctx.from) return null;
   if (ctx.chat?.type !== "private") {
-    await ctx.reply("Open KOS Bot privately to use this admin control.");
+    await ctx.reply("Open Mazli Bot privately to use this admin control.");
     return null;
   }
   const community = await prisma.telegramCommunity.findUnique({
@@ -83,7 +83,7 @@ export async function requirePrivateTelegramCommunityPermission(
     community.status !== "ACTIVE" ||
     (featureFlag && !community.featureFlags.includes(featureFlag))
   ) {
-    await ctx.reply("This feature is not enabled for this KOS community.");
+    await ctx.reply("This feature is not enabled for this Mazli community.");
     return null;
   }
   return authorizeTelegramCommunityAdmin(ctx, community, permission);
@@ -96,7 +96,7 @@ export async function findPrivateTelegramCommunityAccesses(
 ): Promise<TelegramCommunityAccess[]> {
   if (!ctx.from) return [];
   if (ctx.chat?.type !== "private") {
-    await ctx.reply("Open KOS Bot privately to use this admin control.");
+    await ctx.reply("Open Mazli Bot privately to use this admin control.");
     return [];
   }
   const account = await prisma.connectedAccount.findUnique({
@@ -109,7 +109,7 @@ export async function findPrivateTelegramCommunityAccesses(
     select: { userId: true },
   });
   if (!account) {
-    await ctx.reply("Link this Telegram account to KOS first.");
+    await ctx.reply("Link this Telegram account to Mazli first.");
     return [];
   }
   const organizations = await prisma.organization.findMany({
@@ -123,7 +123,9 @@ export async function findPrivateTelegramCommunityAccesses(
     select: { id: true },
   });
   if (!organizations.length) {
-    await ctx.reply("No KOS communities are available for this admin command.");
+    await ctx.reply(
+      "No Mazli communities are available for this admin command.",
+    );
     return [];
   }
   const communities = await prisma.telegramCommunity.findMany({

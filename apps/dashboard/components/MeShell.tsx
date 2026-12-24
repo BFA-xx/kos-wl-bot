@@ -10,7 +10,7 @@ import {
   isRaffleScreen,
   type MeTabId,
 } from "@/lib/me-nav";
-import { KosLogo } from "./KosLogo";
+import { MazliLogo } from "./MazliLogo";
 import { ThemePicker } from "./ThemePicker";
 import { NotificationsBell } from "./NotificationsBell";
 import { useSlidingMark } from "./live/useSlidingMark";
@@ -52,7 +52,7 @@ export function MeShell({
             href="/me"
             className="kos-focus flex h-11 shrink-0 items-center"
           >
-            <KosLogo />
+            <MazliLogo />
           </Link>
 
           <nav

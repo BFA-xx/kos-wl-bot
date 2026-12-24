@@ -26,7 +26,7 @@ export async function handleVerificationRulesAcceptance(
       buildVerificationOutcomeMessage({
         success: false,
         message:
-          "KOS could not confirm your server membership. Please try again.",
+          "Mazli could not confirm your server membership. Please try again.",
       }),
     );
   }

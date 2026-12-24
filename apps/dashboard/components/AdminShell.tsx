@@ -59,7 +59,7 @@ export function AdminShell({
           <IconShield />
         </div>
         <div className="leading-tight">
-          <div className="font-semibold">KOS admin</div>
+          <div className="font-semibold">Mazli admin</div>
           <div className="text-sm text-kos-muted">Every community</div>
         </div>
       </div>
@@ -141,7 +141,7 @@ export function AdminShell({
               <IconMenu />
             </button>
             <span className="text-[15px] font-semibold text-kos-hot">
-              You’re in the KOS admin
+              You’re in the Mazli admin
             </span>
             <div className="ml-auto flex items-center gap-2">
               <ThemePicker />

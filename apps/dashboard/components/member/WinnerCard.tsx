@@ -4,7 +4,7 @@ import type { WalletChain } from "@prisma/client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { burst } from "@/components/live/burst";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { IconShare } from "@/components/icons";
 import {
   winnerText,
@@ -142,7 +142,7 @@ export function WinnerCard({
               </div>
               <div className="mt-1 text-[15px]">{spot}</div>
             </div>
-            <KosLogo className="h-[17px]" />
+            <MazliLogo plain className="h-[17px]" />
           </div>
         </div>
       </div>

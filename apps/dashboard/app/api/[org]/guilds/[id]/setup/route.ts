@@ -27,11 +27,11 @@ export const runtime = "nodejs";
 
 const RAFFLES = {
   name: "raffles",
-  topic: "New raffles are posted here by KOS.",
+  topic: "New raffles are posted here by Mazli.",
 };
 const WINNERS = {
   name: "winners",
-  topic: "Raffle winners are announced here by KOS.",
+  topic: "Raffle winners are announced here by Mazli.",
 };
 
 async function connectedGuild(params: Record<string, string>) {
@@ -46,7 +46,7 @@ async function connectedGuild(params: Record<string, string>) {
   if (!inside)
     throw new AccessError(
       502,
-      "KOS can’t see that server right now. Check that the bot is still in it.",
+      "Mazli can’t see that server right now. Check that the bot is still in it.",
     );
   return { ...access, guildId, inside };
 }
@@ -138,7 +138,7 @@ export const POST = withAccess(async (_req, { params }) => {
       there ?? (await createReadOnlyChannel(guildId, inside.botId, wanted));
     if (!channel)
       return NextResponse.json(
-        { error: `Discord didn’t let KOS make #${wanted.name}.` },
+        { error: `Discord didn’t let Mazli make #${wanted.name}.` },
         { status: 502 },
       );
     ids.push(channel.id);

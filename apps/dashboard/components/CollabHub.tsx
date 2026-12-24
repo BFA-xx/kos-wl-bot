@@ -801,7 +801,7 @@ export function CollabHub() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `KOS-collabs-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.download = `Mazli-collabs-${new Date().toISOString().slice(0, 10)}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   }

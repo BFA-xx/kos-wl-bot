@@ -116,7 +116,7 @@ async function runCommand(
     if (!allowed) {
       await interaction.reply({
         content:
-          "You don't have permission to use this KOS management command. Ask an admin to grant you a manager role.",
+          "You don't have permission to use this Mazli management command. Ask an admin to grant you a manager role.",
         flags: MessageFlags.Ephemeral,
       });
       return;

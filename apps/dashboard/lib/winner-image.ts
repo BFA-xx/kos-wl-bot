@@ -78,6 +78,6 @@ export async function drawWinnerImage(input: {
   ctx.fillText(input.spot, left, base + 240, textWidth);
   ctx.fillText(input.place, left, base + 300, textWidth);
 
-  drawLogo(ctx, WIDTH - EDGE - 60, HEIGHT - EDGE - 60, 170);
+  drawLogo(ctx, WIDTH - EDGE - 60, HEIGHT - EDGE - 60, 236);
   return sheet.done();
 }

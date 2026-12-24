@@ -280,7 +280,7 @@ async function fetchLogo(url: string | null): Promise<Buffer | null> {
     if (!res.ok) throw new Error(`status ${res.status}`);
     buf = Buffer.from(await res.arrayBuffer());
   } catch (err) {
-    logger.warn({ err }, "failed to fetch KOS logo for proof");
+    logger.warn({ err }, "failed to fetch Mazli logo for proof");
     buf = null;
   }
   logoCache.set(url, buf);

@@ -27,11 +27,14 @@ export default async function AdminUsersPage() {
 
   return (
     <>
-      <PageTitle title="Users" subtitle="Everyone who has signed in to KOS." />
+      <PageTitle
+        title="Users"
+        subtitle="Everyone who has signed in to Mazli."
+      />
 
       <Figures
         items={[
-          { label: "People KOS knows", value: totalUsers },
+          { label: "People Mazli knows", value: totalUsers },
           { label: "Signed in here", value: users.length },
           { label: "Super admins", value: superAdmins },
         ]}

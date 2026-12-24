@@ -18,7 +18,7 @@ async function showTelegramChatId(ctx: Context): Promise<void> {
     return;
   }
   await ctx.reply(
-    `Telegram chat ID: ${ctx.chat.id}\nAdd it under your KOS organization Settings.`,
+    `Telegram chat ID: ${ctx.chat.id}\nAdd it under your Mazli organization Settings.`,
   );
 }
 
@@ -103,25 +103,25 @@ async function welcomeTelegramMember(ctx: Context): Promise<void> {
     ? [
         `Welcome ${mention} to ${escapeTelegramHtml(community.communityName)}.`,
         "",
-        "Your KOS access is active. Open KOS Bot for raffles, points, invitations, and your profile.",
+        "Your Mazli access is active. Open Mazli Bot for raffles, points, invitations, and your profile.",
       ]
     : rejected
       ? [
           `Welcome ${mention} to ${escapeTelegramHtml(community.communityName)}.`,
           "",
-          "Your previous KOS access request was not approved. Check your current status privately in KOS Bot.",
+          "Your previous Mazli access request was not approved. Check your current status privately in Mazli Bot.",
         ]
       : completed
         ? [
             `Welcome ${mention} to ${escapeTelegramHtml(community.communityName)}.`,
             "",
-            "Your KOS identity is ready and your access request is pending private team review.",
-            "Track the result in your private KOS Bot chat.",
+            "Your Mazli identity is ready and your access request is pending private team review.",
+            "Track the result in your private Mazli Bot chat.",
           ]
         : [
             `Welcome ${mention} to ${escapeTelegramHtml(community.communityName)}.`,
             "",
-            "Start the guided KOS onboarding to verify your identity and request community access.",
+            "Start the guided Mazli onboarding to verify your identity and request community access.",
             "A wallet is optional unless a specific raffle requires one.",
           ];
   const { welcomeTopicId, welcomeMessageId } = telegramRaffleDefaults(
@@ -135,11 +135,11 @@ async function welcomeTelegramMember(ctx: Context): Promise<void> {
       parse_mode: "HTML",
       reply_markup: new InlineKeyboard()
         .url(
-          "Start KOS Bot",
+          "Start Mazli Bot",
           `https://t.me/${ctx.me.username}?start=welcome_${community.id}`,
         )
         .row()
-        .url("Open KOS", `${dashboardOrigin()}/me`),
+        .url("Open Mazli", `${dashboardOrigin()}/me`),
       link_preview_options: { is_disabled: true },
     },
     welcomeTopicId,

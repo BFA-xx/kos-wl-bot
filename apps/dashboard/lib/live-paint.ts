@@ -33,8 +33,12 @@ function turnTo(top: Entry | null) {
 
 /** Uploaded banners live on this site, so ask for them from here. */
 export function readableUrl(src: string): string {
-  const own = /^https:\/\/raffle\.koslabs\.app(\/r\/\d+\/banner.*)$/u.exec(src);
-  return own && location.hostname.endsWith("koslabs.app") ? own[1]! : src;
+  const own =
+    /^https:\/\/((?:www\.)?mazli\.xyz|raffle\.koslabs\.app)(\/r\/\d+\/banner.*)$/u;
+  const [, , path] = own.exec(src) ?? [];
+  return path && own.test(`https://${location.hostname}/r/1/banner`)
+    ? path
+    : src;
 }
 
 function sample(src: string): Promise<ArtColour> {

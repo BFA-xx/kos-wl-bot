@@ -176,7 +176,7 @@ export default function RewardsPage() {
                     <input
                       id={id}
                       className="kos-input min-h-11"
-                      placeholder="KOS sticker sheet"
+                      placeholder="Sticker sheet"
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       required

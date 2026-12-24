@@ -15,7 +15,7 @@ export function TeamCalendar() {
       base={`/${slug}/`}
       name={name}
       slug={slug}
-      shareNote="Shows raffles only. Drafts, raids and campaigns stay with your team. The link opens for anyone signed in to KOS and keeps itself up to date."
+      shareNote="Shows raffles only. Drafts, raids and campaigns stay with your team. The link opens for anyone signed in to Mazli and keeps itself up to date."
     >
       {canCreate ? (
         <Link

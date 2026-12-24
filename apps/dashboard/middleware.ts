@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { addressAfterMove } from "@/lib/old-address";
 import { verifySession } from "@/lib/session";
 
 const SESSION_COOKIE = "kos_session";
@@ -10,6 +11,17 @@ const SESSION_COOKIE = "kos_session";
  */
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+
+  const moved = addressAfterMove(
+    {
+      method: req.method,
+      url: req.url,
+      host: req.headers.get("host") ?? req.nextUrl.host,
+    },
+    process.env.DASHBOARD_URL,
+  );
+  if (moved) return NextResponse.redirect(moved, 308);
+
   const isDiscordMemberFeed =
     /^\/api\/[^/]+\/integrations\/discord-members$/u.test(pathname);
 
@@ -53,7 +65,8 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
     pathname === "/icon.png" ||
-    pathname === "/apple-icon.png"
+    pathname === "/apple-icon.png" ||
+    pathname === "/opengraph-image.png"
   ) {
     return NextResponse.next();
   }

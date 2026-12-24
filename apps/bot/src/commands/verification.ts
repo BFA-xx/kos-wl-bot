@@ -29,7 +29,7 @@ export const verificationCommand: Command = {
   managerOnly: true,
   data: new SlashCommandBuilder()
     .setName("verification")
-    .setDescription("Configure KOS member verification")
+    .setDescription("Configure Mazli member verification")
     .setDMPermission(false)
     .addSubcommand((subcommand) =>
       subcommand

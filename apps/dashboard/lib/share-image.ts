@@ -1,4 +1,4 @@
-import { KOS_LOGO_PATHS } from "@/components/KosLogo";
+import { MAZLI_LOGO_PATHS } from "@/components/MazliLogo";
 import { readableUrl } from "./live-paint";
 
 /** Font size at which `text` fits in `max` pixels, within limits. */
@@ -116,17 +116,23 @@ export function cutPath(
   ctx.closePath();
 }
 
+/** The wordmark in the current colour, with the winning ticket in `lit`. */
 export function drawLogo(
   ctx: CanvasRenderingContext2D,
   right: number,
   bottom: number,
   width: number,
+  lit?: string,
 ) {
-  const scale = width / 391;
+  const scale = width / 584;
   ctx.save();
   ctx.translate(right - width, bottom - 123 * scale);
   ctx.scale(scale, scale);
-  for (const d of KOS_LOGO_PATHS) ctx.fill(new Path2D(d), "evenodd");
+  const ink = ctx.fillStyle;
+  MAZLI_LOGO_PATHS.forEach((d, at) => {
+    ctx.fillStyle = at === 1 && lit ? lit : ink;
+    ctx.fill(new Path2D(d), "evenodd");
+  });
   ctx.restore();
 }
 

@@ -25,9 +25,9 @@ export function KosPointsSection() {
   const { points, recentAwards } = data;
   return (
     <section className="mt-14 border-t border-kos-border pt-8">
-      <SectionTitle>KOS points</SectionTitle>
+      <SectionTitle>Mazli points</SectionTitle>
       <p className="-mt-1 mb-7 max-w-xl text-[15px] text-kos-muted">
-        You get these for what you do anywhere on KOS, in Telegram too. They
+        You get these for what you do anywhere on Mazli, in Telegram too. They
         lift your level; rewards are bought with community points.
       </p>
       <div className="grid gap-x-14 gap-y-8 lg:grid-cols-2">

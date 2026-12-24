@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { middleware } from "./middleware";
 
@@ -119,5 +119,19 @@ describe("dashboard middleware integration boundaries", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("sends old links to the new address once the site has moved", async () => {
+    vi.stubEnv("DASHBOARD_URL", "https://mazli.xyz");
+    const response = await middleware(
+      new NextRequest("https://raffle.koslabs.app/r/kos-x-low-orbit-12", {
+        headers: { host: "raffle.koslabs.app" },
+      }),
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get("location")).toBe(
+      "https://mazli.xyz/r/kos-x-low-orbit-12",
+    );
+    vi.unstubAllEnvs();
   });
 });

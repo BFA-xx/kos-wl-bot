@@ -206,7 +206,7 @@ function DiscordPreview({ draft, hostName }: PreviewProps) {
             className="mt-4 h-40 w-full rounded"
           />
         ) : null}
-        <p className="mt-3 text-xs text-[#b5bac1]">Powered by KOS</p>
+        <p className="mt-3 text-xs text-[#b5bac1]">Powered by Mazli</p>
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <FakeButton
@@ -272,7 +272,7 @@ function TelegramPreview({ draft }: PreviewProps) {
             />
           ) : null}
           <div className="break-words p-4">
-            <p className="mb-3 font-bold">KOS RAFFLE</p>
+            <p className="mb-3 font-bold">MAZLI RAFFLE</p>
             {rows.map(([label, value]) => (
               <p key={label}>
                 <strong>{label}:</strong> {value}
