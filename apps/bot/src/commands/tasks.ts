@@ -113,7 +113,7 @@ async function listTasks(
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} ${orgName} tasks`)
+        .setTitle(`${orgName} tasks`)
         .setDescription(description)
         .setFooter({
           text: "Use /tasks verify to complete a task · Powered by Mazli",

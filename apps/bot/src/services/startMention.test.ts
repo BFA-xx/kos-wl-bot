@@ -13,14 +13,14 @@ const live = {
 test("the ping names the raffle so the notification is not just @everyone", () => {
   assert.equal(
     startMentionContent(live),
-    "🎟️ **NUTSY — GTD WL** raffle is live! @everyone",
+    "**NUTSY · GTD WL** raffle is open @everyone",
   );
 });
 
 test("a title that already names the project is not repeated", () => {
   assert.equal(
     startMentionContent({ ...live, startPing: "here", title: "KOS X NUTSY GTD" }),
-    "🎟️ **KOS X NUTSY GTD** raffle is live! @here",
+    "**KOS X NUTSY GTD** raffle is open @here",
   );
 });
 

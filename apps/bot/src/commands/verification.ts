@@ -199,7 +199,7 @@ async function listCodes(interaction: ChatInputCommandInteraction) {
       embeds: [
         new EmbedBuilder()
           .setColor(KOS.colors.silver)
-          .setTitle(`${KOS.emoji.diamond} Verification Codes`)
+          .setTitle("Verification Codes")
           .setDescription(
             "No codes yet. Run `/verification code create` to add one.",
           )
@@ -247,7 +247,7 @@ async function listCodes(interaction: ChatInputCommandInteraction) {
       .setColor(KOS.colors.silver)
       .setTitle(
         index === 0
-          ? `${KOS.emoji.diamond} Verification Codes`
+          ? "Verification Codes"
           : `Verification Codes · ${index + 1}`,
       )
       .setDescription(description)

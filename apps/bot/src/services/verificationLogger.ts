@@ -71,8 +71,8 @@ export async function logVerification(
       .setColor(input.success ? KOS.colors.success : KOS.colors.danger)
       .setTitle(
         input.success
-          ? `${KOS.emoji.check} Member Verified`
-          : `${KOS.emoji.cross} Verification Failed`,
+          ? `${KOS.emoji.check} Member verified`
+          : `${KOS.emoji.cross} Verification failed`,
       )
       .addFields(
         { name: "Member", value: `<@${input.userId}>`, inline: true },
@@ -81,7 +81,7 @@ export async function logVerification(
           value: input.code ? `\`${input.code}\`` : "Not required",
           inline: true,
         },
-        { name: "Roles Granted", value: roles.slice(0, 1024) },
+        { name: "Roles given", value: roles.slice(0, 1024) },
       )
       .setTimestamp()
       .setFooter({ text: KOS.footer });
@@ -93,7 +93,7 @@ export async function logVerification(
     }
     if (input.rulesAcceptedAt) {
       embed.addFields({
-        name: "Rules Accepted",
+        name: "Rules accepted",
         value: `<t:${Math.floor(input.rulesAcceptedAt.getTime() / 1000)}:F>`,
       });
     }

@@ -35,7 +35,10 @@ export function parseDuration(input: string): number | null {
  * Accepts: "now", a duration (relative to `from`), a unix seconds/ms number,
  * or an ISO timestamp.
  */
-export function resolveTime(input: string, from: Date = new Date()): Date | null {
+export function resolveTime(
+  input: string,
+  from: Date = new Date(),
+): Date | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
 
@@ -125,7 +128,10 @@ export function resolveStart(
  * resolveTime handles (now, durations, ISO, "YYYY-MM-DD HH:MM", epoch) plus
  * "<date> <time>" combos like "tomorrow 5pm" and bare times like "17:00".
  */
-export function resolveWhen(input: string, from: Date = new Date()): Date | null {
+export function resolveWhen(
+  input: string,
+  from: Date = new Date(),
+): Date | null {
   const t = (input ?? "").trim();
   if (!t) return null;
 
@@ -153,6 +159,11 @@ export function discordFull(date: Date): string {
   return `<t:${Math.floor(date.getTime() / 1000)}:F>`;
 }
 
+/** Discord date and time without the weekday, e.g. <t:1700000000:f>. */
+export function discordShort(date: Date): string {
+  return `<t:${Math.floor(date.getTime() / 1000)}:f>`;
+}
+
 /** Compact human countdown like "2d 4h 13m" or "Ended". */
 export function formatCountdown(target: Date, now: Date = new Date()): string {
   let ms = target.getTime() - now.getTime();
@@ -171,13 +182,13 @@ export function formatCountdown(target: Date, now: Date = new Date()): string {
   return parts.join(" ");
 }
 
-/** Human duration between two dates, e.g. "24 Hours", "3 Days". */
+/** How long something ran, e.g. "24 hours", "3 days" or "2.5 days". */
 export function humanDuration(start: Date, end: Date): string {
   const ms = Math.max(0, end.getTime() - start.getTime());
+  const count = (value: number, unit: string) =>
+    `${value} ${unit}${value === 1 ? "" : "s"}`;
   const hours = Math.round(ms / UNIT_MS.h!);
-  if (hours >= 48 && hours % 24 === 0) return `${hours / 24} Days`;
-  if (hours >= 24) return `${(hours / 24).toFixed(1)} Days`;
-  if (hours >= 1) return `${hours} Hours`;
-  const mins = Math.round(ms / UNIT_MS.m!);
-  return `${mins} Minutes`;
+  if (hours >= 48) return count(Math.round((hours / 24) * 10) / 10, "day");
+  if (hours >= 1) return count(hours, "hour");
+  return count(Math.round(ms / UNIT_MS.m!), "minute");
 }

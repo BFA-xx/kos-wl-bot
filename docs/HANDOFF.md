@@ -5,6 +5,29 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## Cleaner Discord posts (2026-12-24)
+
+- Raffle, results and raid posts use Discord's card layout (`IsComponentsV2`),
+  built in `rafflePost.ts`, `winnerPost.ts` and `raidPost.ts` in
+  `apps/bot/src/embeds` from `card.ts`. Such a
+  message can't have `content` or `embeds`, and a post can't go back to the old
+  layout once changed. Posts sent before this switch over on their next edit.
+- Names on a card notify people, so winners are listed once. Discord notifies at
+  most 100 people per message: results go out 80 winners at a time.
+- This also fixes results with 36 or more winners, which were too long for the
+  old layout and never posted (raffle 175, 38 winners).
+- Typed text is on the card itself now, so `quiet()` and `plain()` keep an
+  `@everyone` in a description or a name from pinging the server.
+- "Verify" sits next to its step, at most 6 on a post. Enter still lists any
+  step that is missing. The button ids are unchanged.
+- Gold marks a live raffle or raid and the winners. The other messages lost their
+  symbols and use sentence case. Proof files are named `mazli-…`.
+- `RafflePreview.tsx` on the site shows the same post; change them together.
+- The name above a post is the bot's nickname in that server. KOS had set it to
+  "KOS"; the bot's own name is Mazli.
+- Discord accepted samples of all three cards. Don't look for samples in
+  #bot-signals: the bot deletes every message there (`controlChannel.ts`).
+
 ## New name: Mazli (2026-12-24)
 
 - The product is now called Mazli, formerly KOS Raffles. Everything people read
@@ -67,6 +90,11 @@ Previous audited production baseline: `d079d52`
   It is tried once per browser and stops by itself on 2027-01-01, when no old
   sign-in can be left. Then delete it, `app/api/auth/carry` and its part of
   `middleware.ts`.
+- Sign-ins no longer end after 7 days (the owner's choice, 2026-12-24). Opening
+  a page renews them for 400 days, the longest a browser keeps a cookie
+  (`lib/session.ts`). There is no list of open sign-ins, so one can only be ended
+  by signing out in that browser, or for everyone by changing
+  `DASHBOARD_SESSION_TOKEN`.
 - The Telegram webhook still points at the old address, which keeps answering.
 - To go back: set the settings to `https://raffle.koslabs.app` again, and build.
 
@@ -379,7 +407,7 @@ Previous audited production baseline: `d079d52`
 - `/[org]/raffles/new` is a four-step builder with Website, Discord and
   Telegram previews. The rules are in `lib/raffle-draft.ts`. The Discord and
   Telegram previews copy the bot's layout by hand, so change them together with
-  `raffleEmbed.ts` and `telegramService.ts`.
+  `rafflePost.ts` and `telegramService.ts`.
 - An unfinished raffle is kept in the browser only. A `DRAFT` row in the
   database is picked up and posted by the bot, so it cannot be used for saving.
 - `?from=:id` starts from a past raffle and publishes through the existing

@@ -48,12 +48,46 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-const DEFAULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * People stay signed in until they sign out: opening a page renews this. 400
+ * days is the longest a browser keeps any cookie, so it only runs out for
+ * someone who stays away that long.
+ */
+export const SIGN_IN_MS = 400 * DAY_MS;
+
+/** Whether a sign-in is due for renewal. Once a day is plenty. */
+export function shouldRenew(session: SessionPayload, now = Date.now()) {
+  return session.exp - now < SIGN_IN_MS - DAY_MS;
+}
+
+/** The sign-in cookie: out of reach of scripts, and only sent to this site. */
+export function sessionCookie(lastsMs = SIGN_IN_MS) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: Math.floor(lastsMs / 1000),
+  };
+}
+
+/** Someone opening a page, not the app loading one in the background. */
+export function isPageVisit(method: string, headers: Headers): boolean {
+  const mode = headers.get("sec-fetch-mode");
+  return (
+    method === "GET" &&
+    (headers.get("accept") ?? "").includes("text/html") &&
+    !headers.has("rsc") &&
+    (mode === null || mode === "navigate")
+  );
+}
 
 export async function signSession(
   payload: Omit<SessionPayload, "exp">,
   secret: string,
-  ttlMs = DEFAULT_TTL_MS,
+  ttlMs = SIGN_IN_MS,
 ): Promise<string> {
   const body = b64url(
     encoder.encode(JSON.stringify({ ...payload, exp: Date.now() + ttlMs })),

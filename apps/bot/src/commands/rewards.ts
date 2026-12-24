@@ -152,7 +152,7 @@ async function list(
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.trophy} ${orgName} rewards`)
+        .setTitle(`${orgName} rewards`)
         .setDescription(body)
         .addFields({ name: "Your balance", value: `${balance} points`, inline: true })
         .setFooter({ text: "Use /rewards redeem to claim · Powered by Mazli" }),
@@ -190,7 +190,7 @@ async function mine(interaction: ChatInputCommandInteraction, organizationId: st
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.trophy} My rewards`)
+        .setTitle("My rewards")
         .setDescription(body)
         .setFooter({ text: KOS.footer }),
     ],

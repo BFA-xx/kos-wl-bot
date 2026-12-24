@@ -240,30 +240,30 @@ async function showConfig(
   });
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setTitle(`${KOS.emoji.diamond} Server Configuration`)
+    .setTitle("Server settings")
     .addFields(
       {
-        name: "Manager Roles",
+        name: "Manager roles",
         value: guild.managerRoleIds.length
           ? guild.managerRoleIds.map((r) => `<@&${r}>`).join(", ")
           : "Admins / Manage Server only",
       },
       {
-        name: "Default Raffle Channel",
+        name: "Raffle channel",
         value: guild.defaultRaffleChannelId
           ? `<#${guild.defaultRaffleChannelId}>`
           : "—",
         inline: true,
       },
       {
-        name: "Default Announce Channel",
+        name: "Results channel",
         value: guild.defaultAnnounceChannelId
           ? `<#${guild.defaultAnnounceChannelId}>`
           : "—",
         inline: true,
       },
       {
-        name: "Default Proof Channel",
+        name: "Proof channel",
         value: guild.defaultProofChannelId
           ? `<#${guild.defaultProofChannelId}>`
           : "—",

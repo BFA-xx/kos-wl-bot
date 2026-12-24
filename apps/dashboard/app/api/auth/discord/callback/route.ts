@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, superAdminPatch } from "@/lib/auth";
-import { signSession } from "@/lib/session";
+import { sessionCookie, signSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { exchangeCode, fetchUser, avatarUrl } from "@/lib/discord-oauth";
@@ -21,7 +21,9 @@ export async function GET(req: NextRequest) {
   const cookieState = req.cookies.get("kos_oauth_state")?.value;
 
   const fail = (reason: string) =>
-    NextResponse.redirect(new URL(`/login?error=${encodeURIComponent(reason)}`, req.url));
+    NextResponse.redirect(
+      new URL(`/login?error=${encodeURIComponent(reason)}`, req.url),
+    );
 
   if (!code || !state || !cookieState || state !== cookieState) {
     return fail("invalid_state");
@@ -60,13 +62,7 @@ export async function GET(req: NextRequest) {
   const jwt = await signSession({ sub: user.id, name: displayName }, secret);
 
   const res = NextResponse.redirect(new URL(next, req.url));
-  res.cookies.set(SESSION_COOKIE, jwt, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7,
-  });
+  res.cookies.set(SESSION_COOKIE, jwt, sessionCookie());
   res.cookies.set("kos_oauth_state", "", { path: "/", maxAge: 0 });
   res.cookies.set("kos_oauth_next", "", { path: "/", maxAge: 0 });
   return res;

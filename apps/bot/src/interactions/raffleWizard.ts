@@ -581,11 +581,11 @@ async function publish(
 function buildPanel(nonce: string, draft: PendingRaffle) {
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setTitle(`${KOS.emoji.diamond} Raffle Setup`)
+    .setTitle("New raffle")
     .setDescription(
       [
-        `**${draft.projectName}** — ${draft.title}`,
-        `${KOS.emoji.spot} Spots: **${draft.spots}**`,
+        `**${draft.projectName}** · ${draft.title}`,
+        `Spots: **${draft.spots}**`,
         `Starts ${discordRelative(draft.startAt)} · Ends ${discordRelative(draft.endAt)}`,
         "",
         "Pick where to post it, the network(s), and who can enter, then **Publish**.",

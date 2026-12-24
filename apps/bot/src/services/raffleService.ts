@@ -15,10 +15,8 @@ import {
   Prisma,
   autoPublishRaffleToTelegram,
 } from "@kos/db";
-import {
-  buildRaffleEmbed,
-  buildRaffleComponents,
-} from "../embeds/raffleEmbed.js";
+import { asCard, asCardEdit } from "../embeds/card.js";
+import { buildRafflePost } from "../embeds/rafflePost.js";
 import { audit } from "./auditService.js";
 import { ensureGuild } from "./userService.js";
 import { logger } from "../logger.js";
@@ -185,9 +183,7 @@ export async function publishRaffleMessage(
   try {
     const content = startMentionContent(raffle);
     const message = await channel.send({
-      content: content || undefined,
-      embeds: [buildRaffleEmbed(raffle)],
-      components: buildRaffleComponents(raffle),
+      ...asCard(buildRafflePost(raffle)),
       allowedMentions: { parse: content ? ["everyone"] : [] },
     });
     await prisma.raffle.update({
@@ -261,9 +257,7 @@ export async function refreshRaffleMessage(
   const content = startMentionContent(raffle);
   try {
     const edited = await editOwnPost(channel, raffle.messageId, {
-      content: content || null,
-      embeds: [buildRaffleEmbed(raffle)],
-      components: buildRaffleComponents(raffle),
+      ...asCardEdit(buildRafflePost(raffle)),
       allowedMentions: { parse: content ? ["everyone"] : [] },
     });
     if (!edited) {
