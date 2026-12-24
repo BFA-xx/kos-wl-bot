@@ -28,6 +28,7 @@ import {
   ensureCollaborationForRaffle,
 } from "./collaborationService.js";
 import { persistDiscordRaffleBanner } from "./raffleBannerService.js";
+import { editOwnPost } from "../utils/ownPost.js";
 
 export interface CreateRaffleInput {
   guildId: string;
@@ -257,30 +258,25 @@ export async function refreshRaffleMessage(
     return false;
   }
 
-  const message = await channel.messages
-    .fetch(raffle.messageId)
-    .catch(() => null);
-  if (!message) {
-    logger.warn(
-      { raffleId, messageId: raffle.messageId },
-      "refresh skipped: raffle post not found",
-    );
-    return true;
-  }
-
   const content = startMentionContent(raffle);
-  return message
-    .edit({
+  try {
+    const edited = await editOwnPost(channel, raffle.messageId, {
       content: content || null,
       embeds: [buildRaffleEmbed(raffle)],
       components: buildRaffleComponents(raffle),
       allowedMentions: { parse: content ? ["everyone"] : [] },
-    })
-    .then(() => true)
-    .catch((err) => {
-      logger.warn({ err, raffleId }, "refresh edit failed");
-      return false;
     });
+    if (!edited) {
+      logger.warn(
+        { raffleId, messageId: raffle.messageId },
+        "refresh skipped: raffle post out of reach",
+      );
+    }
+    return true;
+  } catch (err) {
+    logger.warn({ err, raffleId }, "refresh edit failed");
+    return false;
+  }
 }
 
 /**
@@ -304,16 +300,11 @@ export async function repostRaffleMessage(
 
   if (raffle.channelId && raffle.messageId) {
     const channel = await fetchTextChannel(client, raffle.channelId);
-    const old = channel
-      ? await channel.messages.fetch(raffle.messageId).catch(() => null)
-      : null;
-    if (old) {
-      await old
-        .delete()
-        .catch((err) =>
-          logger.warn({ err, raffleId }, "old raffle post delete failed"),
-        );
-    }
+    await channel?.messages
+      .delete(raffle.messageId)
+      .catch((err) =>
+        logger.warn({ err, raffleId }, "old raffle post delete failed"),
+      );
   }
   return result;
 }
@@ -359,10 +350,7 @@ export async function deleteRaffle(
   // Best-effort cleanup of the live message.
   if (client && raffle.channelId && raffle.messageId) {
     const channel = await fetchTextChannel(client, raffle.channelId);
-    await channel?.messages
-      .fetch(raffle.messageId)
-      .then((m) => m.delete())
-      .catch(() => undefined);
+    await channel?.messages.delete(raffle.messageId).catch(() => undefined);
   }
 
   // Write the guild audit before deletion. The raffle FK is set to null by the
