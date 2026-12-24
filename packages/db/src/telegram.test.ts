@@ -3,11 +3,14 @@ import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
 import {
   autoPublishRaffleToTelegram,
+  formatTelegramDate,
   hashIntegrationToken,
   isTelegramAdmin,
   isTelegramMember,
   telegramDisplayName,
+  telegramPlain,
   telegramRaffleDefaults,
+  telegramTime,
 } from "./telegram.js";
 
 test("hashes opaque integration capabilities deterministically", () => {
@@ -217,4 +220,21 @@ test("welcome message id survives a round trip through the settings blob", () =>
     telegramRaffleDefaults({ welcomeMessageId: null }).welcomeMessageId,
     null,
   );
+});
+
+test("times read true in UTC and turn local where the app can", () => {
+  const date = new Date("2026-10-26T16:47:09.476Z");
+  assert.equal(formatTelegramDate(date), "Mon 26 Oct 16:47 UTC");
+  assert.equal(
+    telegramTime(date),
+    '<tg-time unix="1793033229" format="wdt">Mon 26 Oct 16:47 UTC</tg-time>',
+  );
+});
+
+test("typed names never link to a stranger's Telegram account", () => {
+  assert.equal(
+    telegramPlain("Follow @project <b> & co"),
+    "Follow @\u2060project &lt;b&gt; &amp; co",
+  );
+  assert.equal(telegramPlain("a @ b"), "a @ b");
 });

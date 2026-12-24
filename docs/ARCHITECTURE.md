@@ -658,7 +658,8 @@ link for current dashboard and raffle authorization.
 
 The Telegram runtime is modular under `apps/dashboard/lib/telegram`: identity,
 navigation, community, formatting, logging, and rate limiting are separated
-from raffle callbacks. Production uses the webhook; a guarded local polling
+from raffle callbacks. `raffle-screen.ts` is the one private view of a raffle;
+every way in redraws it. Production uses the webhook; a guarded local polling
 runner uses the same grammY handlers. Update receipts prevent replay and a
 database-backed per-user window applies across serverless instances.
 

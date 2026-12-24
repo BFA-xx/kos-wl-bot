@@ -20,12 +20,12 @@ import {
 /**
  * In-chat wallet entry for linked Telegram members, on one message.
  *
- * When a raffle's wallet gate fails, the private checklist offers one button
- * per accepted chain. Tapping it turns that same checklist message into the
- * address prompt (⬅️ Back returns to the checklist, ✖️ Cancel ends the step).
- * The member's typed address is deleted once read, and the result — an error
- * to fix, or "saved" with Retry entry — is drawn on the same message, so the
- * whole step leaves one message behind, not five. The address is validated
+ * When a raffle needs a wallet, its private screen offers one button per
+ * accepted chain. Tapping it turns that same message into the address prompt
+ * (Back returns to the raffle, Cancel ends the step). The member's typed
+ * address is deleted once read, and the result, an error to fix or "saved" with
+ * Enter raffle, is drawn on the same message, so the whole step leaves one
+ * message behind, not five. The address is validated
  * and encrypted exactly like the website's Wallets page.
  */
 
@@ -37,7 +37,7 @@ const CANCEL_DATA = "w:x";
 interface WalletConversationPayload {
   chain: WalletChain;
   tokenId: string;
-  /** The checklist message the step took over. */
+  /** The raffle message the step took over. */
   messageId: number;
 }
 
@@ -78,7 +78,7 @@ export function walletPromptScreen(
   const label = escapeTelegramHtml(walletChainLabel(chain));
   return {
     text: [
-      `<b>ADD YOUR ${label.toUpperCase()} ADDRESS</b>`,
+      `<b>Add your ${label} wallet</b>`,
       "",
       ...(error
         ? [
@@ -87,12 +87,12 @@ export function walletPromptScreen(
           ]
         : []),
       `Send the address as your next message (${escapeTelegramHtml(walletChainHint(chain))}).`,
-      "It is saved to your Mazli profile, the same as the website's Wallets page.",
+      "It's saved to your Mazli profile for later raffles too.",
     ].join("\n"),
-    // Back re-runs the entry check, which redraws the checklist here.
+    // Back checks the entry again, which redraws the raffle here.
     keyboard: new InlineKeyboard()
-      .text("⬅️ Back", `a:${tokenId}`)
-      .text("✖️ Cancel", CANCEL_DATA),
+      .text("Back", `a:${tokenId}`)
+      .text("Cancel", CANCEL_DATA),
   };
 }
 
@@ -102,14 +102,15 @@ export function walletSavedScreen(
 ): { text: string; keyboard: InlineKeyboard } {
   return {
     text: [
-      `<b>${escapeTelegramHtml(walletChainLabel(chain)).toUpperCase()} WALLET SAVED</b>`,
+      `<b>${escapeTelegramHtml(walletChainLabel(chain))} wallet saved</b>`,
       "",
-      "Tap Retry entry to enter the raffle.",
+      "Tap Enter raffle to carry on.",
     ].join("\n"),
     keyboard: new InlineKeyboard()
-      .text("Retry entry", `a:${tokenId}`)
+      .text("Enter raffle", `a:${tokenId}`)
+      .success()
       .row()
-      .text("Back to raffles", "raffles:list"),
+      .text("All raffles", "raffles:list"),
   };
 }
 
@@ -235,7 +236,7 @@ async function startWalletEntry(ctx: Context): Promise<void> {
 }
 
 /**
- * Close the member's open wallet step, if any. Retry entry and ⬅️ Back share
+ * Close the member's open wallet step, if any. Enter raffle and Back share
  * the entry button, so pressing either leaves the step; without this the next
  * thing they typed would be read as an address.
  */
@@ -255,8 +256,8 @@ async function cancelWalletEntry(ctx: Context): Promise<void> {
     where: conversationKey(message.chat.id, ctx.from.id),
   });
   await paint(ctx.api, message.chat.id, message.message_id, {
-    text: "Wallet step cancelled. Nothing was saved.",
-    keyboard: new InlineKeyboard().text("Back to raffles", "raffles:list"),
+    text: "Cancelled. Nothing was saved.",
+    keyboard: new InlineKeyboard().text("All raffles", "raffles:list"),
   });
 }
 
@@ -312,9 +313,9 @@ async function handleWalletAddressText(
       where: { id: conversation.id },
     });
     await paint(ctx.api, chatId, payload.messageId, {
-      text: "That wallet step expired. Tap Retry entry to start again.",
+      text: "That took too long, so nothing was saved. Tap Back to raffle to try again.",
       keyboard: new InlineKeyboard().text(
-        "Retry entry",
+        "Back to raffle",
         `a:${payload.tokenId}`,
       ),
     });
@@ -327,7 +328,7 @@ async function handleWalletAddressText(
     });
     await paint(ctx.api, chatId, payload.messageId, {
       text: "Connect Telegram from your Mazli profile first.",
-      keyboard: new InlineKeyboard().text("Back to raffles", "raffles:list"),
+      keyboard: new InlineKeyboard().text("All raffles", "raffles:list"),
     });
     return;
   }

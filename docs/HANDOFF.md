@@ -28,6 +28,28 @@ Previous audited production baseline: `d079d52`
 - Discord accepted samples of all three cards. Don't look for samples in
   #bot-signals: the bot deletes every message there (`controlChannel.ts`).
 
+## One screen to enter on Telegram (2026-12-24)
+
+- `lib/telegram/raffle-screen.ts` draws a raffle in someone's private chat. The
+  group's Enter button, /raffles, a `raffle_<id>` link, Verify and Leave all
+  use it, on one message. It replaces `entry-requirements.ts` and the old list
+  of checks.
+- Each step has its link and "Verify" side by side and is ticked off when done.
+  The last one enters the person, as on Discord. Telegram can't tell whether a
+  link was opened, so Verify is taken on trust there too.
+- From a group, someone who never opened the bot is taken to its chat on that
+  raffle. Before, they got a pop-up with nothing to press.
+- `apps/bot/src/embeds/telegramPost.ts` builds the group post, the reminder and
+  the results. A post stays under the 1024 characters a picture allows, and
+  results that are too long end with "and N more" instead of failing.
+- Times use `<tg-time>`, which shows in the reader's own time zone. The words
+  inside are for old apps, so keep them true at any time ("in 2h" is not).
+- Print typed text with `telegramPlain()`. Telegram links any "@name" to
+  whoever has that name there, which is not the X account a step means.
+- Button ids (`a:`, `tv:`, `w:`, `raffle:`) are unchanged, so old messages work.
+- The site handles the taps and the bot's server sends the group posts, so
+  both have to be updated.
+
 ## New name: Mazli (2026-12-24)
 
 - The product is now called Mazli, formerly KOS Raffles. Everything people read

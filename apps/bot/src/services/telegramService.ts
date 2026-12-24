@@ -2,22 +2,21 @@ import {
   callTelegramApi,
   IntegrationDeliveryEvent,
   prisma,
+  telegramPlain,
   telegramRaffleDefaults,
   type TelegramWinnerVisibility,
 } from "@kos/db";
 import { config } from "../config.js";
+import {
+  buildTelegramRafflePost,
+  buildTelegramReminder,
+  buildTelegramResults,
+} from "../embeds/telegramPost.js";
 import { logger } from "../logger.js";
 import { publicRafflePath } from "../utils/raffleShare.js";
 
 interface TelegramMessage {
   message_id: number;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/gu, "&amp;")
-    .replace(/</gu, "&lt;")
-    .replace(/>/gu, "&gt;");
 }
 
 function raffleUrl(input: {
@@ -74,9 +73,6 @@ export async function sendToCommunity(
   });
 }
 
-/** Telegram caps a photo caption at 1024 characters; plain text gets 4096. */
-const CAPTION_LIMIT = 1024;
-
 /**
  * Absolute, publicly fetchable banner for a raffle, or null.
  *
@@ -96,28 +92,6 @@ export function raffleBannerForTelegram(
   }
 }
 
-const TELEGRAM_DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC",
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-/** Telegram has no client-side timestamps, so dates are spelled out in UTC. */
-export function formatTelegramDate(date: Date): string {
-  return `${TELEGRAM_DATE_FORMAT.format(date).replace(",", "")} UTC`;
-}
-
-function statusHeading(event: IntegrationDeliveryEvent): string {
-  if (event === "RAFFLE_STARTING") return "MAZLI RAFFLE IS LIVE";
-  if (event === "RAFFLE_COMPLETED") return "MAZLI RAFFLE COMPLETE";
-  if (event === "RAFFLE_CANCELLED") return "MAZLI RAFFLE CANCELLED";
-  return "MAZLI RAFFLE";
-}
-
 async function deliverRaffleMessage(deliveryId: string): Promise<void> {
   const token = config.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("Telegram bot is not configured");
@@ -132,6 +106,7 @@ async function deliverRaffleMessage(deliveryId: string): Promise<void> {
             where: { replaced: false },
             orderBy: { position: "asc" },
           },
+          eligibleRoles: { select: { roleName: true } },
         },
       },
     },
@@ -147,29 +122,19 @@ async function deliverRaffleMessage(deliveryId: string): Promise<void> {
     projectName: raffle.projectName,
     organizationSlug: community.organization.slug,
   });
+  const links = { url, tokenId: publication.entryActionToken?.id ?? null };
 
   if (delivery.event === "RAFFLE_ENDING_SOON") {
     if (raffle.status !== "LIVE" || raffle.endAt <= new Date()) return;
+    const reminder = buildTelegramReminder(raffle, links);
     const response = await sendToCommunity(
       token,
       community.telegramChatId,
       raffleTopicId,
       {
         parse_mode: "HTML",
-        text: `<b>10 MINUTES LEFT</b>\n\n${escapeHtml(raffle.projectName)} ends soon.`,
-        reply_markup: {
-          inline_keyboard: [
-            publication.entryActionToken
-              ? [
-                  {
-                    text: "Enter now",
-                    callback_data: `a:${publication.entryActionToken.id}`,
-                  },
-                  { text: "View details", url },
-                ]
-              : [{ text: "View details", url }],
-          ],
-        },
+        text: reminder.text,
+        reply_markup: { inline_keyboard: reminder.buttons },
       },
     );
     if (!response.ok)
@@ -191,40 +156,7 @@ async function deliverRaffleMessage(deliveryId: string): Promise<void> {
     return;
   }
 
-  const status =
-    raffle.status === "LIVE"
-      ? "Open"
-      : raffle.status === "UPCOMING"
-        ? "Scheduled"
-        : raffle.status;
-  const lines = [
-    `<b>${statusHeading(delivery.event)}</b>`,
-    "",
-    `<b>Project:</b> ${escapeHtml(raffle.projectName)}`,
-    `<b>Prize:</b> ${escapeHtml(raffle.title)}`,
-    `<b>Winners:</b> ${raffle.spots}`,
-    `<b>Status:</b> ${escapeHtml(status)}`,
-    `<b>Ends:</b> ${formatTelegramDate(raffle.endAt)}`,
-  ];
-  const keyboard: { text: string; callback_data?: string; url?: string }[][] =
-    [];
-  if (
-    (raffle.status === "LIVE" || raffle.status === "UPCOMING") &&
-    publication.entryActionToken
-  ) {
-    keyboard.push([
-      {
-        text: raffle.status === "LIVE" ? "Enter raffle" : "Entry opens soon",
-        ...(raffle.status === "LIVE"
-          ? { callback_data: `a:${publication.entryActionToken.id}` }
-          : { url }),
-      },
-      { text: "View details", url },
-    ]);
-  } else {
-    keyboard.push([{ text: "View details", url }]);
-  }
-  const text = lines.join("\n");
+  const { text, buttons } = buildTelegramRafflePost(raffle, links);
   const banner = raffleBannerForTelegram(raffle.bannerUrl);
   const body = {
     chat_id: community.telegramChatId,
@@ -233,7 +165,7 @@ async function deliverRaffleMessage(deliveryId: string): Promise<void> {
       : undefined,
     parse_mode: "HTML",
     text,
-    reply_markup: { inline_keyboard: keyboard },
+    reply_markup: { inline_keyboard: buttons },
     disable_web_page_preview: true,
   };
 
@@ -248,7 +180,7 @@ async function deliverRaffleMessage(deliveryId: string): Promise<void> {
     for (const editor of editors) {
       const payload =
         editor === "editMessageCaption"
-          ? { ...body, text: undefined, caption: text.slice(0, CAPTION_LIMIT) }
+          ? { ...body, text: undefined, caption: text }
           : body;
       const edited = await callTelegramApi<true>(token, editor, payload);
       if (edited.ok || edited.description?.includes("message is not modified"))
@@ -264,7 +196,7 @@ async function deliverRaffleMessage(deliveryId: string): Promise<void> {
         raffleTopicId,
         {
           photo: banner,
-          caption: text.slice(0, CAPTION_LIMIT),
+          caption: text,
           parse_mode: "HTML",
           reply_markup: post.reply_markup,
         },
@@ -328,36 +260,29 @@ async function deliverWinners(input: {
   const identityByUser = new Map(
     identities.map((identity) => [identity.userId, identity]),
   );
-  let winners = "Results are available to authorized Mazli administrators.";
-  if (input.visibility === "ANONYMOUS") {
-    winners = input.raffle.winners.length
-      ? input.raffle.winners
-          .map((winner) => `Winner ${winner.position}`)
-          .join("\n")
-      : "No eligible winners were drawn.";
-  } else if (input.visibility === "PUBLIC") {
-    winners = input.raffle.winners.length
-      ? input.raffle.winners
-          .map((winner) => {
-            const identity = identityByUser.get(winner.userId);
-            const label = identity?.handle
-              ? `@${identity.handle}`
-              : identity?.displayName || winner.username;
-            return `${winner.position}. ${escapeHtml(label)}`;
-          })
-          .join("\n")
-      : "No eligible winners were drawn.";
-  }
+  const results = buildTelegramResults({
+    raffle: input.raffle,
+    winners: input.raffle.winners.map((winner) => {
+      const identity = identityByUser.get(winner.userId);
+      return {
+        position: winner.position,
+        name: identity?.handle
+          ? `@${identity.handle}`
+          : telegramPlain(identity?.displayName || winner.username),
+      };
+    }),
+    visibility: input.visibility,
+    updated: input.updated,
+    url: input.url,
+  });
   const response = await sendToCommunity(
     input.botToken,
     input.chatId,
     input.topicId,
     {
       parse_mode: "HTML",
-      text: `<b>${input.updated ? "RAFFLE RESULTS UPDATED" : "RAFFLE RESULTS"}</b>\n\n${escapeHtml(input.raffle.projectName)}\n\n${winners}`,
-      reply_markup: {
-        inline_keyboard: [[{ text: "View results", url: input.url }]],
-      },
+      text: results.text,
+      reply_markup: { inline_keyboard: results.buttons },
       disable_web_page_preview: true,
     },
   );

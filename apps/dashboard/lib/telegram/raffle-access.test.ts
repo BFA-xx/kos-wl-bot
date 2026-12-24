@@ -193,12 +193,11 @@ describe("Telegram raffle pre-flight", () => {
     expect(checkFor(access.checks, "requirements")?.detail).toContain(
       "You need @holder.",
     );
-    expect(access.requirements).toEqual({
-      gates: [
-        { key: "role", label: "Role", ok: false, reason: "You need @holder." },
-      ],
-      discordOnly: false,
-    });
+    // The met ones come along too, so the screen can tick them off.
+    expect(access.gates.map(({ key, ok }) => [key, ok])).toEqual([
+      ["role", false],
+      ["age", true],
+    ]);
     expect(mocks.fetchGuildMember).not.toHaveBeenCalled();
   });
 
@@ -235,7 +234,7 @@ describe("Telegram raffle pre-flight", () => {
     );
 
     expect(access.message).toBe("Verify it.");
-    expect(access.requirements?.gates.map(({ label }) => label)).toEqual([
+    expect(access.gates.map(({ label }) => label)).toEqual([
       "Follow",
       "Like",
       "Retweet",

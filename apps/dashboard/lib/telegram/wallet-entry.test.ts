@@ -25,7 +25,6 @@ vi.mock("@/lib/crypto", () => ({
   encryptSecret: (plain: string) => `enc:${plain}`,
 }));
 
-import { buildTelegramEntryRequirements } from "@/lib/telegram/entry-requirements";
 import {
   parseWalletCallback,
   registerTelegramWalletHandlers,
@@ -116,31 +115,6 @@ describe("Telegram wallet entry", () => {
     expect(parseWalletCallback("w:tok_123:DOGE")).toBeNull();
   });
 
-  it("offers an in-chat button per accepted chain on a missing wallet", () => {
-    const { keyboard } = buildTelegramEntryRequirements({
-      tokenId: "tok_123",
-      raffleId: 271,
-      raffleTitle: "GTD Spots",
-      discordOnly: false,
-      walletChains: ["MONERO"],
-      gates: [
-        {
-          key: "wallet",
-          label: "Registered Monero (XMR) wallet",
-          ok: false,
-          reason: "Add a wallet on the Wallets page first.",
-          url: "/me/wallets",
-        },
-      ],
-    });
-    const buttons = keyboard.inline_keyboard.flat();
-    expect(buttons).toContainEqual({
-      text: "Add Monero (XMR) wallet",
-      callback_data: "w:tok_123:MONERO",
-    });
-    expect(buttons.some((b) => b.text === "Add required wallet")).toBe(true);
-  });
-
   it("passes text through when no wallet step is open", async () => {
     mocks.conversationFindUnique.mockResolvedValue(null);
     const later = vi.fn();
@@ -178,6 +152,6 @@ describe("Telegram wallet entry", () => {
     expect(replies.deleted).toEqual([1]);
     expect(replies.sent).toBe(0);
     expect(replies.edits[0].id).toBe(77);
-    expect(replies.edits[0].text).toContain("MONERO (XMR) WALLET SAVED");
+    expect(replies.edits[0].text).toContain("Monero (XMR) wallet saved");
   });
 });

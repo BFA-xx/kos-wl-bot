@@ -59,6 +59,43 @@ export interface TelegramRaffleDefaults {
   welcomeMessageId: string | null;
 }
 
+/**
+ * Words someone typed, safe inside a Telegram HTML message. Telegram turns any
+ * "@name" into a link to whoever owns that name there, so a step such as
+ * "Follow @project", which means X, could send people to a stranger. An unseen
+ * character after the @ stops that.
+ */
+export function telegramPlain(value: string): string {
+  return value
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/@(?=\w)/gu, "@\u2060");
+}
+
+const TELEGRAM_DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+export function formatTelegramDate(date: Date): string {
+  return `${TELEGRAM_DATE_FORMAT.format(date).replace(",", "")} UTC`;
+}
+
+/**
+ * A moment in the reader's own time zone and language. The words inside are for
+ * apps too old to know the tag, so they must stay true however late they're read.
+ */
+export function telegramTime(date: Date): string {
+  const unix = Math.floor(date.getTime() / 1000);
+  return `<tg-time unix="${unix}" format="wdt">${formatTelegramDate(date)}</tg-time>`;
+}
+
 export function hashIntegrationToken(token: string): string {
   return createHash("sha256").update(token, "utf8").digest("hex");
 }
