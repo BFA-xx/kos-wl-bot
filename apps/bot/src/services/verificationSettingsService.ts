@@ -9,6 +9,7 @@ import {
 import { prisma, type Prisma, type VerificationSettings } from "@kos/db";
 import { logger } from "../logger.js";
 import { buildVerificationWelcomeMessage } from "../embeds/verificationEmbed.js";
+import { editOwnPost } from "../utils/ownPost.js";
 
 const MANAGED_CHANNEL_TYPES = new Set<ChannelType>([
   ChannelType.GuildText,
@@ -406,15 +407,12 @@ export async function publishVerificationPanel(
 
   const payload = buildVerificationWelcomeMessage(settings);
   if (settings.panelMessageId) {
-    const existing = await channel.messages
-      .fetch(settings.panelMessageId)
-      .catch(() => null);
-    if (existing) {
-      await existing.edit(payload);
+    const messageId = settings.panelMessageId;
+    if (await editOwnPost(channel, messageId, payload)) {
       await updateVerificationSettings(guild.id, {
         panelPublishedAt: new Date(),
       });
-      return { messageId: existing.id, updated: true };
+      return { messageId, updated: true };
     }
   }
 
@@ -447,9 +445,9 @@ export async function refreshPublishedVerificationPanel(
   ) {
     return;
   }
-  const message = await channel.messages
-    .fetch(settings.panelMessageId)
-    .catch(() => null);
-  if (!message) return;
-  await message.edit(buildVerificationWelcomeMessage(settings));
+  await editOwnPost(
+    channel,
+    settings.panelMessageId,
+    buildVerificationWelcomeMessage(settings),
+  );
 }

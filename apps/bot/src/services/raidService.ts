@@ -19,6 +19,7 @@ import {
 } from "@kos/db";
 import { KOS } from "../theme.js";
 import { logger } from "../logger.js";
+import { editOwnPost } from "../utils/ownPost.js";
 
 const MAX_PROOF_IMAGES = 3;
 const MAX_PROOF_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -486,10 +487,6 @@ async function updateRaidPost(
     !("messages" in channel)
   )
     return;
-  const message = await channel.messages
-    .fetch(raid.messageId)
-    .catch(() => null);
-  if (!message) return;
   const startContent = raidStartContent(
     raid.startPing ?? "none",
     raid.announcementMessage,
@@ -498,14 +495,14 @@ async function updateRaidPost(
     const embed = buildRaidEmbed({ ...raid, status: RaidStatus.ENDED })
       .setTitle(`✖ ${raid.title}`)
       .setDescription("This raid was cancelled. Submissions are closed.");
-    await message.edit({
+    await editOwnPost(channel, raid.messageId, {
       content: startContent.content ?? null,
       embeds: [embed],
       allowedMentions: startContent.allowedMentions,
     });
     return;
   }
-  await message.edit({
+  await editOwnPost(channel, raid.messageId, {
     content: startContent.content ?? null,
     embeds: [buildRaidEmbed(raid)],
     allowedMentions: startContent.allowedMentions,

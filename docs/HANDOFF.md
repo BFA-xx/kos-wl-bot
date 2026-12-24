@@ -47,8 +47,23 @@ Previous audited production baseline: `d079d52`
 - "Hide entries" now also covers Telegram (the raffle screen and the message
   after entering) and the answer from the website's enter route. The team still
   sees the count.
-- The Discord part needs the bot redeployed. The website and Telegram parts go
-  live with the dashboard.
+- The bot was updated on 2026-12-24 at 10:15 UTC from main `1b00060`: 73 bot
+  tests passed on the server, and it was healthy 13 seconds after the restart.
+  This also brought the blank `CONTROL_CHANNEL_ID` fix. Slash commands had not
+  changed, so they were not registered again.
+- PRX's `raffles` channel denies the bot Read Message History. Refreshing a
+  post used to fetch it first, so there it changed nothing and still counted as
+  done. `editOwnPost` (`apps/bot/src/utils/ownPost.ts`) now edits by ID without
+  reading, for raffle posts, raid posts and the verification panel. Old raffle
+  posts are deleted by ID too. A deleted post or a closed channel is let go;
+  any other raffle refresh error is tried again.
+- Posts 387, 389 and 391 got their follow buttons through a direct edit before
+  that fix.
+- `scripts/deploy-ec2.sh` does not stop on a failed test or build before it
+  restarts the bot, because the part that runs on the server has no `set -e`.
+  This time the steps were run one by one instead.
+- The PRX raid "chaotic order" (ended 2026-11-17) is retried on every scheduler
+  tick, because the bot may not post its summary in PRX's `raids` channel.
 
 ## Visual check on sample data (2026-12-23)
 
