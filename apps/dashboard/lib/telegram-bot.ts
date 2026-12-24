@@ -25,7 +25,7 @@ import {
   registerTelegramWalletHandlers,
 } from "@/lib/telegram/wallet-entry";
 import { editOrReply } from "@/lib/telegram/edit-or-reply";
-import { escapeTelegramHtml } from "@/lib/telegram/format";
+import { escapeTelegramHtml, telegramEnteredText } from "@/lib/telegram/format";
 import { reconcileTelegramMembership } from "@/lib/telegram/raffle-access";
 import {
   getLegacyRaffleTasks,
@@ -217,7 +217,7 @@ async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
     ctx,
     entryCount === null
       ? "You are already entered in this raffle."
-      : `You're in. This raffle now has ${entryCount} entries.`,
+      : `You're in. ${telegramEnteredText(publication.raffle, entryCount)}`,
   );
   await showEnteredScreen(ctx, publication.raffle, entryCount);
 }
@@ -229,7 +229,7 @@ async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
  */
 async function showEnteredScreen(
   ctx: Context,
-  raffle: { id: number; title: string },
+  raffle: { id: number; title: string; hideEntries: boolean },
   entryCount: number | null,
 ): Promise<void> {
   if (ctx.callbackQuery?.message?.chat.type !== "private") return;
@@ -241,7 +241,7 @@ async function showEnteredScreen(
       `<b>#${raffle.id} ${escapeTelegramHtml(raffle.title)}</b>`,
       entryCount === null
         ? "You are already entered in this raffle."
-        : `This raffle now has ${entryCount} entries.`,
+        : telegramEnteredText(raffle, entryCount),
     ].join("\n"),
     {
       parse_mode: "HTML",

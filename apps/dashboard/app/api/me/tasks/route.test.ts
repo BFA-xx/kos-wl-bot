@@ -193,6 +193,38 @@ describe("one raffle for a member", () => {
     mocks.connectedFindUnique.mockResolvedValue(null);
   });
 
+  it("says what is known about the project, and asks for nothing private", async () => {
+    const { body } = await load({
+      ...drawn,
+      externalUrl: "https://loworbit.art",
+      collaborationLink: {
+        collaboration: {
+          partner: {
+            logoUrl: "https://pbs.twimg.com/low.jpg",
+            bio: "A slow lap.",
+            websiteUrl: null,
+            xUrl: "https://x.com/loworbit",
+          },
+        },
+      },
+    });
+    expect(body.raffle.chains).toEqual(["ETHEREUM"]);
+    expect(body.raffle.project).toEqual({
+      logoUrl: "https://pbs.twimg.com/low.jpg",
+      bio: "A slow lap.",
+      links: [
+        { kind: "site", label: "loworbit.art", href: "https://loworbit.art/" },
+        { kind: "x", label: "@loworbit", href: "https://x.com/loworbit" },
+      ],
+    });
+    const { select } = mocks.raffleFindUnique.mock.calls[0]![0];
+    expect(
+      Object.keys(
+        select.collaborationLink.select.collaboration.select.partner.select,
+      ).sort(),
+    ).toEqual(["bio", "logoUrl", "websiteUrl", "xUrl"]);
+  });
+
   it("tells a winner their place and that a wallet is missing", async () => {
     const { body } = await load(drawn);
     expect(body.raffle.won).toEqual({

@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { raffleStepUrl } from "@kos/db/raffle-steps";
 
 export const LEGACY_TASK_CLICK = "SOCIAL_TASK_CLICK";
 export const LEGACY_TASK_VERIFY = "SOCIAL_TASK_VERIFY";
@@ -37,7 +38,7 @@ export function getLegacyRaffleTasks(raffleId: number, requirements: unknown): L
         key: legacyTaskKey(raffleId, index, hash),
         sharedKey: url ? legacyTaskSharedKey(url) : null,
         label: legacyTaskDisplayLabel(label, url),
-        url,
+        url: raffleStepUrl(label, url),
       },
     ];
   });

@@ -396,6 +396,10 @@ body {
       );
     mask-composite: intersect;
   }
+  /* In its own place there is nothing behind it to hide. */
+  .kos-dock[data-resting="true"]::before {
+    opacity: 0;
+  }
 }
 
 img,
@@ -908,8 +912,9 @@ textarea {
   transform: scale(1.07)
     translate(calc(var(--px) * -2.4%), calc(var(--py) * -2.4%));
 }
-/* All of a wide banner, fading into its own colours. */
-.kos-art[data-whole] {
+/* All of a wide banner, fading into its own colours. Written so a page that
+   makes the art sticky wins. */
+:where(.kos-art[data-whole]) {
   position: relative;
 }
 .kos-art[data-whole] img {
@@ -917,6 +922,11 @@ textarea {
 }
 .kos-art[data-whole="fills"] img {
   object-fit: cover;
+}
+/* Asked to show all of it, so the edges stay in view as it moves. */
+.kos-art[data-whole="fills"][data-lively] img {
+  transform: scale(1.02)
+    translate(calc(var(--px) * -0.9%), calc(var(--py) * -0.9%));
 }
 .kos-art[data-whole="wide"] img:not([data-fill]) {
   position: absolute;
@@ -926,6 +936,25 @@ textarea {
   translate: 0 -50%;
   mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent);
   transform: translate(calc(var(--px) * -1.2%), calc(var(--py) * -2.4%));
+}
+/* A picture that would lose too much or go soft, framed instead. The trim hides
+   rough edges. */
+.kos-art[data-whole="framed"] img:not([data-fill]) {
+  --corner: min(28px, 9cqmin);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: auto;
+  translate: -50% -50%;
+  clip-path: polygon(
+    3% 3%,
+    calc(97% - var(--corner)) 3%,
+    97% calc(3% + var(--corner)),
+    97% 97%,
+    calc(3% + var(--corner)) 97%,
+    3% calc(97% - var(--corner))
+  );
+  transform: translate(calc(var(--px) * -2.4%), calc(var(--py) * -2.4%));
 }
 .kos-art[data-whole] img[data-fill] {
   position: absolute;
@@ -938,6 +967,10 @@ textarea {
 }
 .kos-art[data-whole="fills"] img[data-fill] {
   display: none;
+}
+.kos-art[data-whole="framed"] img[data-fill] {
+  filter: blur(72px) brightness(0.6) saturate(1.5);
+  transform: scale(1.6);
 }
 .kos-art[data-lively] [data-layer="far"] {
   transform: translate(calc(var(--px) * -9px), calc(var(--py) * -9px));

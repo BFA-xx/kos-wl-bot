@@ -236,6 +236,9 @@ Rerolls and publication requests take turns under the raffle row lock.
 - Every UPCOMING, LIVE, or ENDED raffle in a non-suspended organization has a
   canonical `/r/:community-x-:project-:id` page with SSR metadata, Open
   Graph/Twitter banner data, public requirements, and no admin controls.
+- That page and the member raffle page share `components/member/RafflePage.tsx`.
+  `lib/raffle-project.ts` decides what both may say about the project, reading
+  only the public fields of a linked Collab Hub partner.
 - The canonical page owns an always-dark design-token and `color-scheme`
   boundary. A document-level `:has(.kos-public-dark)` rule keeps the HTML/body
   canvas dark during mobile overscroll, while `min-height: 100dvh` avoids the

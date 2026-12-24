@@ -6,6 +6,7 @@ import { memberCommunityGuildIds, memberRaffleWhere } from "@/lib/communities";
 import { fetchMemberGuilds } from "@/lib/member-guilds";
 import { decryptSecret } from "@/lib/crypto";
 import { maskAddress, type MemberWin } from "@/lib/member-raffles";
+import { projectPartnerSelect, raffleProject } from "@/lib/raffle-project";
 import { TASK_TYPE_LABELS, taskActionUrl, type TaskConfig } from "@/lib/verify";
 import { selectConfiguredWallet } from "@/lib/winner-wallet";
 import type { CompletionStatus, Prisma, TaskDefinition } from "@prisma/client";
@@ -232,7 +233,11 @@ export async function GET(req: NextRequest) {
 
     const raffle = await prisma.raffle.findUnique({
       where: { id: raffleId },
-      select: memberRaffleSelect(user.id),
+      select: {
+        ...memberRaffleSelect(user.id),
+        externalUrl: true,
+        collaborationLink: { select: projectPartnerSelect },
+      },
     });
     // Drafts belong to the team until they are scheduled.
     if (!raffle || raffle.status === "DRAFT")
@@ -243,7 +248,13 @@ export async function GET(req: NextRequest) {
         suspendedAt: null,
         guildConnections: { some: { guildId: raffle.guildId } },
       },
-      select: { id: true, slug: true, name: true, logoUrl: true },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        logoUrl: true,
+        xHandle: true,
+      },
     });
     const profileWallets = await savedWalletsFor(user.id, [raffle]);
     const taskIds = raffle.RaffleTask.map((rt) => rt.taskId);
@@ -297,7 +308,24 @@ export async function GET(req: NextRequest) {
       socialByTask,
       profileWallets,
     });
-    return NextResponse.json({ raffle: detail, xLinked, tasks });
+    return NextResponse.json({
+      raffle: {
+        ...detail,
+        chains:
+          raffle.collectWallets || raffle.requireWallet
+            ? raffle.walletChains
+            : [],
+        project: raffleProject({
+          projectName: raffle.projectName,
+          hostHandle: org?.xHandle,
+          externalUrl: raffle.externalUrl,
+          followUrls: tasks.map((task) => task.actionUrl),
+          partner: raffle.collaborationLink?.collaboration.partner,
+        }),
+      },
+      xLinked,
+      tasks,
+    });
   } catch (err) {
     if (err instanceof AccessError)
       return NextResponse.json({ error: err.message }, { status: err.status });

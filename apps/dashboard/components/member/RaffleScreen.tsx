@@ -4,19 +4,23 @@ import Link from "next/link";
 import {
   dayAndTime,
   raffleStage,
-  spotsText,
   stageText,
   type MemberRaffle,
 } from "@/lib/member-raffles";
+import { raffleFacts } from "@/lib/raffle-project";
 import { publicRafflePath } from "@/lib/raffle-share";
 import { Bone, Handoff, RowBones } from "@/components/live/Handoff";
 import { LiveColour } from "@/components/live/LiveColour";
-import { Rolling } from "@/components/live/Rolling";
 import { useJustTurned } from "@/components/live/useJustTurned";
 import { WorkButton } from "@/components/live/WorkButton";
 import { EntryTicket } from "./EntryTicket";
-import { RaffleArt } from "./RaffleArt";
 import { ActionBar, BackLink, fillStyle } from "./RaffleChrome";
+import {
+  AboutProject,
+  RAFFLE_FRAME,
+  RaffleHead,
+  RafflePage,
+} from "./RafflePage";
 import { RaffleSteps } from "./RaffleSteps";
 import { RaffleTiming } from "./RaffleTiming";
 import { WinnerCard } from "./WinnerCard";
@@ -50,14 +54,20 @@ export function RaffleScreen({ id }: { id: number }) {
 
 function RaffleOutline() {
   return (
-    <div className="md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)] md:gap-10 lg:gap-14">
-      <Bone className="-mx-4 h-[300px] !rounded-none sm:-mx-6 sm:h-[380px] md:kos-cut md:mx-0 md:h-[min(620px,calc(100dvh-8rem))] md:[--cut:56px]" />
-      <div className="pt-5 md:pt-16">
-        <Bone className="h-12 w-4/5 lg:h-16" />
-        <Bone className="mt-4 h-4 w-1/2" />
-        <Bone className="mt-8 h-14 w-2/3" />
-        <div className="mt-8">
-          <RowBones rows={3} />
+    <div className="pt-4 md:pt-0">
+      <Bone className="mb-4 h-5 w-24" />
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)] lg:gap-x-16">
+        <div>
+          <Bone className={RAFFLE_FRAME} />
+          <Bone className="mt-8 h-10 w-3/5 md:h-12" />
+          <Bone className="mt-3 h-4 w-1/3" />
+          <Bone className="mt-6 h-[74px] w-full" />
+        </div>
+        <div className="pt-6 lg:pt-0">
+          <Bone className="h-14 w-full" />
+          <div className="mt-8">
+            <RowBones rows={3} />
+          </div>
         </div>
       </div>
     </div>
@@ -85,7 +95,9 @@ function Raffle({
 
   const live = raffle.status === "LIVE";
   const entered = entry?.entered ?? raffle.entered;
-  const entryCount = entry?.entryCount ?? raffle.entryCount;
+  // Null when the team hides it. Before it opens there is nothing to count.
+  const entryCount =
+    stage === "upcoming" ? null : (entry?.entryCount ?? raffle.entryCount);
   const blockers = entry?.gates.filter((gate) => !gate.ok).length ?? 0;
   const passed = entry ? entry.gates.length - blockers : 0;
   const showResults =
@@ -99,121 +111,128 @@ function Raffle({
     : null;
 
   return (
-    <article className="md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)] md:gap-10 lg:gap-14">
+    <div className="pt-3 md:pt-0">
       <LiveColour src={raffle.bannerUrl} name={raffle.projectName} />
-      <div className="relative -mx-4 sm:-mx-6 md:mx-0">
-        <RaffleArt
-          lively
-          whole
-          src={raffle.bannerUrl}
-          name={raffle.projectName}
-          className="h-[300px] w-full sm:h-[380px] md:kos-cut md:sticky md:top-24 md:h-[min(620px,calc(100dvh-8rem))] md:[--cut:56px]"
-        />
-        <BackLink className="absolute left-4 top-4 md:hidden" />
+      <div className="mb-2 md:mb-3">
+        <BackLink />
       </div>
-
-      <div className="min-w-0 pt-5 md:pt-0">
-        <div className="hidden md:block">
-          <BackLink />
-        </div>
-        <h1 className="break-words text-[40px] font-semibold leading-none tracking-[-0.04em] md:mt-5 lg:text-6xl">
-          {raffle.projectName}
-        </h1>
-        <p className="mt-2.5 text-[15px] text-kos-muted lg:text-base">
-          {spotsText(raffle)}
-          {raffle.org ? ` from ${raffle.org.name}` : ""}
-          {entryCount !== null ? (
-            <>
-              , <Rolling value={entryCount} /> entered
-            </>
-          ) : null}
-        </p>
-
-        <RaffleTiming
-          status={raffle.status}
-          startAt={raffle.startAt}
-          endAt={raffle.endAt}
-          over={stageText(raffle)}
-        />
-
-        {live && entered ? (
-          <EntryTicket
-            src={raffle.bannerUrl}
+      <RafflePage
+        art={raffle.bannerUrl}
+        name={raffle.projectName}
+        stickAt="lg:top-24"
+        head={
+          <RaffleHead
             name={raffle.projectName}
-            detail={`Closes ${dayAndTime(raffle.endAt, Date.now()).replace(/^To/u, "to")}. Winners are drawn after that.`}
-            fresh={justEntered}
+            logoUrl={raffle.project?.logoUrl ?? null}
+            host={
+              raffle.org ? (
+                <>
+                  Hosted by{" "}
+                  <Link
+                    href={`/c/${raffle.org.slug}`}
+                    className="kos-focus font-medium text-kos-fg underline-offset-4 hover:underline"
+                  >
+                    {raffle.org.name}
+                  </Link>
+                </>
+              ) : null
+            }
+            facts={raffleFacts({
+              title: raffle.title,
+              spots: raffle.spots,
+              entryCount,
+              chains: raffle.chains ?? [],
+            })}
           />
-        ) : null}
+        }
+        panel={
+          <>
+            <RaffleTiming
+              status={raffle.status}
+              startAt={raffle.startAt}
+              endAt={raffle.endAt}
+              over={stageText(raffle)}
+            />
 
-        {raffle.description ? (
-          <p className="mb-5 max-w-[60ch] whitespace-pre-line break-words text-[15px] leading-relaxed text-kos-muted">
-            {raffle.description}
-          </p>
-        ) : null}
+            {live && entered ? (
+              <EntryTicket
+                src={raffle.bannerUrl}
+                name={raffle.projectName}
+                detail={`Closes ${dayAndTime(raffle.endAt, Date.now()).replace(/^To/u, "to")}. Winners are drawn after that.`}
+                fresh={justEntered}
+              />
+            ) : null}
 
-        <RaffleSteps
-          tasks={raffle.tasks}
-          gates={live && !entered ? (entry?.gates ?? []) : []}
-          xLinked={state.xLinked}
-          open={live}
-          busy={state.busy}
-          notes={state.notes}
-          onOpen={state.openTask}
-          onConfirm={state.confirmTask}
+            <RaffleSteps
+              tasks={raffle.tasks}
+              gates={live && !entered ? (entry?.gates ?? []) : []}
+              xLinked={state.xLinked}
+              open={live}
+              busy={state.busy}
+              notes={state.notes}
+              onOpen={state.openTask}
+              onConfirm={state.confirmTask}
+            />
+
+            <ActionBar message={state.message}>
+              {live ? (
+                entered ? (
+                  <button
+                    type="button"
+                    onClick={state.leave}
+                    disabled={state.busy !== null}
+                    className="kos-btn min-h-[54px] flex-1 px-6 text-base md:flex-none"
+                  >
+                    {state.busy === "leave" ? "Leaving…" : "Leave raffle"}
+                  </button>
+                ) : (
+                  <WorkButton
+                    data-magnetic
+                    busy={state.busy === "enter"}
+                    failed={Boolean(state.message)}
+                    busyLabel="Entering…"
+                    onClick={state.enter}
+                    disabled={state.busy !== null || !entry?.canEnter}
+                    className={`${blockers > 0 && !entry?.discordOnly ? "kos-btn-filling" : "kos-btn-primary"} min-h-[54px] flex-1 text-[17px]`}
+                    style={fillStyle(passed, passed + blockers)}
+                  >
+                    {entry?.canEnter
+                      ? "Enter raffle"
+                      : entry
+                        ? entry.discordOnly
+                          ? "Enter this one in Discord"
+                          : `${blockers} ${blockers === 1 ? "step" : "steps"} left`
+                        : state.entryFailed
+                          ? "Couldn’t check your entry"
+                          : "Checking your entry…"}
+                  </WorkButton>
+                )
+              ) : showResults && publicHref ? (
+                <Link
+                  href={publicHref}
+                  className="kos-btn-primary min-h-[54px] flex-1 text-[17px]"
+                >
+                  See results
+                </Link>
+              ) : null}
+            </ActionBar>
+            {publicHref && !showResults ? (
+              <Link
+                href={publicHref}
+                className="kos-focus mt-4 md:mt-0 inline-flex min-h-11 items-center text-[15px] font-medium text-kos-muted underline-offset-4 hover:text-kos-fg hover:underline"
+              >
+                Open the public page
+              </Link>
+            ) : null}
+          </>
+        }
+      >
+        <AboutProject
+          name={raffle.projectName}
+          project={raffle.project ?? { logoUrl: null, bio: null, links: [] }}
+          description={raffle.description}
         />
-
-        {publicHref && !showResults ? (
-          <Link
-            href={publicHref}
-            className="kos-focus mt-5 inline-flex min-h-11 items-center text-[15px] font-medium text-kos-muted underline-offset-4 hover:text-kos-fg hover:underline"
-          >
-            Open the public page
-          </Link>
-        ) : null}
-
-        <ActionBar message={state.message}>
-          {live ? (
-            entered ? (
-              <button
-                type="button"
-                onClick={state.leave}
-                disabled={state.busy !== null}
-                className="kos-btn min-h-[54px] flex-1 px-6 text-base md:flex-none"
-              >
-                {state.busy === "leave" ? "Leaving…" : "Leave raffle"}
-              </button>
-            ) : (
-              <WorkButton
-                data-magnetic
-                busy={state.busy === "enter"}
-                failed={Boolean(state.message)}
-                busyLabel="Entering…"
-                onClick={state.enter}
-                disabled={state.busy !== null || !entry?.canEnter}
-                className={`${blockers > 0 && !entry?.discordOnly ? "kos-btn-filling" : "kos-btn-primary"} min-h-[54px] flex-1 text-[17px]`}
-                style={fillStyle(passed, passed + blockers)}
-              >
-                {entry?.canEnter
-                  ? "Enter raffle"
-                  : entry
-                    ? entry.discordOnly
-                      ? "Enter this one in Discord"
-                      : `${blockers} ${blockers === 1 ? "step" : "steps"} left`
-                    : state.entryFailed
-                      ? "Couldn’t check your entry"
-                      : "Checking your entry…"}
-              </WorkButton>
-            )
-          ) : showResults && publicHref ? (
-            <Link
-              href={publicHref}
-              className="kos-btn-primary min-h-[54px] flex-1 text-[17px]"
-            >
-              See results
-            </Link>
-          ) : null}
-        </ActionBar>
-      </div>
-    </article>
+      </RafflePage>
+    </div>
   );
 }

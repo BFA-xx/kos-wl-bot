@@ -1,9 +1,54 @@
 # Engineering Handoff
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
+
+## Raffle page: banner frame and project details (2026-12-24)
+
+- The member raffle page and the public page share one layout,
+  `components/member/RafflePage.tsx`. The art sits in a 3:1 frame, the shape
+  most banners are. Under it come the name, the host, a row of facts (spots,
+  prize, entered, wallet) and "About": the project's bio, the raffle's
+  description and links to its website and X. The clock, steps and button are
+  beside it from 1024px up. Narrower screens get one column.
+- What is said about the project comes from `lib/raffle-project.ts`: the
+  raffle's `externalUrl`, a "follow" step whose handle resembles the project's
+  name, and the Collab Hub partner if the raffle is linked to one. Only the
+  partner's logo, bio, website and X are ever read (`projectPartnerSelect`);
+  notes, ratings, contacts and the Discord invite are not. Anything unknown is
+  left out, never guessed.
+- Hidden entry counts stay hidden, and the wallet fact shows only when the
+  raffle collects or requires one.
+- `RaffleArt` with `whole` uses `artFit` (`lib/art-fit.ts`): a picture close to
+  the shape of its space fills it, a longer one is shown whole, and a taller or
+  small one is framed at up to 1.5 times its own size, so it is never stretched
+  until it looks soft. The large card on the member home page uses
+  `whole="if-soft"`: it crops to fill unless that would look soft.
+- A `position: relative` rule from the wide-banner change had overridden sticky
+  art, moving it down and cutting it off. It no longer can.
+- Pictures are stored as they were uploaded, by the dashboard and by the bot.
+  Nothing yet warns a team that a picture is small.
+
+## Follow steps without a link, and hidden entry counts (2026-12-24)
+
+- A raffle step typed as "Follow @name" with no link used to go straight to
+  Confirm, because there was nothing to open. `raffleStepUrl`
+  (`packages/db/src/raffle-steps.ts`) now works out the X link from the name. The
+  site, the Discord post and the Telegram checklist all use it, so raffles
+  already running get it too. It never guesses: "Follow @name on Telegram",
+  "Like" or "Comment" without a link still have nothing to open.
+- Step keys and hashes are still made from the link as it was saved. Changing
+  that would undo confirmed steps and break buttons on posts already in Discord.
+- The website makes members open a step before confirming it. Discord can't: it
+  doesn't tell a bot when a link button is pressed, so there Verify works
+  either way, for every community.
+- "Hide entries" now also covers Telegram (the raffle screen and the message
+  after entering) and the answer from the website's enter route. The team still
+  sees the count.
+- The Discord part needs the bot redeployed. The website and Telegram parts go
+  live with the dashboard.
 
 ## Visual check on sample data (2026-12-23)
 

@@ -1,3 +1,4 @@
+import { raffleStepUrl } from "@kos/db/raffle-steps";
 import { legacyTaskDisplayLabel } from "@/lib/legacy-raffle-tasks";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
@@ -607,7 +608,10 @@ function getSocialTasks(
     if (typeof t.label !== "string" || !t.label.trim()) return [];
     const url = typeof t.url === "string" ? t.url.trim() || null : null;
     return [
-      { label: legacyTaskDisplayLabel(t.label, url), url: url ?? undefined },
+      {
+        label: legacyTaskDisplayLabel(t.label, url),
+        url: raffleStepUrl(t.label, url) ?? undefined,
+      },
     ];
   });
 }

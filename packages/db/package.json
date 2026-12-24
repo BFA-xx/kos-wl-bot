@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./raffle-steps": {
+      "types": "./dist/raffle-steps.d.ts",
+      "default": "./dist/raffle-steps.js"
     }
   },
   "scripts": {

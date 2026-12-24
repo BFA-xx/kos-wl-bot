@@ -166,6 +166,7 @@ function DeckCard({
         src={raffle.bannerUrl}
         name={raffle.projectName}
         lively={top}
+        whole="if-soft"
         className="kos-cut h-full w-full [--cut:34px]"
       />
       {time && top ? (

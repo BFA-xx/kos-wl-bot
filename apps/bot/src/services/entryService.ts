@@ -8,6 +8,7 @@ import {
   recordRaffleParticipant,
   removeRaffleParticipant,
   evaluateTelegramEligibility,
+  raffleStepUrl,
 } from "@kos/db";
 import { createHash } from "node:crypto";
 import {
@@ -465,7 +466,7 @@ export function legacySocialTasks(
         key: `legacy:${raffleId}:${index}:${hash}`,
         sharedKey: url ? legacyTaskSharedKey(url) : null,
         label: task.label.trim(),
-        url,
+        url: raffleStepUrl(task.label, url),
       },
     ];
   });

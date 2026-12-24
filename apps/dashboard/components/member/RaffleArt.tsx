@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { DrawnArt } from "@/components/live/DrawnArt";
+import { artFit, type ArtFit } from "@/lib/art-fit";
 
 /** A raffle's banner, or art drawn from its name when it has none. */
 export function RaffleArt({
@@ -17,27 +18,47 @@ export function RaffleArt({
   /** Large art moves with the pointer. */
   lively?: boolean;
   /**
-   * Shows all of a wide banner. Most are three times as wide as they are tall,
-   * so filling a tall space with one cuts its words off; it fades into a
-   * blurred copy of itself instead. Squarer pictures still fill the space.
+   * Shows all of the picture. One that is close to the shape of the space fills
+   * it; a longer one fades into a blurred copy of itself, and a taller or small
+   * one sits on that copy at a size it stays sharp at. "if-soft" crops to fill,
+   * and does this only when that would make the picture look soft.
    */
-  whole?: boolean;
+  whole?: boolean | "if-soft";
 }) {
   const [broken, setBroken] = useState(false);
-  const [wide, setWide] = useState<boolean | null>(null);
+  const [fit, setFit] = useState<ArtFit | null>(null);
   const picture = useRef<HTMLImageElement>(null);
   useEffect(() => {
     // It can load or fail before the page is ready to hear about it.
     const image = picture.current;
     setBroken(Boolean(image?.complete && image.naturalWidth === 0));
-    if (image?.complete) measure(image);
-  }, [src]);
+    if (!whole || !image) return;
+    if (image.complete) measure(image);
+    const box = image.closest(".kos-art");
+    if (!box) return;
+    // How far a picture is stretched changes with the window.
+    const resized = new ResizeObserver(() => measure(image));
+    resized.observe(box);
+    return () => resized.disconnect();
+  }, [src, whole]);
 
   function measure(image: HTMLImageElement) {
     const box = image.closest(".kos-art");
     if (!box || !image.naturalHeight || !box.clientHeight) return;
-    const shape = image.naturalWidth / image.naturalHeight;
-    setWide(shape > 1.25 * (box.clientWidth / box.clientHeight));
+    // A drawing is sharp at any size, whatever size it says it is.
+    const drawing = /\.svg(?:$|[?#])/iu.test(image.currentSrc);
+    const scale = drawing ? 100 : 1;
+    setFit(
+      artFit(
+        {
+          width: image.naturalWidth * scale,
+          height: image.naturalHeight * scale,
+        },
+        { width: box.clientWidth, height: box.clientHeight },
+        window.devicePixelRatio,
+        whole === "if-soft",
+      ),
+    );
   }
 
   function follow(event: PointerEvent<HTMLDivElement>) {
@@ -59,11 +80,7 @@ export function RaffleArt({
       data-lively={lively || undefined}
       data-whole={
         whole && src && !broken
-          ? wide === null
-            ? "unknown"
-            : wide
-              ? "wide"
-              : "fills"
+          ? (fit?.kind ?? (whole === true ? "unknown" : "fills"))
           : undefined
       }
       onPointerMove={lively ? follow : undefined}
@@ -85,6 +102,7 @@ export function RaffleArt({
             onLoad={(event) => measure(event.currentTarget)}
             onError={() => setBroken(true)}
             className={`h-full w-full ${whole ? "relative" : "object-cover"}`}
+            style={fit?.kind === "framed" ? { width: fit.width } : undefined}
           />
         </>
       ) : (
