@@ -465,6 +465,7 @@ export function Landing() {
             {[
               ["/about", "About"],
               ["/privacy", "Privacy"],
+              ["/terms", "Terms"],
             ].map(([href, label]) => (
               <Link
                 key={href}

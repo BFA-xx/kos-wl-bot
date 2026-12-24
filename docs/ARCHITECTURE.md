@@ -86,7 +86,7 @@ Organization-native data such as tasks is scoped directly by
 `organizationId`.
 
 Middleware requires a valid session for every route except `/` (the home page for
-visitors; signed-in users are redirected on), `/about`, `/privacy`, `/login`,
+visitors; signed-in users are redirected on), `/about`, `/privacy`, `/terms`, `/login`,
 `/api/auth/*`, `/r/:reference`, Next.js assets, and public icons. `/c/:slug` pages,
 the shared calendar among them, are accessible without organization membership but still require a KOS session.
 The canonical `/r/:community-x-:project-:id` route is anonymous and

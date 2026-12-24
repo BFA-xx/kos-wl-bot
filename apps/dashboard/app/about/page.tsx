@@ -54,6 +54,12 @@ export default function AboutPage() {
         >
           Privacy policy
         </Link>
+        <Link
+          href="/terms"
+          className="kos-focus inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+        >
+          Terms
+        </Link>
       </nav>
     </main>
   );
