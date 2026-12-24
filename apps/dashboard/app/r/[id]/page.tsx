@@ -322,6 +322,12 @@ export default async function ShareableRafflePage({
           >
             Privacy
           </Link>
+          <Link
+            href="/terms"
+            className="kos-focus inline-flex min-h-11 items-center hover:text-kos-fg"
+          >
+            Terms
+          </Link>
         </footer>
       </div>
     </main>

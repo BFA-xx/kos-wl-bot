@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-5xl">
           Mazli Privacy Policy
         </h1>
-        <p>Effective date: November 10, 2026</p>
+        <p>Effective date: December 24, 2026</p>
         <p>
           Mazli, formerly KOS Raffles, is operated by KOS. Outis is the privacy
           contact. This policy explains how Mazli handles information when
@@ -32,6 +32,15 @@ export default function PrivacyPage() {
             membership and roles, and give you access to the appropriate
             features. If you link another account, we use the connection to
             support the features you enable.
+          </li>
+          <li>
+            <strong>Servers with the Mazli bot.</strong> The Discord bot keeps a
+            copy of the member list of each server it is in: names, profile
+            pictures and join dates. It also looks at members’ roles to check
+            who can enter. Teams use this to see and manage their community.
+            While a raid is live, the bot also saves the messages and pictures
+            members post in that raid’s channel or thread, as proof. It does not
+            save messages from other channels.
           </li>
           <li>
             <strong>Participation.</strong> We record raffle entries, results,

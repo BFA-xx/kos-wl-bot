@@ -48,22 +48,30 @@ Previous audited production baseline: `d079d52`
   the visual check. Only the owner can rename the Discord application, the
   Telegram bot and the Google consent screen.
 
-## Moving to mazli.xyz (bought 2026-12-24, not connected yet)
+## Moved to mazli.xyz (2026-12-24)
 
-- The address is a setting, so the brand can go live before the domain. Share
-  links, link previews and pictures use `NEXT_PUBLIC_RAFFLE_ORIGIN` (dashboard)
-  and `PUBLIC_RAFFLE_ORIGIN` (bot); sign-ins and Telegram links use
-  `DASHBOARD_URL` and `APP_URL`.
-- `lib/old-address.ts` sends people from `raffle.koslabs.app` to the same page on
-  `DASHBOARD_URL` once that is another address. API callers, webhooks and
-  banner pictures are not moved, so keep the old domain connected.
-- Order: (1) the owner adds `https://mazli.xyz/api/auth/discord/callback`,
-  `https://mazli.xyz/api/connect/x/callback` and
-  `https://mazli.xyz/api/integrations/google/callback` next to the old ones at
-  Discord, X and Google; (2) connect the domain to the Vercel project; (3)
-  change the four settings, and `GOOGLE_REDIRECT_URI` if it is set, then deploy;
-  (4) the same on the bot's server; (5) set the Telegram webhook again. Everyone
-  has to sign in once more, because cookies belong to one address.
+- `https://mazli.xyz` is the main address. `raffle.koslabs.app` stays connected:
+  `lib/old-address.ts` sends its pages and sign-ins to the same page on
+  `DASHBOARD_URL`, and leaves API callers, webhooks and banner pictures alone.
+  Don't remove the old domain. `www.mazli.xyz` is not connected.
+- Vercel settings: `DASHBOARD_URL`, `GOOGLE_REDIRECT_URI` and
+  `NEXT_PUBLIC_RAFFLE_ORIGIN` (built into the pages, so a change needs a new
+  build). `APP_URL` is not set and falls back to `DASHBOARD_URL`. Bot server
+  settings: `DASHBOARD_URL` and `PUBLIC_RAFFLE_ORIGIN`.
+- The owner added the mazli.xyz callback addresses at Discord, X and Google.
+  Discord's list was read back and has both. X and Google were not tested,
+  because that needs someone signed in.
+- The Telegram webhook still points at the old address, which keeps answering.
+- To go back: set the settings to `https://raffle.koslabs.app` again, and build.
+
+## Terms page and Discord app verification (2026-12-24)
+
+- `/terms` is public, like `/privacy`, and linked from the home page, about,
+  sign-in and raffle pages. It is plain-language and was not written by a lawyer.
+- `/privacy` now says that the Discord bot keeps each server's member list and
+  saves what people post in a raid's channel while the raid is live.
+- Discord asks for verification past 100 servers (the bot is in 4). It needs the
+  app in a Team (can't be undone), links to both pages, and the team owner's ID.
 
 ## Raffle page: banner frame and project details (2026-12-24)
 

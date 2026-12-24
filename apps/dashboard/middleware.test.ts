@@ -7,7 +7,7 @@ describe("dashboard middleware integration boundaries", () => {
     process.env.DASHBOARD_SESSION_TOKEN = "session-test-secret";
   });
 
-  it.each(["/", "/about", "/privacy"])("allows public visitors to open %s", async (path) => {
+  it.each(["/", "/about", "/privacy", "/terms"])("allows public visitors to open %s", async (path) => {
     const response = await middleware(
       new NextRequest(`https://raffle.koslabs.app${path}`),
     );

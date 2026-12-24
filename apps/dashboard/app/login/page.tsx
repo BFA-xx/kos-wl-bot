@@ -66,10 +66,15 @@ export default function LoginPage() {
           />
           <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-kos-muted">
             New here? Signing in creates your account. By continuing you agree
-            to Mazli’s terms.{" "}
+            to Mazli’s{" "}
+            <a href="/terms" className="underline underline-offset-4">
+              terms
+            </a>{" "}
+            and{" "}
             <a href="/privacy" className="underline underline-offset-4">
-              Privacy policy
+              privacy policy
             </a>
+            .
           </p>
         </div>
       </div>
