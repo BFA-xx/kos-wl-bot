@@ -44,7 +44,7 @@ export function RaffleArt({
 
   function measure(image: HTMLImageElement) {
     const box = image.closest(".kos-art");
-    if (!box || !image.naturalHeight || !box.clientHeight) return;
+    if (!whole || !box || !image.naturalHeight || !box.clientHeight) return;
     // A drawing is sharp at any size, whatever size it says it is.
     const drawing = /\.svg(?:$|[?#])/iu.test(image.currentSrc);
     const scale = drawing ? 100 : 1;
@@ -102,7 +102,9 @@ export function RaffleArt({
             onLoad={(event) => measure(event.currentTarget)}
             onError={() => setBroken(true)}
             className={`h-full w-full ${whole ? "relative" : "object-cover"}`}
-            style={fit?.kind === "framed" ? { width: fit.width } : undefined}
+            style={
+              whole && fit?.kind === "framed" ? { width: fit.width } : undefined
+            }
           />
         </>
       ) : (
