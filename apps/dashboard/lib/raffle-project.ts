@@ -157,7 +157,7 @@ export interface RaffleFact {
 export function raffleFacts(raffle: {
   title: string;
   spots: number;
-  /** Null when the team hides it, or before it opens. */
+  /** Null when the team hides it, or when entries are not open. */
   entryCount: number | null;
   /** Chains winners are asked for, or empty when none are. */
   chains: string[];

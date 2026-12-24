@@ -1,3 +1,4 @@
+import { publicEntryCount } from "@kos/db";
 import { raffleStepUrl } from "@kos/db/raffle-steps";
 import { legacyTaskDisplayLabel } from "@/lib/legacy-raffle-tasks";
 import type { Metadata } from "next";
@@ -216,10 +217,7 @@ export default async function ShareableRafflePage({
               facts={raffleFacts({
                 title: raffle.title,
                 spots: raffle.spots,
-                entryCount:
-                  raffle.hideEntries || raffle.status === "UPCOMING"
-                    ? null
-                    : raffle.entryCount,
+                entryCount: publicEntryCount(raffle),
                 chains:
                   raffle.collectWallets || raffle.requireWallet
                     ? raffle.walletChains

@@ -1,4 +1,4 @@
-import { Bot, InlineKeyboard, type Context } from "grammy";
+import { Bot, type Context } from "grammy";
 import type { Update } from "grammy/types";
 import { prisma } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -19,13 +19,16 @@ import { evaluateTelegramRaffleAccess } from "@/lib/telegram/raffle-access";
 import { ensureTelegramIdentity } from "@/lib/telegram/identity";
 import { awardKosPoints } from "@/lib/telegram/points";
 import { registerTelegramEngagementHandlers } from "@/lib/telegram/engagement";
-import { sendTelegramEntryRequirements } from "@/lib/telegram/entry-requirements";
+import {
+  sendRaffleScreenPrivately,
+  showRaffleScreen,
+  whatIsLeft,
+} from "@/lib/telegram/raffle-screen";
 import {
   closeWalletStep,
   registerTelegramWalletHandlers,
 } from "@/lib/telegram/wallet-entry";
-import { editOrReply } from "@/lib/telegram/edit-or-reply";
-import { escapeTelegramHtml, telegramEnteredText } from "@/lib/telegram/format";
+import { telegramEnteredText } from "@/lib/telegram/format";
 import { reconcileTelegramMembership } from "@/lib/telegram/raffle-access";
 import {
   getLegacyRaffleTasks,
@@ -126,8 +129,8 @@ async function publishFromTelegram(ctx: Context, rawId: string): Promise<void> {
   await ctx.reply(`Raffle #${raffleId} is queued for Telegram publication.`);
 }
 
-async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
-  if (!ctx.from || !ctx.callbackQuery?.message) return;
+/** The raffle behind a button, or null once the button has run out. */
+async function publicationForToken(tokenId: string) {
   const token = await prisma.integrationActionToken.findUnique({
     where: { id: tokenId },
     include: {
@@ -139,54 +142,94 @@ async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
       },
     },
   });
-  const publication = token?.publication;
-  const callbackChat = ctx.callbackQuery.message.chat;
-  const isPrivateCallback = callbackChat.type === "private";
+  return token?.action === "TELEGRAM_ENTER" &&
+    token.expiresAt > new Date() &&
+    token.publication?.community.status === "ACTIVE"
+    ? token.publication
+    : null;
+}
+
+type TelegramPublication = NonNullable<
+  Awaited<ReturnType<typeof publicationForToken>>
+>;
+
+async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
+  const chat = ctx.callbackQuery?.message?.chat;
+  if (!ctx.from || !chat) return;
+  const publication = await publicationForToken(tokenId);
   if (
-    !token ||
-    token.action !== "TELEGRAM_ENTER" ||
-    token.expiresAt <= new Date() ||
     !publication ||
-    publication.community.status !== "ACTIVE" ||
-    (!isPrivateCallback &&
-      String(callbackChat.id) !== publication.community.telegramChatId)
+    (chat.type !== "private" &&
+      String(chat.id) !== publication.community.telegramChatId)
   ) {
     await answer(ctx, "This raffle button is no longer active.");
     return;
   }
+  await tryToEnter(ctx, tokenId, publication);
+}
 
+/**
+ * Enter someone if nothing is missing, otherwise show them what is. `verified`
+ * names the step they just finished, so the last one takes them straight in.
+ */
+async function tryToEnter(
+  ctx: Context,
+  tokenId: string,
+  publication: TelegramPublication,
+  verified?: string,
+): Promise<void> {
+  if (!ctx.from) return;
+  const { raffle, community } = publication;
+  const inPrivate = ctx.callbackQuery?.message?.chat.type === "private";
   const identity = await ensureTelegramIdentity(ctx.from);
   const access = await evaluateTelegramRaffleAccess(
     ctx,
     ctx.from,
     identity.id,
-    publication.community,
-    publication.raffle,
+    community,
+    raffle,
   );
+  const screen = {
+    raffle,
+    communityName: community.communityName,
+    access,
+    tokenId,
+  };
+
   if (access.alreadyEntered) {
-    await answer(ctx, "You are already entered in this raffle.");
-    await showEnteredScreen(ctx, publication.raffle, null);
+    await answer(ctx, "You're already in this raffle.");
+    if (inPrivate) await showRaffleScreen(ctx, screen);
     return;
   }
+
   if (!access.canEnter || !access.ready) {
-    if (access.block === "requirements" && access.requirements) {
-      const delivered = await sendTelegramEntryRequirements(ctx, {
-        tokenId,
-        raffleId: publication.raffle.id,
-        raffleTitle: publication.raffle.title,
-        gates: access.requirements.gates,
-        discordOnly: access.requirements.discordOnly,
-        walletChains: publication.raffle.walletChains,
-      });
+    if (inPrivate) {
+      // A quiet note is enough: the screen below shows the same thing.
+      const done = verified ? `${verified.slice(0, 60)} verified. ` : "";
       await ctx.answerCallbackQuery({
-        text: delivered
-          ? "I sent the required raffle steps to your private chat."
-          : (access.message ?? "Complete the raffle requirements, then retry."),
-        show_alert: !delivered,
+        text: `${done}${whatIsLeft(access)}`.slice(0, 190),
       });
+      await showRaffleScreen(ctx, screen);
       return;
     }
-    await answer(ctx, access.message ?? "You cannot enter this raffle yet.");
+    // Only these two come with something to press, which a pop-up can't hold.
+    if (access.block !== "requirements" && access.block !== "not_linked") {
+      await answer(ctx, whatIsLeft(access));
+      return;
+    }
+    if (await sendRaffleScreenPrivately(ctx, screen)) {
+      await answer(
+        ctx,
+        `${whatIsLeft(access)} Open your chat with ${ctx.me.first_name} to finish.`,
+      );
+      return;
+    }
+    // The bot can't write first. This opens its chat on the same raffle.
+    await ctx
+      .answerCallbackQuery({
+        url: `https://t.me/${ctx.me.username}?start=raffle_${raffle.id}`,
+      })
+      .catch(() => answer(ctx, whatIsLeft(access)));
     return;
   }
 
@@ -200,7 +243,7 @@ async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
   });
   const entryCount = await recordWebEntry(
     access.ready.user,
-    publication.raffle,
+    raffle,
     access.ready.member,
     "Telegram",
   );
@@ -208,49 +251,25 @@ async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
     await awardKosPoints({
       identityId: identity.id,
       event: "RAFFLE_ENTERED",
-      reason: `Entered Mazli raffle #${publication.raffle.id}`,
+      reason: `Entered Mazli raffle #${raffle.id}`,
       source: "kos_raffle",
-      referenceId: String(publication.raffle.id),
+      referenceId: String(raffle.id),
     });
   }
   await answer(
     ctx,
     entryCount === null
-      ? "You are already entered in this raffle."
-      : `You're in. ${telegramEnteredText(publication.raffle, entryCount)}`,
+      ? "You're already in this raffle."
+      : `You're in. ${telegramEnteredText(raffle, entryCount)}`,
   );
-  await showEnteredScreen(ctx, publication.raffle, entryCount);
-}
-
-/**
- * An entry finished from the private chat replaces the checklist it was
- * pressed on, so a done checklist with a live Retry button isn't left behind.
- * Group presses only get the toast — the shared raffle card isn't theirs.
- */
-async function showEnteredScreen(
-  ctx: Context,
-  raffle: { id: number; title: string; hideEntries: boolean },
-  entryCount: number | null,
-): Promise<void> {
-  if (ctx.callbackQuery?.message?.chat.type !== "private") return;
-  await editOrReply(
-    ctx,
-    [
-      "<b>YOU'RE IN</b>",
-      "",
-      `<b>#${raffle.id} ${escapeTelegramHtml(raffle.title)}</b>`,
-      entryCount === null
-        ? "You are already entered in this raffle."
-        : telegramEnteredText(raffle, entryCount),
-    ].join("\n"),
-    {
-      parse_mode: "HTML",
-      reply_markup: new InlineKeyboard().text(
-        "Back to raffles",
-        "raffles:list",
-      ),
-    },
-  ).catch(() => undefined);
+  // The group's post belongs to everyone, so only the private screen changes.
+  if (inPrivate) {
+    await showRaffleScreen(ctx, {
+      ...screen,
+      raffle: { ...raffle, entryCount: entryCount ?? raffle.entryCount },
+      access: { ...access, canEnter: false, alreadyEntered: true },
+    }).catch(() => undefined);
+  }
 }
 
 async function attestTaskFromTelegram(
@@ -267,31 +286,13 @@ async function attestTaskFromTelegram(
     !Number.isSafeInteger(taskIndex) ||
     taskIndex < 0
   ) {
-    await answer(ctx, "Open this checklist in your private Mazli Bot chat.");
+    await answer(ctx, "Open this raffle in your private chat with the bot.");
     return;
   }
 
-  const token = await prisma.integrationActionToken.findUnique({
-    where: { id: tokenId },
-    include: {
-      publication: {
-        include: {
-          community: true,
-          raffle: { include: { eligibleRoles: true } },
-        },
-      },
-    },
-  });
-  const publication = token?.publication;
-  if (
-    !token ||
-    token.action !== "TELEGRAM_ENTER" ||
-    token.expiresAt <= new Date() ||
-    !publication ||
-    publication.community.status !== "ACTIVE" ||
-    publication.raffle.status !== "LIVE"
-  ) {
-    await answer(ctx, "This raffle checklist is no longer active.");
+  const publication = await publicationForToken(tokenId);
+  if (!publication || publication.raffle.status !== "LIVE") {
+    await answer(ctx, "This raffle is no longer open for entries.");
     return;
   }
 
@@ -340,7 +341,7 @@ async function attestTaskFromTelegram(
     return;
   }
 
-  const result = await attestLegacyRaffleTask({
+  await attestLegacyRaffleTask({
     guildId: publication.raffle.guildId,
     raffleId: publication.raffle.id,
     userId: account.userId,
@@ -348,12 +349,7 @@ async function attestTaskFromTelegram(
     task,
     method: "telegram_attest",
   });
-  await answer(
-    ctx,
-    result.created
-      ? `${task.label} marked complete. Tap Retry entry when all steps are done.`
-      : `${task.label} is already marked complete.`,
-  );
+  await tryToEnter(ctx, tokenId, publication, task.label);
 }
 
 export function buildTelegramBot(token: string): Bot {

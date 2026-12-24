@@ -50,8 +50,8 @@ export interface TelegramRaffleAccess {
   message: string | null;
   /** A link that helps clear the block, when one exists. */
   actionUrl: string | null;
-  /** Structured failed gates used to render a private recovery checklist. */
-  requirements: { gates: Gate[]; discordOnly: boolean } | null;
+  /** Every requirement checked, met or not. Empty when blocked before that. */
+  gates: Gate[];
   /** Everything `recordWebEntry` needs. Non-null only when `canEnter`. */
   ready: { user: User; accountId: string; member: RestMember } | null;
 }
@@ -142,7 +142,7 @@ export async function evaluateTelegramRaffleAccess(
     message: string,
     actionUrl: string | null = null,
     rest: TelegramRaffleCheck[] = [],
-    requirements: TelegramRaffleAccess["requirements"] = null,
+    gates: Gate[] = [],
   ): TelegramRaffleAccess => ({
     checks: [...checks, ...rest],
     alreadyEntered: false,
@@ -150,7 +150,7 @@ export async function evaluateTelegramRaffleAccess(
     block,
     message,
     actionUrl,
-    requirements,
+    gates,
     ready: null,
   });
 
@@ -201,7 +201,7 @@ export async function evaluateTelegramRaffleAccess(
       rejected ? "approval_rejected" : "approval_pending",
       rejected
         ? "Your Mazli community access request was not approved."
-        : "Your Mazli community access request is waiting for team approval.",
+        : "The team is still reviewing your access request.",
       null,
       [
         pending("profile", "Mazli profile linked"),
@@ -281,7 +281,7 @@ export async function evaluateTelegramRaffleAccess(
       block: null,
       message: null,
       actionUrl: null,
-      requirements: null,
+      gates: [],
       ready: null,
     };
   }
@@ -305,10 +305,7 @@ export async function evaluateTelegramRaffleAccess(
         "You do not meet this raffle's requirements yet.",
       report.gates.find((gate) => !gate.ok && gate.url)?.url ?? null,
       [],
-      {
-        gates: report.gates.filter((gate) => !gate.ok),
-        discordOnly: report.discordOnly === true,
-      },
+      report.gates,
     );
   }
 
@@ -342,25 +339,7 @@ export async function evaluateTelegramRaffleAccess(
     block: null,
     message: null,
     actionUrl: null,
-    requirements: null,
+    gates: report.gates,
     ready: { user: account.user, accountId: account.id, member: discordMember },
   };
-}
-
-const STATUS_MARK: Record<CheckStatus, string> = {
-  pass: "✅",
-  fail: "❌",
-  pending: "▫️",
-};
-
-/** Render the checklist for a Telegram raffle card. */
-export function renderAccessChecklist(
-  access: TelegramRaffleAccess,
-  escape: (value: string) => string,
-): string[] {
-  return access.checks.map((check) => {
-    const mark = STATUS_MARK[check.status];
-    const detail = check.detail ? ` — ${escape(check.detail)}` : "";
-    return `${mark} ${escape(check.label)}${detail}`;
-  });
 }

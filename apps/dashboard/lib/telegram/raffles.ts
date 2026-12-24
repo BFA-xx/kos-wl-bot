@@ -5,6 +5,7 @@ import {
   type NextFunction,
 } from "grammy";
 import type { Prisma } from "@prisma/client";
+import { telegramPlain } from "@kos/db";
 import { prisma } from "@/lib/db";
 import { editOrReply } from "@/lib/telegram/edit-or-reply";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -14,25 +15,25 @@ import {
   requireTelegramCommunityPermission,
   type TelegramCommunityAccess,
 } from "@/lib/telegram/access";
-import {
-  dashboardOrigin,
-  escapeTelegramHtml,
-  telegramCountdown,
-  telegramEntries,
-} from "@/lib/telegram/format";
+import { dashboardOrigin, telegramCountdown } from "@/lib/telegram/format";
 import { ensureTelegramIdentity } from "@/lib/telegram/identity";
 import { removeWebEntry } from "@/lib/raffle-entry";
 import { nudgeBot } from "@/lib/bot-nudge";
-import {
-  evaluateTelegramRaffleAccess,
-  renderAccessChecklist,
-} from "@/lib/telegram/raffle-access";
+import { evaluateTelegramRaffleAccess } from "@/lib/telegram/raffle-access";
+import { showRaffleScreen } from "@/lib/telegram/raffle-screen";
 
 function privateOnly(ctx: Context): boolean {
   return ctx.chat?.type === "private";
 }
 
 const PAGE_SIZE = 8;
+
+/** Many raffles are just called "GTD", so the project comes first. */
+function raffleName(raffle: { projectName: string; title: string }): string {
+  const project = raffle.projectName.trim();
+  const title = raffle.title.trim();
+  return title && title !== project ? `${project} · ${title}` : project;
+}
 
 const LIVE_PUBLICATION = {
   community: { status: "ACTIVE", featureFlags: { has: "RAFFLES" } },
@@ -78,57 +79,17 @@ export async function showTelegramRaffle(
     raffle,
   );
 
-  const keyboard = new InlineKeyboard();
-  const tokenLive =
-    publication.entryActionToken &&
-    publication.entryActionToken.expiresAt > new Date();
-
-  if (access.alreadyEntered) {
-    keyboard.text("Leave raffle", `raffle:leave:${raffle.id}`).row();
-  } else if (access.canEnter && tokenLive && publication.entryActionToken) {
-    keyboard.text("Enter raffle", `a:${publication.entryActionToken.id}`).row();
-  } else if (access.canEnter && !tokenLive) {
-    // Everything passes but the group's entry token has expired — the website
-    // is still a working way in, so say so rather than showing nothing.
-    keyboard
-      .url("Enter on the website", `${dashboardOrigin()}/r/${raffle.id}`)
-      .row();
-  } else if (access.actionUrl) {
-    keyboard
-      .url(
-        access.block === "not_linked" ? "Connect Mazli profile" : "Fix this",
-        access.actionUrl,
-      )
-      .row();
-  } else if (access.block === "approval_pending") {
-    keyboard.text("Check access status", "nav:status").row();
-  }
-
-  keyboard
-    .url("Open raffle", `${dashboardOrigin()}/r/${raffle.id}`)
-    .row()
-    .text("Back to raffles", "raffles:list");
-
-  const closes = raffle.status === "UPCOMING" ? raffle.startAt : raffle.endAt;
-  const text = [
-    `<b>${escapeTelegramHtml(raffle.title)}</b>`,
-    "",
-    `Raffle #${raffle.id} · ${escapeTelegramHtml(publication.community.communityName)}`,
-    `${raffle.status === "UPCOMING" ? "Opens" : "Ends"} ${escapeTelegramHtml(telegramCountdown(closes))}`,
-    `${raffle.spots} winner${raffle.spots === 1 ? "" : "s"}${raffle.hideEntries ? "" : ` · ${telegramEntries(raffle.entryCount)}`}`,
-    "",
-    access.alreadyEntered
-      ? "<b>You are entered.</b>"
-      : "<b>Your eligibility</b>",
-    ...renderAccessChecklist(access, escapeTelegramHtml),
-  ].join("\n");
-
-  const options = {
-    parse_mode: "HTML" as const,
-    reply_markup: keyboard,
-    link_preview_options: { is_disabled: true },
-  };
-  await editOrReply(ctx, text, options, edit);
+  const token = publication.entryActionToken;
+  await showRaffleScreen(
+    ctx,
+    {
+      raffle,
+      communityName: publication.community.communityName,
+      access,
+      tokenId: token && token.expiresAt > new Date() ? token.id : null,
+    },
+    edit,
+  );
 }
 
 async function leaveTelegramRaffle(
@@ -149,7 +110,7 @@ async function leaveTelegramRaffle(
   }
   if (raffle.status !== "LIVE") {
     await ctx.answerCallbackQuery({
-      text: "This raffle is closed — entries are locked.",
+      text: "This raffle is closed, so entries are locked.",
       show_alert: true,
     });
     return;
@@ -201,22 +162,25 @@ async function showRaffleList(
     skip: safePage * PAGE_SIZE,
     // One extra row tells us whether a next page exists without a count query.
     take: PAGE_SIZE + 1,
-    select: { id: true, title: true, status: true, endAt: true, startAt: true },
+    select: {
+      id: true,
+      projectName: true,
+      title: true,
+      status: true,
+      endAt: true,
+      startAt: true,
+    },
   });
   const visible = raffles.slice(0, PAGE_SIZE);
   const hasNext = raffles.length > PAGE_SIZE;
 
   const keyboard = new InlineKeyboard();
   for (const raffle of visible) {
-    const when = telegramCountdown(
-      raffle.status === "UPCOMING" ? raffle.startAt : raffle.endAt,
-    );
+    const upcoming = raffle.status === "UPCOMING";
+    const when = telegramCountdown(upcoming ? raffle.startAt : raffle.endAt);
     keyboard
       .text(
-        `${raffle.status === "LIVE" ? "LIVE" : "SOON"} #${raffle.id} ${raffle.title} · ${when}`.slice(
-          0,
-          60,
-        ),
+        `${raffleName(raffle).slice(0, 40)} · ${upcoming ? "opens" : "ends"} ${when}`,
         `raffle:view:${raffle.id}`,
       )
       .row();
@@ -229,13 +193,16 @@ async function showRaffleList(
   keyboard.text("Back", "nav:menu");
 
   const text = visible.length
-    ? safePage > 0
-      ? `Active Mazli raffles — page ${safePage + 1}`
-      : "Active Mazli raffles"
+    ? `<b>Open raffles${safePage > 0 ? `, page ${safePage + 1}` : ""}</b>\nPick one to see its steps and enter.`
     : safePage > 0
       ? "No more raffles on this page."
-      : "There are no active Telegram raffles right now.";
-  await editOrReply(ctx, text, { reply_markup: keyboard }, edit);
+      : "No raffles are open right now. New ones are posted in your group.";
+  await editOrReply(
+    ctx,
+    text,
+    { parse_mode: "HTML", reply_markup: keyboard },
+    edit,
+  );
 }
 
 async function showEntries(ctx: Context): Promise<void> {
@@ -262,6 +229,7 @@ async function showEntries(ctx: Context): Promise<void> {
       raffle: {
         select: {
           id: true,
+          projectName: true,
           title: true,
           status: true,
           holdResults: true,
@@ -300,7 +268,7 @@ async function showEntries(ctx: Context): Promise<void> {
   for (const entry of entries.slice(0, 5)) {
     keyboard
       .text(
-        `#${entry.raffle.id} ${entry.raffle.title}`.slice(0, 60),
+        raffleName(entry.raffle).slice(0, 60),
         `raffle:view:${entry.raffle.id}`,
       )
       .row();
@@ -309,19 +277,21 @@ async function showEntries(ctx: Context): Promise<void> {
 
   await ctx.reply(
     [
-      "<b>Your latest Mazli raffle entries</b>",
+      "<b>Your latest entries</b>",
       "",
       ...entries.map((entry) => {
         const outcome = won.has(entry.raffle.id)
-          ? "🏆 won"
+          ? "you won"
           : entry.raffle.status === "ENDED" &&
               entry.raffle.holdResults &&
               !entry.raffle.resultsPublishedAt
             ? "results under review"
             : entry.raffle.status === "ENDED"
               ? "not selected"
-              : entry.raffle.status.toLowerCase();
-        return `#${entry.raffle.id} ${escapeTelegramHtml(entry.raffle.title)} — ${outcome}`;
+              : entry.raffle.status === "LIVE"
+                ? "open"
+                : entry.raffle.status.toLowerCase();
+        return `${telegramPlain(raffleName(entry.raffle))}: ${outcome}`;
       }),
     ].join("\n"),
     {

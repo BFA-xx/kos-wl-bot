@@ -275,7 +275,7 @@ export function EntryStep({ draft, set, data, slug }: StepProps) {
         />
         <Switch
           label="Hide entry count"
-          hint="Members see the number of spots only"
+          hint="When off, members see it until entries close"
           checked={draft.hideEntries}
           onChange={(hideEntries) => set({ hideEntries })}
         />

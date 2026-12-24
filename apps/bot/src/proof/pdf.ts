@@ -10,7 +10,6 @@ export interface ProofReportData {
   drawnAt: Date | null;
   roleMatchMode: string;
   eligibleRoles: string[];
-  entryCount?: number;
   spots: number;
   winners: { position: number; username: string; userId: string }[];
   messageLink: string | null;
@@ -101,9 +100,6 @@ export function renderProofPdf(data: ProofReportData): Promise<Buffer> {
     const rows: [string, string][] = [
       ["Raffle ID", `#${data.raffleId}`],
       ["WL Spots", String(data.spots)],
-      ...(data.entryCount === undefined
-        ? []
-        : ([["Total Entries", String(data.entryCount)]] as [string, string][])),
       ["Total Winners", String(data.winners.length)],
       ["Start", data.startAt.toUTCString()],
       ["End", data.endAt.toUTCString()],

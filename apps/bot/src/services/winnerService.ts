@@ -376,7 +376,6 @@ async function announceWinners(
     projectName: raffle.projectName,
     title: raffle.title,
     spots: raffle.spots,
-    entryCount: raffle.hideEntries ? undefined : raffle.entryCount,
     endedAt: raffle.endedAt ?? new Date(),
     winners,
     drawSeedHash: raffle.drawSeedHash,

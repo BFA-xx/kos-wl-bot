@@ -7,7 +7,6 @@ export interface ProofEmbedData {
   projectName: string;
   startAt: Date;
   endAt: Date;
-  entryCount?: number;
   winnerCount: number;
   messageLink: string | null;
   drawSeedHash: string | null;
@@ -27,9 +26,6 @@ export function buildProofEmbed(data: ProofEmbedData): EmbedBuilder {
     .setTitle(`${data.projectName} · proof of the draw`.slice(0, 256))
     .addFields(
       { name: "Winners", value: `${data.winnerCount}`, inline: true },
-      ...(data.entryCount === undefined
-        ? []
-        : [{ name: "Entries", value: `${data.entryCount}`, inline: true }]),
       {
         name: "Ran for",
         value: humanDuration(data.startAt, data.endAt),

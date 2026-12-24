@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { raffleResultsVisible } from "@kos/db";
+import { publicEntryCount, raffleResultsVisible } from "@kos/db";
 import { prisma } from "@/lib/db";
 import { AccessError, requireUser } from "@/lib/access";
 import { memberCommunityGuildIds, memberRaffleWhere } from "@/lib/communities";
@@ -444,7 +444,7 @@ function memberRaffleRow(
     startAt: raffle.startAt,
     endAt: raffle.endAt,
     spots: raffle.spots,
-    entryCount: raffle.hideEntries ? null : raffle.entryCount,
+    entryCount: publicEntryCount(raffle),
     bannerUrl: raffle.bannerUrl,
     resultsPending: !raffleResultsVisible(raffle),
     drawn: raffle.drawnAt !== null,

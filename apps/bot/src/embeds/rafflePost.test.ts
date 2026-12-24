@@ -85,9 +85,11 @@ test("the ping leads the post, and typed text can't ping a server", () => {
 });
 
 test("hidden entries leave no trace on the post", () => {
-  assert.match(written().said, /\*\*Entries\*\* {2}40 · about 25% odds/);
+  const open = { endAt: new Date(Date.now() + 3_600_000) };
+  assert.match(written(open).said, /\*\*Entries\*\* {2}40 · about 25% odds/);
+  assert.doesNotMatch(written({ status: "ENDED" }).said, /Entries|odds/);
   assert.doesNotMatch(
-    written({ hideEntries: true }).said,
+    written({ ...open, hideEntries: true }).said,
     /entries|odds|hidden/i,
   );
 });

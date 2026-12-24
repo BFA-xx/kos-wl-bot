@@ -32,11 +32,11 @@ const written = (data: WinnerPostData) =>
   }));
 
 test("the results name the community, the project and each winner once", () => {
-  const [post, ...more] = written({ ...base, entryCount: 19 });
+  const [post, ...more] = written(base);
   assert.equal(more.length, 0);
   assert.match(post!.json, /KOS/);
   assert.match(post!.json, /NUTSY winners/);
-  assert.match(post!.json, /19 entries/);
+  assert.doesNotMatch(post!.json, /entries/);
   assert.equal(post!.json.split("<@123456789>").length, 2);
   assert.deepEqual(post!.notify, ["123456789"]);
   assert.match(post!.json, /https:\/\/mazli\.xyz\/r\/kos-x-nutsy-60/);

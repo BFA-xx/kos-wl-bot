@@ -16,7 +16,6 @@ export interface WinnerPostData {
   projectName: string;
   title: string;
   spots: number;
-  entryCount?: number;
   endedAt: Date;
   winners: { userId: string }[];
   drawSeedHash: string | null;
@@ -74,9 +73,6 @@ function addHeading(card: ContainerBuilder, data: WinnerPostData) {
     data.spots === data.winners.length
       ? null
       : `${data.spots} spot${data.spots === 1 ? "" : "s"}`,
-    data.entryCount === undefined
-      ? null
-      : `${data.entryCount} ${data.entryCount === 1 ? "entry" : "entries"}`,
     `Closed ${discordShort(data.endedAt)}`,
   ].filter(Boolean);
   const heading = text(

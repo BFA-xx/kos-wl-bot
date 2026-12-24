@@ -8,7 +8,12 @@ import {
   SectionBuilder,
 } from "discord.js";
 import { createHash } from "node:crypto";
-import { RaffleStatus, RoleMatchMode, raffleStepUrl } from "@kos/db";
+import {
+  RaffleStatus,
+  RoleMatchMode,
+  publicEntryCount,
+  raffleStepUrl,
+} from "@kos/db";
 import { KOS, statusColor } from "../theme.js";
 import { buildId, Actions } from "../utils/ids.js";
 import { discordRelative, discordShort } from "../utils/time.js";
@@ -150,16 +155,11 @@ function factsOf(raffle: RafflePostData): string[] {
   const lines = [`**Spots**  ${raffle.spots}`];
 
   // Entries change when someone enters or leaves, never on a timer.
-  if (
-    !raffle.hideEntries &&
-    (status === RaffleStatus.LIVE || status === RaffleStatus.ENDED)
-  ) {
-    const odds = Math.min(
-      100,
-      Math.round((raffle.spots / raffle.entryCount) * 100),
-    );
+  const entries = publicEntryCount(raffle);
+  if (entries !== null) {
+    const odds = Math.min(100, Math.round((raffle.spots / entries) * 100));
     lines.push(
-      `**Entries**  ${raffle.entryCount}${raffle.entryCount > 0 ? ` · about ${odds}% odds` : ""}`,
+      `**Entries**  ${entries}${entries > 0 ? ` · about ${odds}% odds` : ""}`,
     );
   }
 

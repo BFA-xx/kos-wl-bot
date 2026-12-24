@@ -289,11 +289,16 @@ Rerolls and publication requests take turns under the raffle row lock.
 leaves the team, so it must never carry:
 
 - drafts, raids or campaigns (`shareableItems`);
-- the entry count of a raffle with `hideEntries`;
+- the entry count of a raffle that is closed or has `hideEntries`;
 - the names of people who entered or hosted;
 - "today" or "last 7 days". It is seen later, so it carries dates.
 
 ### Entry
+
+`publicEntryCount()` in `packages/db` decides whether members see how many
+entered: only while entries are open, and never with `hideEntries`. Every member
+surface asks it. Results posts and proof files carry no count at all, and the
+team reads `entryCount` on its own pages.
 
 Discord and web entry write the same `Participant` table and maintain
 `Raffle.entryCount` transactionally. Both insert with conflict skipping; only
@@ -658,7 +663,8 @@ link for current dashboard and raffle authorization.
 
 The Telegram runtime is modular under `apps/dashboard/lib/telegram`: identity,
 navigation, community, formatting, logging, and rate limiting are separated
-from raffle callbacks. Production uses the webhook; a guarded local polling
+from raffle callbacks. `raffle-screen.ts` is the one private view of a raffle;
+every way in redraws it. Production uses the webhook; a guarded local polling
 runner uses the same grammY handlers. Update receipts prevent replay and a
 database-backed per-user window applies across serverless instances.
 
