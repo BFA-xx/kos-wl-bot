@@ -1,6 +1,6 @@
 import { EmbedBuilder } from "discord.js";
 import { KOS } from "../theme.js";
-import { humanDuration, discordFull } from "../utils/time.js";
+import { humanDuration, discordShort } from "../utils/time.js";
 
 export interface ProofEmbedData {
   id: number;
@@ -11,52 +11,44 @@ export interface ProofEmbedData {
   winnerCount: number;
   messageLink: string | null;
   drawSeedHash: string | null;
+  /** The raffle in the team's workspace. */
+  workspaceUrl?: string | null;
 }
 
-/** "✅ WL Raffle Completed" proof delivery embed. */
+/** What the team gets after a draw, with the report, list and card attached. */
 export function buildProofEmbed(data: ProofEmbedData): EmbedBuilder {
+  const links = [
+    data.messageLink ? `[Results post](${data.messageLink})` : null,
+    data.workspaceUrl ? `[Open in Mazli](${data.workspaceUrl})` : null,
+  ].filter(Boolean);
+
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setAuthor({ name: data.projectName })
-    .setTitle(`${KOS.emoji.check} WL Raffle Completed`)
+    .setTitle(`${data.projectName} · proof of the draw`.slice(0, 256))
     .addFields(
-      { name: "Raffle ID", value: `#${data.id}`, inline: true },
+      { name: "Winners", value: `${data.winnerCount}`, inline: true },
+      ...(data.entryCount === undefined
+        ? []
+        : [{ name: "Entries", value: `${data.entryCount}`, inline: true }]),
       {
-        name: "Duration",
+        name: "Ran for",
         value: humanDuration(data.startAt, data.endAt),
         inline: true,
       },
-      { name: "Winners", value: `${data.winnerCount}`, inline: true },
-      { name: "Start", value: discordFull(data.startAt), inline: true },
-      { name: "End", value: discordFull(data.endAt), inline: true },
+      { name: "Opened", value: discordShort(data.startAt), inline: true },
+      { name: "Closed", value: discordShort(data.endAt), inline: true },
     )
     .setFooter({
-      text: `${KOS.footer} · Verifiable Proof`,
+      text: `Raffle #${data.id} · ${KOS.footer}`,
       iconURL: KOS.footerIcon,
-    })
-    .setTimestamp(new Date());
+    });
 
-  if (data.entryCount !== undefined) {
-    embed.spliceFields(2, 0, {
-      name: "Entries",
-      value: `${data.entryCount}`,
-      inline: true,
+  if (links.length > 0) embed.setDescription(links.join(" · "));
+  if (data.drawSeedHash) {
+    embed.addFields({
+      name: "Draw commitment",
+      value: `\`${data.drawSeedHash}\``,
     });
   }
-
-  const extra: string[] = [];
-  if (data.messageLink)
-    extra.push(`[Announcement message](${data.messageLink})`);
-  if (data.drawSeedHash)
-    extra.push(`Draw commitment: \`${data.drawSeedHash.slice(0, 32)}…\``);
-  if (extra.length) {
-    embed.setDescription(extra.join("\n"));
-  }
-
-  embed.addFields({
-    name: "Attachments",
-    value: "• PDF Report\n• Winner CSV\n• Winner Card (PNG)",
-  });
-
   return embed;
 }

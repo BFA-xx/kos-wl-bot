@@ -135,7 +135,7 @@ async function editEnterOutcome(
       void refreshRaffleMessage(interaction.client, raffleId).catch((err) =>
         logger.warn({ err, raffleId }, "refresh after entry failed"),
       );
-      let msg = `${prefix}${KOS.emoji.check} **Raffle entered** for ${raffleLabel}. You're in — good luck!`;
+      let msg = `${prefix}${KOS.emoji.check} You're in ${raffleLabel}. Good luck!`;
       if (result.missingWalletChains.length > 0) {
         const chains = result.missingWalletChains.map(chainLabel).join(", ");
         msg +=
@@ -152,7 +152,7 @@ async function editEnterOutcome(
         logger.warn({ err, raffleId }, "refresh after duplicate entry failed"),
       );
       return interaction.editReply({
-        content: `${prefix}${KOS.emoji.check} **Raffle entered** — you're already in ${raffleLabel}.`,
+        content: `${prefix}${KOS.emoji.check} You're already in ${raffleLabel}.`,
         components: buildEnteredStatusComponents(raffleId),
       });
     case "ineligible":
@@ -165,7 +165,7 @@ async function editEnterOutcome(
       const chains = result.chains.map(chainLabel).join(" / ");
       return interaction.editReply(
         `${prefix}${KOS.emoji.cross} ${raffleLabel} requires a wallet to enter. Add your **${chains}** ` +
-          `wallet with **/wallet register**, then click **Enter Giveaway** again.`,
+          `wallet with **/wallet register**, then press **Enter raffle** again.`,
       );
     }
     case "tasks_incomplete": {
@@ -211,7 +211,7 @@ function buildEnteredStatusComponents(
       new ButtonBuilder()
         .setCustomId(buildId(Actions.EnterRaffle, raffleId, "entered"))
         .setStyle(ButtonStyle.Success)
-        .setLabel("Raffle entered ✓")
+        .setLabel("Entered")
         .setDisabled(true),
     ),
   ];

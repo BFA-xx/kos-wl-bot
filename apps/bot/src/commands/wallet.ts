@@ -138,7 +138,7 @@ async function handleView(interaction: ChatInputCommandInteraction) {
   const profiles = await getWalletProfiles(interaction.user.id);
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setTitle(`${KOS.emoji.diamond} Your Wallets`)
+    .setTitle("Your wallets")
     .setDescription(
       profiles.length === 0
         ? "You haven't saved any wallets yet. Use `/wallet set` or the registration panel."
@@ -165,7 +165,7 @@ async function handlePanel(interaction: ChatInputCommandInteraction) {
   }
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.white)
-    .setTitle(`${KOS.emoji.diamond} Wallet Registration`)
+    .setTitle("Add your wallet")
     .setDescription(
       [
         "Register your wallet addresses once and they're saved for every raffle.",
@@ -173,7 +173,7 @@ async function handlePanel(interaction: ChatInputCommandInteraction) {
         `One 0x address covers all **${EVM_CHAINS.length} EVM networks** (${EVM_CHAINS.map(chainLabel).join(", ")}).`,
         `Also supported: **${ALL_CHAINS.filter((c) => !EVM_CHAINS.includes(c)).map(chainLabel).join(", ")}**.`,
         "",
-        "Click below to add or update your wallets. You can change them any time.",
+        "You can change them any time.",
       ].join("\n"),
     )
     .setFooter({ text: KOS.footer });
@@ -181,7 +181,7 @@ async function handlePanel(interaction: ChatInputCommandInteraction) {
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(buildId(Actions.OpenWalletProfile))
-      .setLabel("Register / Update Wallet")
+      .setLabel("Add or change wallet")
       .setStyle(ButtonStyle.Secondary),
   );
 

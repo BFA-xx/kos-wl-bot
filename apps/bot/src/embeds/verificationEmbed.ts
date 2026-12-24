@@ -44,9 +44,9 @@ export function buildVerificationRulesMessage(input: {
 }): BaseMessageOptions {
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setTitle(`${KOS.emoji.diamond} Server Rules`)
+    .setTitle("Server rules")
     .setDescription(
-      "Please read our server rules before continuing.\n\nOnly click **I Agree** after you have reviewed them.",
+      "Please read our server rules before continuing.\n\nOnly click **I agree** after you have reviewed them.",
     )
     .setFooter({ text: KOS.footer });
   const row = new ActionRowBuilder<ButtonBuilder>();
@@ -54,7 +54,7 @@ export function buildVerificationRulesMessage(input: {
     row.addComponents(
       new ButtonBuilder()
         .setStyle(ButtonStyle.Link)
-        .setLabel("View Rules")
+        .setLabel("View rules")
         .setURL(
           `https://discord.com/channels/${input.guildId}/${input.settings.rulesChannelId}`,
         ),
@@ -64,7 +64,7 @@ export function buildVerificationRulesMessage(input: {
     new ButtonBuilder()
       .setCustomId(buildId(Actions.VerificationAgreeRules, input.attemptId))
       .setStyle(ButtonStyle.Success)
-      .setLabel("I Agree"),
+      .setLabel("I agree"),
   );
   return { embeds: [embed], components: [row] };
 }
@@ -79,8 +79,8 @@ export function buildVerificationOutcomeMessage(input: {
         .setColor(input.success ? KOS.colors.success : KOS.colors.danger)
         .setTitle(
           input.success
-            ? `${KOS.emoji.check} Verification Complete`
-            : `${KOS.emoji.cross} Verification Unsuccessful`,
+            ? `${KOS.emoji.check} You're verified`
+            : `${KOS.emoji.cross} Not verified`,
         )
         .setDescription(input.message.slice(0, 4096))
         .setFooter({ text: KOS.footer }),

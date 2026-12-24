@@ -149,7 +149,7 @@ async function listCampaigns(
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} ${organizationName} campaigns`)
+        .setTitle(`${organizationName} campaigns`)
         .setDescription(description)
         .setFooter({
           text: "Use /campaigns join to start a journey · Powered by Mazli",

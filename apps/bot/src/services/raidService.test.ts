@@ -32,13 +32,16 @@ test("raid embed includes task, timing, reward, and submission guidance", () => 
     validParticipantCount: 7,
   }).toJSON();
 
-  assert.equal(json.title, "⚡ Launch push");
+  assert.equal(json.title, "Launch push");
   assert.equal(json.description, "Leave a thoughtful comment.");
   assert.deepEqual(
     json.fields?.map((field) => field.name),
-    ["Raid post", "Ends", "Reward role", "Participants", "Submit participation"],
+    ["Raid post", "Ends", "Reward", "Participants", "How to take part"],
   );
-  assert.match(json.fields?.[0]?.value ?? "", /https:\/\/x\.com\/kos\/status\/100/u);
+  assert.match(
+    json.fields?.[0]?.value ?? "",
+    /https:\/\/x\.com\/kos\/status\/100/u,
+  );
   assert.equal(json.fields?.[2]?.value, "<@&123456789012345678>");
   assert.equal(json.fields?.[3]?.value, "7 / 50");
 });

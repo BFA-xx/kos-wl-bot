@@ -145,22 +145,18 @@ export async function generateAndDeliverProof(
         winnerCount: winnerRows.length,
         messageLink,
         drawSeedHash: raffle.drawSeedHash,
+        workspaceUrl: config.DASHBOARD_URL
+          ? `${config.DASHBOARD_URL}/raffles/${raffle.id}`
+          : null,
       });
-      if (config.DASHBOARD_URL) {
-        embed.addFields({
-          name: "Dashboard",
-          value: `[Open raffle #${raffle.id}](${config.DASHBOARD_URL}/raffles/${raffle.id})`,
-        });
-      }
-
       const files = [
-        new AttachmentBuilder(card, { name: `kos-winners-${raffleId}.png` }),
-        new AttachmentBuilder(pdf, { name: `kos-proof-${raffleId}.pdf` }),
+        new AttachmentBuilder(card, { name: `mazli-winners-${raffleId}.png` }),
+        new AttachmentBuilder(pdf, { name: `mazli-proof-${raffleId}.pdf` }),
         new AttachmentBuilder(Buffer.from(csv, "utf8"), {
-          name: `kos-winners-${raffleId}.csv`,
+          name: `mazli-winners-${raffleId}.csv`,
         }),
       ];
-      embed.setImage(`attachment://kos-winners-${raffleId}.png`);
+      embed.setImage(`attachment://mazli-winners-${raffleId}.png`);
 
       await channel
         .send({ embeds: [embed], files })

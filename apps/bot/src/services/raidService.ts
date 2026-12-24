@@ -18,6 +18,7 @@ import {
   type Prisma,
 } from "@kos/db";
 import { KOS } from "../theme.js";
+import { discordRelative, discordShort } from "../utils/time.js";
 import { logger } from "../logger.js";
 import { editOwnPost } from "../utils/ownPost.js";
 
@@ -235,26 +236,24 @@ export function buildRaidEmbed(raid: RaidForEmbed): EmbedBuilder {
           ? KOS.colors.ended
           : KOS.colors.upcoming,
     )
-    .setTitle(`⚡ ${raid.title}`)
+    .setTitle(raid.title.slice(0, 256))
     .setDescription(raid.instructions.slice(0, 4_000))
     .addFields(
       { name: "Raid post", value: links || "No post configured." },
       {
         name: raid.status === RaidStatus.ENDED ? "Ended" : "Ends",
-        value: `<t:${Math.floor(raid.endAt.getTime() / 1000)}:F> · <t:${Math.floor(
-          raid.endAt.getTime() / 1000,
-        )}:R>`,
+        value: `${discordRelative(raid.endAt)}\n${discordShort(raid.endAt)}`,
         inline: true,
       },
-      { name: "Reward role", value: role, inline: true },
+      { name: "Reward", value: role, inline: true },
       {
         name: "Participants",
         value: raid.participantLimit
           ? `${raid.validParticipantCount} / ${raid.participantLimit}`
-          : `${raid.validParticipantCount} valid`,
+          : `${raid.validParticipantCount}`,
         inline: true,
       },
-      { name: "Submit participation", value: submissionRule },
+      { name: "How to take part", value: submissionRule },
     )
     .setFooter({ text: KOS.footer, iconURL: KOS.footerIcon })
     .setTimestamp();
@@ -559,20 +558,24 @@ async function upsertStaffSummary(
     return;
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.success)
-    .setTitle(`Raid summary · ${raid.title}`)
+    .setTitle(`${raid.title} · raid results`.slice(0, 256))
     .addFields(
-      { name: "Total participants", value: String(counts.total), inline: true },
-      { name: "Valid participants", value: String(counts.valid), inline: true },
+      { name: "Took part", value: String(counts.total), inline: true },
+      { name: "Accepted", value: String(counts.valid), inline: true },
       {
-        name: "Invalid submissions",
+        name: "Turned down",
         value: String(counts.invalid),
         inline: true,
       },
-      { name: "Pending review", value: String(counts.pending), inline: true },
-      { name: "Duplicates", value: String(counts.duplicate), inline: true },
-      { name: "Roles assigned", value: String(counts.assigned), inline: true },
       {
-        name: "Assignment failures",
+        name: "Waiting for review",
+        value: String(counts.pending),
+        inline: true,
+      },
+      { name: "Duplicates", value: String(counts.duplicate), inline: true },
+      { name: "Roles given", value: String(counts.assigned), inline: true },
+      {
+        name: "Roles that failed",
         value: String(counts.failed),
         inline: true,
       },

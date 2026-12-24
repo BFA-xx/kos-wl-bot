@@ -15,15 +15,13 @@ import {
   verifiableWeightedSample,
   generateDrawSeed,
 } from "../utils/random.js";
-import {
-  buildWinnerEmbed,
-  buildWinnerMentions,
-} from "../embeds/winnerEmbed.js";
+import { buildWinnerPosts } from "../embeds/winnerPost.js";
 import {
   getRaffle,
   fetchTextChannel,
   refreshRaffleMessage,
 } from "./raffleService.js";
+import { asCard } from "../embeds/card.js";
 import { dmWinnersForWallets } from "./walletService.js";
 import { isBlacklisted } from "./blacklistService.js";
 import { audit } from "./auditService.js";
@@ -368,13 +366,13 @@ async function announceWinners(
 
   const connection = await prisma.guildConnection.findUnique({
     where: { guildId: raffle.guildId },
-    select: { organization: { select: { name: true } } },
+    select: { organization: { select: { name: true, slug: true } } },
   });
-  const communityName = connection?.organization.name ?? channel.guild.name;
+  const community = connection?.organization;
 
-  const embed = buildWinnerEmbed({
+  const posts = buildWinnerPosts({
     id: raffle.id,
-    communityName,
+    communityName: community?.name ?? channel.guild.name,
     projectName: raffle.projectName,
     title: raffle.title,
     spots: raffle.spots,
@@ -382,22 +380,27 @@ async function announceWinners(
     endedAt: raffle.endedAt ?? new Date(),
     winners,
     drawSeedHash: raffle.drawSeedHash,
+    bannerUrl: raffle.bannerUrl,
+    pageUrl: community
+      ? new URL(
+          publicRafflePath(raffle.id, community.slug, raffle.projectName),
+          config.PUBLIC_RAFFLE_ORIGIN,
+        ).toString()
+      : null,
   });
 
-  const message = await channel
-    .send({
-      content: buildWinnerMentions(winners) || undefined,
-      embeds: [embed],
-      allowedMentions: { users: winners.map((w) => w.userId) },
-    })
-    .catch((err) => {
-      logger.warn({ err, raffleId }, "winner announcement failed");
-      return null;
-    });
-
-  return message
-    ? `https://discord.com/channels/${raffle.guildId}/${channel.id}/${message.id}`
-    : null;
+  let first: string | null = null;
+  for (const { components, notify } of posts) {
+    const message = await channel
+      .send({ ...asCard(components), allowedMentions: { users: notify } })
+      .catch((err) => {
+        logger.warn({ err, raffleId }, "winner announcement failed");
+        return null;
+      });
+    if (!message) break;
+    first ??= `https://discord.com/channels/${raffle.guildId}/${channel.id}/${message.id}`;
+  }
+  return first;
 }
 
 interface RerollResult {

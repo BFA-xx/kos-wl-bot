@@ -102,7 +102,7 @@ const schema = z.object({
   BOT_API_TOKEN: optionalString(z.string().min(32)),
 
   /** Stable public raffle origin. Must not be a temporary deployment URL. */
-  PUBLIC_RAFFLE_ORIGIN: z.string().url().default("https://raffle.koslabs.app"),
+  PUBLIC_RAFFLE_ORIGIN: z.string().url().default("https://mazli.xyz"),
 
   /** Telegram is feature-disabled when no token is configured. */
   TELEGRAM_BOT_TOKEN: optionalString(z.string().min(20)),

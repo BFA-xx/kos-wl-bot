@@ -123,13 +123,13 @@ export async function dmWinnersForWallets(
       const user = await client.users.fetch(w.userId);
       const embed = new EmbedBuilder()
         .setColor(KOS.colors.white)
-        .setTitle(`${KOS.emoji.trophy} You won a WL spot!`)
+        .setTitle(`You won a spot in ${raffle.projectName}`.slice(0, 256))
         .setDescription(
           [
-            `**${raffle.projectName}** — ${raffle.title}`,
+            `**${raffle.title}**`,
             "",
-            `Submit your wallet to claim your whitelist spot.`,
-            `Accepted: **${chainText}**`,
+            "Add your wallet to claim it.",
+            `Accepted: ${chainText}`,
           ].join("\n"),
         )
         .setFooter({ text: `${KOS.footer} · Raffle #${raffle.id}` });
@@ -137,7 +137,7 @@ export async function dmWinnersForWallets(
       const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId(buildId(Actions.OpenWalletForm, raffle.id))
-          .setLabel("Submit Wallet")
+          .setLabel("Add wallet")
           .setStyle(ButtonStyle.Secondary),
       );
 
@@ -328,7 +328,7 @@ export async function upsertWalletProfile(params: {
 }
 
 /**
- * Save one `0x` address to every EVM chain at once. With `onlyMissing`, chains
+ * Save one `0x` address to every EVM chain at once. With "onlyMissing", chains
  * that already hold an address keep it — used when the modal comes back with
  * the pre-filled EVM value untouched, so a per-network override survives while
  * newly added networks still get filled in.

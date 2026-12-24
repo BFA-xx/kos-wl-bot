@@ -122,129 +122,131 @@ function FakeButton({
 /** The same parts, in the same order, as the bot's raffle post. */
 function DiscordPreview({ draft, hostName }: PreviewProps) {
   const live = !draft.scheduled;
-  const tasks = draft.tasks
+  const steps = draft.tasks
     .filter((task) => task.label.trim())
+    .slice(0, 6)
     .map((task) => ({
-      ...task,
+      label: task.label.trim(),
       url: raffleStepUrl(task.label, task.url) ?? "",
     }));
-  const links = tasks.filter((task) => task.url.trim()).slice(0, 5);
-  const button = "min-h-9 rounded-[8px] text-sm font-medium text-[#fff]";
+  const button =
+    "min-h-9 shrink-0 rounded-[8px] px-4 text-sm font-medium text-[#fff]";
+  const name = nameOf(draft);
+  const roles = draft.roles.map((role) => `@${role.roleName}`).join(" ");
   return (
-    <div className="rounded-xl bg-[#313338] p-4 text-[15px] leading-snug text-[#dbdee1]">
-      {draft.startPing !== "none" ? (
-        <p className="mb-2">
+    <div className="rounded-xl bg-[#1a1a1e] p-4 text-[15px] leading-snug text-[#dbdee1]">
+      {live && draft.startPing !== "none" ? (
+        <p className="mb-2 break-words">
+          <strong className="text-[#fff]">
+            {name} · {titleOf(draft)}
+          </strong>{" "}
+          raffle is open{" "}
           <span className="rounded bg-[#3f4377] px-1 font-medium text-[#e3e6ff]">
             @{draft.startPing}
           </span>
         </p>
       ) : null}
-      <div className="rounded border-l-4 border-[#e5e5e5] bg-[#2b2d31] p-4">
-        <p className="text-sm font-semibold text-[#fff]">
-          Hosted by {hostName}
-        </p>
-        <p className="mt-2 break-words text-2xl font-bold uppercase leading-tight text-[#fff]">
-          {nameOf(draft)}
-        </p>
-        <p className="text-xs text-[#b5bac1]">{titleOf(draft)}</p>
-        {draft.externalUrl.trim() ? (
-          <p className="text-xs text-[#5cb8ff]">Visit project ↗</p>
-        ) : null}
-        {draft.description.trim() ? (
-          <p className="mt-3 line-clamp-6 whitespace-pre-line break-words">
-            {draft.description.trim()}
-          </p>
-        ) : null}
-        <p className="mt-3">
-          <strong className="text-[#fff]">Status</strong> —{" "}
-          {live ? "🟢 LIVE" : "⚪ UPCOMING"}
-          <br />⏱{" "}
-          {live
-            ? `Ends ${when(draft.endAt, "at a time you set")}`
-            : `Opens ${when(draft.startAt, "at a time you set")}`}
-        </p>
-        <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
-          <Part label="◆ WL Spots" value={String(draft.spots || 0)} />
-          {live && !draft.hideEntries ? (
-            <>
-              <Part label="Entries" value="0" />
-              <Part label="Odds" value="—" />
-            </>
-          ) : null}
-          <Part
-            wide
-            label={`Eligible Roles${
-              draft.roles.length > 1
-                ? draft.roleMatchMode === "ALL"
-                  ? " · must hold all"
-                  : " · any qualifies"
-                : ""
-            }`}
-            value={
-              draft.roles.length
-                ? draft.roles.map((role) => `▸ @${role.roleName}`).join("\n")
-                : "Everyone"
-            }
-          />
-          {tasks.length > 0 ? (
-            <Part
-              wide
-              label="✅ Tasks to qualify"
-              value={[
-                ...tasks
-                  .filter((task) => !task.url.trim())
-                  .map((task) => `• ${task.label.trim()}`),
-                ...(links.length ? ["• Use the buttons below"] : []),
-              ].join("\n")}
-            />
-          ) : null}
-        </dl>
+      <div
+        className={`space-y-3 rounded-[8px] border-l-4 bg-[#242429] p-4 ${
+          live ? "border-[#f7d84a]" : "border-[#8a8a8a]"
+        }`}
+      >
         {draft.bannerUrl ? (
           <RaffleArt
             src={draft.bannerUrl}
-            name={nameOf(draft)}
-            className="mt-4 h-40 w-full rounded"
+            name={name}
+            className="h-40 w-full rounded-[8px]"
           />
         ) : null}
-        <p className="mt-3 text-xs text-[#b5bac1]">Powered by Mazli</p>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <FakeButton
-          className={`${button} ${live ? "bg-[#1f7a43]" : "bg-[#4e5058]"}`}
-        >
-          {live ? "Enter Giveaway" : "Not Started Yet"}
-        </FakeButton>
-        <FakeButton className={`${button} bg-[#4e5058]`}>Leave</FakeButton>
-      </div>
-      {links.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-2">
-          {links.map((task, index) => (
-            <FakeButton
-              key={index}
-              className={`${button} max-w-full bg-[#4e5058]`}
-            >
-              {task.label.trim()} ↗
-            </FakeButton>
-          ))}
+        <div>
+          <p className="break-words text-2xl font-bold leading-tight text-[#fff]">
+            {name}
+          </p>
+          <p className="mt-1 break-words text-[13px] text-[#b5bac1]">
+            {titleOf(draft)} · Hosted by {hostName}
+            {draft.externalUrl.trim() ? (
+              <>
+                {" "}
+                · <span className="text-[#7bb0f5]">Visit project</span>
+              </>
+            ) : null}
+          </p>
         </div>
-      ) : null}
+        {draft.description.trim() ? (
+          <p className="line-clamp-6 whitespace-pre-line break-words">
+            {draft.description.trim()}
+          </p>
+        ) : null}
+        <dl className="space-y-1 border-t border-[#3a3a40] pt-3">
+          <Fact label="Spots" value={String(draft.spots || 0)} />
+          {live && !draft.hideEntries ? (
+            <Fact label="Entries" value="0" />
+          ) : null}
+          {live ? null : (
+            <Fact
+              label="Opens"
+              value={when(draft.startAt, "at a time you set")}
+            />
+          )}
+          <Fact label="Ends" value={when(draft.endAt, "at a time you set")} />
+          <Fact
+            label="Open to"
+            value={
+              draft.roles.length === 0
+                ? "Everyone"
+                : draft.roles.length === 1
+                  ? roles
+                  : `Members with ${draft.roleMatchMode === "ALL" ? "all" : "any"} of ${roles}`
+            }
+          />
+        </dl>
+        {steps.length > 0 ? (
+          <div className="space-y-2 border-t border-[#3a3a40] pt-3">
+            <p className="font-semibold text-[#fff]">How to enter</p>
+            {live ? (
+              <p className="!mt-0 text-[13px] text-[#b5bac1]">
+                Open each step, do it, then press Verify.
+              </p>
+            ) : null}
+            {steps.map((step, index) => (
+              <div key={index} className="flex items-center gap-3">
+                <span
+                  className={`min-w-0 flex-1 break-words font-semibold ${
+                    step.url ? "text-[#7bb0f5]" : "text-[#fff]"
+                  }`}
+                >
+                  {step.label}
+                </span>
+                {live ? (
+                  <FakeButton className={`${button} bg-[#3a3a41]`}>
+                    Verify
+                  </FakeButton>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+        <div className="flex flex-wrap gap-2 border-t border-[#3a3a40] pt-3">
+          <FakeButton
+            className={`${button} ${live ? "bg-[#1f7a43]" : "bg-[#3a3a41]"}`}
+          >
+            {live ? "Enter raffle" : "Not open yet"}
+          </FakeButton>
+          {live ? (
+            <FakeButton className={`${button} bg-[#3a3a41]`}>Leave</FakeButton>
+          ) : null}
+        </div>
+        <p className="text-[13px] text-[#b5bac1]">Powered by Mazli</p>
+      </div>
     </div>
   );
 }
 
-function Part({
-  label,
-  value,
-  wide = false,
-}: {
-  label: string;
-  value: string;
-  wide?: boolean;
-}) {
+function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className={wide ? "col-span-3" : ""}>
-      <dt className="font-semibold text-[#fff]">{label}</dt>
-      <dd className="whitespace-pre-line break-words">{value}</dd>
+    <div className="break-words">
+      <dt className="inline font-semibold text-[#fff]">{label}</dt>{" "}
+      <dd className="inline">{value}</dd>
     </div>
   );
 }

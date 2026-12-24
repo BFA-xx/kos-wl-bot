@@ -611,7 +611,7 @@ export async function notifyPointsChannel({
       content: `<@${userId}> ${delta > 0 ? "earned" : "spent"} **${sign}${delta} points** — ${reason}.`,
       embeds: [
         {
-          title: `${KOS.emoji.diamond} ${org.name} points update`,
+          title: `${org.name} points update`,
           description: `**${display}** ${delta > 0 ? "earned" : "spent"} **${sign}${delta} points**.`,
           color: delta > 0 ? 0x10b981 : 0x8b5cf6,
           fields: [{ name: "Reason", value: reason.slice(0, 1024) }],

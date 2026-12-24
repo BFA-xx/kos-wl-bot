@@ -110,7 +110,7 @@ export function buildFillEmbed(
   return new EmbedBuilder()
     .setColor(KOS.colors.white)
     .setTitle(
-      `${KOS.emoji.diamond} Fill Team Wallets — ${preview.raffle.projectName} ${preview.raffle.title}`.slice(
+      `Fill Team Wallets — ${preview.raffle.projectName} ${preview.raffle.title}`.slice(
         0,
         256,
       ),

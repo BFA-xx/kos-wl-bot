@@ -613,12 +613,12 @@ async function handleList(interaction: ChatInputCommandInteraction) {
   }
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setTitle(`${KOS.emoji.diamond} Raffles`)
+    .setTitle("Raffles")
     .setDescription(
       raffles
         .map(
           (r) =>
-            `**#${r.id}** · ${statusBadge(r.status)} · ${r.title} — ${r.entryCount} entries / ${r.spots} spots`,
+            `**#${r.id}** ${r.title} · ${statusBadge(r.status)} · ${r.entryCount} entries, ${r.spots} spots`,
         )
         .join("\n")
         .slice(0, 4000),
@@ -632,26 +632,26 @@ async function handleStats(interaction: ChatInputCommandInteraction) {
   const stats = await getGuildStats(interaction.guildId!);
   const embed = new EmbedBuilder()
     .setColor(KOS.colors.silver)
-    .setTitle(`${KOS.emoji.diamond} Raffle Statistics`)
+    .setTitle("Raffle numbers")
     .addFields(
       {
-        name: "Total Raffles",
+        name: "Raffles",
         value: String(stats.totalRaffles),
         inline: true,
       },
-      { name: "Live Now", value: String(stats.liveRaffles), inline: true },
+      { name: "Live now", value: String(stats.liveRaffles), inline: true },
       {
-        name: "Total Winners",
+        name: "Winners",
         value: String(stats.totalWinners),
         inline: true,
       },
       {
-        name: "Total Entries",
+        name: "Entries",
         value: String(stats.totalEntries),
         inline: true,
       },
       {
-        name: "Unique Participants",
+        name: "People who entered",
         value: String(stats.uniqueParticipants),
         inline: true,
       },

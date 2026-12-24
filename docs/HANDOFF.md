@@ -5,6 +5,27 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## Cleaner Discord posts (2026-12-24)
+
+- Raffle and results posts use Discord's card layout (`IsComponentsV2`), built in
+  `apps/bot/src/embeds/rafflePost.ts` and `winnerPost.ts` from `card.ts`. Such a
+  message can't have `content` or `embeds`, and a post can't go back to the old
+  layout once changed. Posts sent before this switch over on their next edit.
+- Names on a card notify people, so winners are listed once. Discord notifies at
+  most 100 people per message: results go out 80 winners at a time.
+- This also fixes results with 36 or more winners, which were too long for the
+  old layout and never posted (raffle 175, 38 winners).
+- Typed text is on the card itself now, so `quiet()` and `plain()` keep an
+  `@everyone` in a description or a name from pinging the server.
+- "Verify" sits next to its step, at most 6 on a post. Enter still lists any
+  step that is missing. The button ids are unchanged.
+- Gold marks a live raffle or raid and the winners. The other messages lost their
+  symbols and use sentence case. Proof files are named `mazli-…`.
+- `RafflePreview.tsx` on the site shows the same post; change them together.
+- The name above a post is the bot's nickname in that server. KOS had set it to
+  "KOS"; the bot's own name is Mazli.
+- Not yet sent to a real Discord server: post samples in a test channel first.
+
 ## New name: Mazli (2026-12-24)
 
 - The product is now called Mazli, formerly KOS Raffles. Everything people read
@@ -384,7 +405,7 @@ Previous audited production baseline: `d079d52`
 - `/[org]/raffles/new` is a four-step builder with Website, Discord and
   Telegram previews. The rules are in `lib/raffle-draft.ts`. The Discord and
   Telegram previews copy the bot's layout by hand, so change them together with
-  `raffleEmbed.ts` and `telegramService.ts`.
+  `rafflePost.ts` and `telegramService.ts`.
 - An unfinished raffle is kept in the browser only. A `DRAFT` row in the
   database is picked up and posted by the bot, so it cannot be used for saving.
 - `?from=:id` starts from a past raffle and publishes through the existing

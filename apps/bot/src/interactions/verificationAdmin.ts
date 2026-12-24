@@ -40,7 +40,7 @@ export async function buildVerificationAdminPanel(
   const allowed = visibleVerificationChannelIds(settings);
   const embed = new EmbedBuilder()
     .setColor(settings.enabled ? KOS.colors.success : KOS.colors.grey)
-    .setTitle(`${KOS.emoji.diamond} Mazli Verification`)
+    .setTitle("Mazli Verification")
     .setDescription(
       "Configure the complete member onboarding flow here. Changes are private until you publish or update the verification panel.",
     )
@@ -214,7 +214,7 @@ export function buildVerificationChannelsPanel(
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} Verification Channels`)
+        .setTitle("Verification Channels")
         .setDescription(
           "The Verification and Rules channels are always visible to the Unverified role. Add optional Welcome channels below. The log channel remains private unless you explicitly include it.",
         )
@@ -293,7 +293,7 @@ export function buildVerificationRolesPanel(
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} Verification Roles`)
+        .setTitle("Verification Roles")
         .setDescription(
           "Mazli adds Unverified on join, grants the default role(s) plus any code-specific roles, then removes Unverified. Keep the Mazli bot role above every managed role.",
         )

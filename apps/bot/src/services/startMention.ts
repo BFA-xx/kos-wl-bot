@@ -1,3 +1,4 @@
+import { plain } from "../embeds/card.js";
 import { RaffleStatus } from "@kos/db";
 
 /**
@@ -20,7 +21,7 @@ export function startMentionContent(raffle: {
     return "";
   const mention = raffle.startPing === "here" ? "@here" : "@everyone";
   // The raffle name leads so it is what the notification preview shows first.
-  return `🎟️ **${raffleName(raffle)}** raffle is live! ${mention}`;
+  return `**${plain(raffleName(raffle), 150)}** raffle is open ${mention}`;
 }
 
 function raffleName(raffle: { projectName: string; title: string }): string {
@@ -29,5 +30,5 @@ function raffleName(raffle: { projectName: string; title: string }): string {
   if (!title) return project;
   if (!project || title.toLowerCase().includes(project.toLowerCase()))
     return title;
-  return `${project} — ${title}`;
+  return `${project} · ${title}`;
 }

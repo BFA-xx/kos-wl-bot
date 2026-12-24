@@ -57,7 +57,7 @@ async function balance(interaction: ChatInputCommandInteraction, organizationId:
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} Points balance`)
+        .setTitle("Points balance")
         .setDescription(`<@${target.id}> has **${points} points**.`)
         .setFooter({ text: KOS.footer }),
     ],
@@ -81,13 +81,13 @@ async function leaderboard(
     rows.length === 0
       ? "No points yet. Complete tasks to start earning."
       : rows
-          .map((r, index) => `**#${index + 1}** <@${r.userId}> — **${r._sum.delta ?? 0} pts**`)
+          .map((r, index) => `**${index + 1}.** <@${r.userId}> · ${r._sum.delta ?? 0} points`)
           .join("\n");
   return interaction.reply({
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} ${orgName} leaderboard`)
+        .setTitle(`${orgName} leaderboard`)
         .setDescription(body)
         .setFooter({ text: KOS.footer }),
     ],
@@ -112,7 +112,7 @@ async function panel(interaction: ChatInputCommandInteraction, orgName: string) 
     embeds: [
       new EmbedBuilder()
         .setColor(KOS.colors.silver)
-        .setTitle(`${KOS.emoji.diamond} ${orgName} points hub`)
+        .setTitle(`${orgName} points hub`)
         .setDescription(
           [
             "Earn points by completing verification tasks.",
