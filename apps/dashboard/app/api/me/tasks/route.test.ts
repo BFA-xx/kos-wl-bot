@@ -277,8 +277,12 @@ describe("one raffle for a member", () => {
   });
 
   it("keeps hidden entry counts and drafts private", async () => {
-    const hidden = await load({ ...drawn, hideEntries: true });
-    expect(hidden.body.raffle.entryCount).toBeNull();
+    const count = async (over: object) =>
+      (await load({ ...drawn, ...over })).body.raffle.entryCount;
+    const open = { status: "LIVE", endAt: new Date(Date.now() + 3_600_000) };
+    expect(await count(open)).toBe(1284);
+    expect(await count({ ...open, hideEntries: true })).toBeNull();
+    expect(await count({})).toBeNull();
     expect((await load({ ...drawn, status: "DRAFT" })).status).toBe(404);
     expect((await load(null)).status).toBe(404);
   });

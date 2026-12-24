@@ -1,6 +1,6 @@
 import { InlineKeyboard, type Context } from "grammy";
 import type { RaffleStatus, WalletChain } from "@prisma/client";
-import { telegramPlain, telegramTime } from "@kos/db";
+import { publicEntryCount, telegramPlain, telegramTime } from "@kos/db";
 import type { Gate } from "@/lib/raffle-entry";
 import { editOrReply } from "@/lib/telegram/edit-or-reply";
 import { dashboardOrigin, telegramCountdown } from "@/lib/telegram/format";
@@ -183,12 +183,13 @@ function headingOf({ raffle, communityName }: TelegramRaffleScreen): string {
 }
 
 function factsOf(raffle: TelegramRaffleScreen["raffle"]): string[] {
-  const { status, startAt, endAt, spots, entryCount } = raffle;
+  const { status, startAt, endAt, spots } = raffle;
   const facts = [`<b>Spots:</b> ${spots}`];
-  if (!raffle.hideEntries && (status === "LIVE" || status === "ENDED")) {
-    const odds = Math.min(100, Math.round((spots / entryCount) * 100));
+  const entries = publicEntryCount(raffle);
+  if (entries !== null) {
+    const odds = Math.min(100, Math.round((spots / entries) * 100));
     facts.push(
-      `<b>Entries:</b> ${entryCount}${entryCount > 0 ? ` · about ${odds}% odds` : ""}`,
+      `<b>Entries:</b> ${entries}${entries > 0 ? ` · about ${odds}% odds` : ""}`,
     );
   }
   if (status === "UPCOMING") {

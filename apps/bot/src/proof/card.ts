@@ -25,7 +25,6 @@ export interface WinnerCardData {
   projectName: string;
   title: string;
   spots: number;
-  entryCount?: number;
   winners: { username: string }[];
   timestamp: Date;
   brandName: string;
@@ -121,11 +120,10 @@ export async function renderWinnerCard(data: WinnerCardData): Promise<Buffer> {
 
   // ── Stat chips (like the dashboard stat cards) ──
   const chipY = 268;
-  const stats: [string, string][] = [["WL SPOTS", String(data.spots)]];
-  if (data.entryCount !== undefined) {
-    stats.push(["ENTRIES", String(data.entryCount)]);
-  }
-  stats.push(["WINNERS", String(data.winners.length)]);
+  const stats: [string, string][] = [
+    ["WL SPOTS", String(data.spots)],
+    ["WINNERS", String(data.winners.length)],
+  ];
   stats.forEach(([label, value], index) => {
     chip(ctx, PAD + index * 216, chipY, label, value);
   });

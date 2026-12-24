@@ -100,6 +100,24 @@ export function raffleResultsVisible(raffle: {
 }
 
 /**
+ * How many people entered, as members may see it: only while entries are open,
+ * and never when the team hides it. Null means don't show a number. The team's
+ * own pages read `entryCount` directly.
+ */
+export function publicEntryCount(
+  raffle: {
+    status: string;
+    endAt: Date;
+    hideEntries: boolean;
+    entryCount: number;
+  },
+  now = new Date(),
+): number | null {
+  const open = raffle.status === "LIVE" && raffle.endAt > now;
+  return open && !raffle.hideEntries ? raffle.entryCount : null;
+}
+
+/**
  * The authoritative participant insert and counter mutation shared by every
  * interaction surface. Provider adapters own eligibility and side effects.
  */

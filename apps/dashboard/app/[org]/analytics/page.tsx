@@ -90,9 +90,15 @@ export default function AnalyticsPage() {
               : Date.parse(point.from),
           ).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
         })),
-        // A raffle that hides its entry count keeps it hidden here too.
+        // Members see a count only while entries are open and not hidden, and
+        // this picture ends up with them.
         top: data.topRaffles
-          .filter((raffle) => !raffle.hideEntries && raffle.entryCount > 0)
+          .filter(
+            (raffle) =>
+              raffle.status === "LIVE" &&
+              !raffle.hideEntries &&
+              raffle.entryCount > 0,
+          )
           .slice(0, 3)
           .map((raffle) => ({
             // One project often runs a GTD and an FCFS raffle.

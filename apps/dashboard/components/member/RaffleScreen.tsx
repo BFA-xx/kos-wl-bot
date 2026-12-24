@@ -95,9 +95,12 @@ function Raffle({
 
   const live = raffle.status === "LIVE";
   const entered = entry?.entered ?? raffle.entered;
-  // Null when the team hides it. Before it opens there is nothing to count.
-  const entryCount =
-    stage === "upcoming" ? null : (entry?.entryCount ?? raffle.entryCount);
+  // Null when the team hides it, and for everyone unless entries are open.
+  const entryCount = !live
+    ? null
+    : entry
+      ? entry.entryCount
+      : raffle.entryCount;
   const blockers = entry?.gates.filter((gate) => !gate.ok).length ?? 0;
   const passed = entry ? entry.gates.length - blockers : 0;
   const showResults =

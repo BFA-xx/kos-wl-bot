@@ -158,10 +158,16 @@ describe("Telegram raffle screen", () => {
     expect(rows(waiting).flat()).not.toContain("Enter raffle");
   });
 
-  it("keeps the count to the team when entries are hidden", () => {
-    const { text } = buildRaffleScreen(screen({}, {}, { hideEntries: true }));
-    expect(text).not.toContain("Entries");
-    expect(text).not.toContain("40");
+  it("keeps the count to the team when it is hidden or entries closed", () => {
+    for (const raffle of [
+      { hideEntries: true },
+      { status: "ENDED" as const },
+      { endAt: new Date(Date.now() - 1000) },
+    ]) {
+      const { text } = buildRaffleScreen(screen({}, {}, raffle));
+      expect(text).not.toContain("Entries:");
+      expect(text).not.toContain("odds");
+    }
   });
 
   it("sends people to the site when the buttons can no longer work here", () => {

@@ -541,7 +541,9 @@ export default async function RaffleDetailPage({
                 {raffle.useRoleWeights ? "On, team only" : "Off"}
               </Row>
               <Row label="Entry count">
-                {raffle.hideEntries ? "Hidden from members" : "Public"}
+                {raffle.hideEntries
+                  ? "Hidden from members"
+                  : "Public until entries close"}
               </Row>
               {raffle.drawSeedHash ? (
                 <Row label="Draw commitment">

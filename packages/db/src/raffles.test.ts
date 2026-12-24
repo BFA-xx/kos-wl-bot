@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PrismaClient } from "@prisma/client";
 import {
+  publicEntryCount,
   raffleResultsVisible,
   recordRaffleParticipant,
   removeRaffleParticipant,
@@ -102,4 +103,23 @@ test("held raffle results stay private until explicitly published", () => {
     raffleResultsVisible({ holdResults: false, resultsPublishedAt: null }),
     true,
   );
+});
+
+test("members see how many entered only while entries are open", () => {
+  const now = new Date("2026-12-24T12:00:00Z");
+  const live = {
+    status: "LIVE",
+    endAt: new Date("2026-12-24T13:00:00Z"),
+    hideEntries: false,
+    entryCount: 28,
+  };
+  const seen = (over: Partial<typeof live>) =>
+    publicEntryCount({ ...live, ...over }, now);
+  assert.equal(seen({}), 28);
+  assert.equal(seen({ entryCount: 0 }), 0);
+  assert.equal(seen({ hideEntries: true }), null);
+  for (const status of ["UPCOMING", "ENDED", "CANCELLED", "DRAFT"])
+    assert.equal(seen({ status }), null, status);
+  // The time is up, and the draw has not run yet.
+  assert.equal(seen({ endAt: now }), null);
 });

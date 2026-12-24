@@ -28,6 +28,15 @@ Previous audited production baseline: `d079d52`
 - Discord accepted samples of all three cards. Don't look for samples in
   #bot-signals: the bot deletes every message there (`controlChannel.ts`).
 
+## Entry counts close with the raffle (2026-12-24)
+
+- Members see how many entered only while entries are open and the team has not
+  hidden it. `publicEntryCount()` is the one rule, for the Discord post, the
+  Telegram screen, the site and its member API.
+- Results posts, the proof card, PDF and embed lost the count. So did the "most
+  entered" list on the shared analytics picture, except for open raffles.
+- Posts and proof files sent before this keep what they said.
+
 ## One screen to enter on Telegram (2026-12-24)
 
 - `lib/telegram/raffle-screen.ts` draws a raffle in someone's private chat. The
