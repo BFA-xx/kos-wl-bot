@@ -7,6 +7,10 @@ import { config } from "./config.js";
 export const KOS = {
   name: config.KOS_BRAND_NAME,
   logoUrl: config.KOS_LOGO_URL,
+  /** The small picture beside "Powered by Mazli" under public posts. */
+  footerIcon:
+    config.KOS_LOGO_URL ??
+    new URL("/icon.png", config.PUBLIC_RAFFLE_ORIGIN).toString(),
   footer: "Powered by Mazli",
 
   colors: {

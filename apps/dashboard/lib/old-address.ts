@@ -31,6 +31,6 @@ export function addressAfterMove(
   }
   const { pathname, search } = new URL(request.url);
   if (pathname.startsWith("/api/") && !SIGN_INS.test(pathname)) return null;
-  if (/^\/r\/\d+\/banner$/u.test(pathname)) return null;
+  if (/^\/r\/\d+\/(?:banner|preview)$/u.test(pathname)) return null;
   return `${origin}${pathname}${search}`;
 }

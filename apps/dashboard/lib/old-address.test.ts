@@ -34,6 +34,7 @@ describe("opening the site at its old address", () => {
     expect(open("/api/internal/winner-sheet")).toBeNull();
     expect(open("/api/kos/integrations/discord-members")).toBeNull();
     expect(open("/r/12/banner?v=3")).toBeNull();
+    expect(open("/r/12/preview?v=3")).toBeNull();
   });
 
   it("does nothing until the site has moved", () => {

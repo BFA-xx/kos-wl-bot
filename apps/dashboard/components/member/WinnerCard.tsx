@@ -83,13 +83,13 @@ export function WinnerCard({
         bannerUrl: raffle.bannerUrl,
       });
       if (!image) throw new Error("no image");
-      const name = `kos-${raffleSlugPart(raffle.projectName, "raffle")}.png`;
+      const name = `mazli-${raffleSlugPart(raffle.projectName, "raffle")}.png`;
       const file = new File([image], name, { type: "image/png" });
       setBusy(false);
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
           files: [file],
-          text: `I won a spot in ${raffle.projectName}`,
+          text: `I won a spot in ${raffle.projectName} on Mazli`,
         });
       } else {
         const url = URL.createObjectURL(image);

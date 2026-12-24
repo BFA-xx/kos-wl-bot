@@ -34,6 +34,14 @@ Previous audited production baseline: `d079d52`
   say the draw can be checked by anyone: the seed is made at the draw and only
   its hash is published, the entry list stays private, weights are known to the
   team only, and a replacement winner can be picked by hand.
+- Everything people share carries a quiet Mazli logo. A shared raffle link shows
+  `/r/<id>/preview` (made by `app/r/[id]/preview/route.tsx`): the project's
+  banner, its name and community, and a small logo. It reads banners from this
+  site's store, Vercel Blob, X and Discord only; any other banner is shown as it
+  is, and so are WebP and AVIF ones, which the picture maker can't read. The
+  bot's proof card and PDF end with the logo, and public Discord posts have the
+  icon beside "Powered by Mazli" (`KOS.footerIcon`). Sheets and CSV files are
+  left plain on purpose, because teams hand them to projects as data.
 - To do when this goes live: update the Discord bot, check whether the server
   sets `KOS_BRAND_NAME` or `KOS_LOGO_URL` (they override the name and picture),
   register the Discord and Telegram commands again, and make new pictures for

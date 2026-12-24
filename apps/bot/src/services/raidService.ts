@@ -256,7 +256,7 @@ export function buildRaidEmbed(raid: RaidForEmbed): EmbedBuilder {
       },
       { name: "Submit participation", value: submissionRule },
     )
-    .setFooter({ text: KOS.footer })
+    .setFooter({ text: KOS.footer, iconURL: KOS.footerIcon })
     .setTimestamp();
 }
 
@@ -577,7 +577,7 @@ async function upsertStaffSummary(
         inline: true,
       },
     )
-    .setFooter({ text: KOS.footer })
+    .setFooter({ text: KOS.footer, iconURL: KOS.footerIcon })
     .setTimestamp();
   let summary = null;
   if (

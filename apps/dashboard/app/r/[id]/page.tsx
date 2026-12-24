@@ -17,12 +17,14 @@ import { raffleFacts, raffleProject } from "@/lib/raffle-project";
 import { sanitizeHttpUrl } from "@/lib/raffle-input";
 import { xProfileUrl } from "@/lib/organization-social";
 import {
+  PUBLIC_RAFFLE_ORIGIN,
   canonicalRaffleBannerUrl,
   parsePublicRaffleReference,
   publicRafflePath,
   publicRaffleUrl,
 } from "@/lib/raffle-share";
 import { getPublicRaffle } from "@/lib/public-raffle";
+import { bannerSource, rafflePreviewPath } from "@/lib/raffle-preview";
 import { TASK_TYPE_LABELS } from "@/lib/verify";
 import { walletChainLabel } from "@/lib/wallet-validation";
 
@@ -50,6 +52,22 @@ export async function generateMetadata({
   };
   const url = publicRaffleUrl(identity);
   const bannerUrl = canonicalRaffleBannerUrl(raffle.id, raffle.bannerUrl);
+  // A banner from anywhere else is shown as it is.
+  const picture =
+    bannerUrl && !bannerSource(bannerUrl)
+      ? { url: bannerUrl, alt: `${raffle.projectName} raffle banner` }
+      : {
+          url: `${PUBLIC_RAFFLE_ORIGIN}${rafflePreviewPath({
+            raffleId: raffle.id,
+            projectName: raffle.projectName,
+            title: raffle.title,
+            community: organization.name,
+            bannerUrl,
+          })}`,
+          width: 1200,
+          height: 630,
+          alt: `${raffle.projectName} raffle on Mazli`,
+        };
 
   return {
     title: `${title} · Mazli`,
@@ -61,19 +79,13 @@ export async function generateMetadata({
       siteName: "Mazli",
       title,
       description,
-      ...(bannerUrl
-        ? {
-            images: [
-              { url: bannerUrl, alt: `${raffle.projectName} raffle banner` },
-            ],
-          }
-        : {}),
+      images: [picture],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(bannerUrl ? { images: [bannerUrl] } : {}),
+      images: [picture],
     },
     robots: { index: true, follow: true },
   };
