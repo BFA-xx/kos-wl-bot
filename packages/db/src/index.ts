@@ -40,6 +40,7 @@ export { Prisma } from "@prisma/client";
 export * from "./campaigns.js";
 export * from "./raids.js";
 export * from "./raffles.js";
+export * from "./raffle-steps.js";
 export * from "./telegram.js";
 export * from "./x-pricing.js";
 export * from "./x-usage.js";

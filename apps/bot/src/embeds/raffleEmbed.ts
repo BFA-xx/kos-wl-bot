@@ -5,7 +5,7 @@ import {
   ButtonStyle,
 } from "discord.js";
 import { createHash } from "node:crypto";
-import { RaffleStatus, RoleMatchMode } from "@kos/db";
+import { RaffleStatus, RoleMatchMode, raffleStepUrl } from "@kos/db";
 import { KOS, statusColor, statusBadge } from "../theme.js";
 import { buildId, Actions } from "../utils/ids.js";
 import { discordFull, discordRelative } from "../utils/time.js";
@@ -117,8 +117,8 @@ export function buildRaffleEmbed(raffle: RaffleEmbedData): EmbedBuilder {
     { name: "End", value: discordFull(raffle.endAt), inline: true },
   );
   const tasks = parseRequirements(raffle.requirements).tasks ?? [];
-  const textTasks = tasks.filter((t) => !t.url);
-  const hasLinkTasks = tasks.some((t) => t.url);
+  const textTasks = tasks.filter((t) => !raffleStepUrl(t.label, t.url));
+  const hasLinkTasks = textTasks.length < tasks.length;
   if (tasks.length > 0) {
     const lines: string[] = [];
     for (const t of textTasks) lines.push(`• ${t.label}`);
@@ -192,7 +192,7 @@ export function buildRaffleComponents(
   const linkTasks = (parseRequirements(raffle.requirements).tasks ?? [])
     .map((task) => ({
       label: task.label.trim(),
-      url: safeHttpUrl(task.url),
+      url: safeHttpUrl(raffleStepUrl(task.label, task.url)),
     }))
     .filter((t): t is { label: string; url: string } =>
       Boolean(t.label && t.url),
@@ -215,6 +215,7 @@ export function buildRaffleComponents(
     .map((task, index) => {
       const label = task.label.trim();
       if (!label) return null;
+      // The link as it was saved, or buttons already posted would stop working.
       const url = task.url?.trim() || null;
       const hash = createHash("sha1")
         .update(`${label}\n${url ?? ""}`)

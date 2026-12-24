@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { RaffleProject } from "./raffle-project";
 import { inferRaffleKind } from "./raffle-share";
 
 /**
@@ -58,6 +59,10 @@ export interface MemberRaffle {
   entered: boolean;
   /** Entry needs a saved wallet and the member has none that fits. */
   walletMissing?: boolean;
+  /** Chains winners are asked for a wallet on. Only on the raffle itself. */
+  chains?: string[];
+  /** What is known about the project. Only on the raffle itself. */
+  project?: RaffleProject;
   tasks: MemberTask[];
 }
 

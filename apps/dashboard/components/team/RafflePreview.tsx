@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { raffleStepUrl } from "@kos/db/raffle-steps";
 import { Segmented } from "@/components/ui";
 import { RaffleArt } from "@/components/member/RaffleArt";
 import { spotsText } from "@/lib/member-raffles";
@@ -121,7 +122,12 @@ function FakeButton({
 /** The same parts, in the same order, as the bot's raffle post. */
 function DiscordPreview({ draft, hostName }: PreviewProps) {
   const live = !draft.scheduled;
-  const tasks = draft.tasks.filter((task) => task.label.trim());
+  const tasks = draft.tasks
+    .filter((task) => task.label.trim())
+    .map((task) => ({
+      ...task,
+      url: raffleStepUrl(task.label, task.url) ?? "",
+    }));
   const links = tasks.filter((task) => task.url.trim()).slice(0, 5);
   const button = "min-h-9 rounded-[8px] text-sm font-medium text-[#fff]";
   return (

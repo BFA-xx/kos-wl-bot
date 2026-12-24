@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { raffleResultsVisible } from "@kos/db";
 import { prisma } from "@/lib/db";
+import { projectPartnerSelect } from "@/lib/raffle-project";
 import { PUBLIC_RAFFLE_STATUSES } from "@/lib/raffle-share";
 
 /** Public-safe raffle payload used by SSR and Open Graph metadata. */
@@ -15,6 +16,7 @@ export const getPublicRaffle = cache(async (id: number) => {
     include: {
       guild: { select: { id: true, name: true, iconUrl: true } },
       eligibleRoles: { orderBy: { roleName: "asc" } },
+      collaborationLink: { select: projectPartnerSelect },
       RaffleTask: {
         where: { task: { active: true } },
         orderBy: { id: "asc" },

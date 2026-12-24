@@ -1,21 +1,23 @@
+import { raffleStepUrl } from "@kos/db/raffle-steps";
 import { legacyTaskDisplayLabel } from "@/lib/legacy-raffle-tasks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import type { ReactNode } from "react";
 import { KosLogo } from "@/components/KosLogo";
 import { PublicThemeBridge } from "@/components/PublicThemeBridge";
 import { PublicColour } from "@/components/live/LiveColour";
-import { Rolling } from "@/components/live/Rolling";
-import { RaffleArt } from "@/components/member/RaffleArt";
+import {
+  AboutProject,
+  RaffleHead,
+  RafflePage,
+} from "@/components/member/RafflePage";
 import { RaffleTiming } from "@/components/member/RaffleTiming";
 import { PublicEntry } from "@/components/public/PublicEntry";
-import { spotsText } from "@/lib/member-raffles";
+import { raffleFacts, raffleProject } from "@/lib/raffle-project";
 import { sanitizeHttpUrl } from "@/lib/raffle-input";
 import { xProfileUrl } from "@/lib/organization-social";
 import {
   canonicalRaffleBannerUrl,
-  inferRaffleKind,
   parsePublicRaffleReference,
   publicRafflePath,
   publicRaffleUrl,
@@ -141,18 +143,20 @@ export default async function ShareableRafflePage({
   const rules = getRules(requirements, {
     requireWallet: raffle.requireWallet,
   });
-  const kind = inferRaffleKind(raffle.title);
   const bannerUrl = canonicalRaffleBannerUrl(raffle.id, raffle.bannerUrl);
-  const projectUrl = sanitizeHttpUrl(raffle.externalUrl);
+  const project = raffleProject({
+    projectName: raffle.projectName,
+    hostHandle: organization.xHandle,
+    externalUrl: raffle.externalUrl,
+    followUrls: steps.map((step) => ("url" in step ? step.url : null)),
+    partner: raffle.collaborationLink?.collaboration.partner,
+  });
   const underReview =
     raffle.status === "ENDED" &&
     raffle.holdResults &&
     !raffle.resultsPublishedAt;
   const winners = raffle.status === "ENDED" ? raffle.winners : [];
   const canJoin = raffle.status === "LIVE" || raffle.status === "UPCOMING";
-  // A title of just "GTD" or "FCFS" is already said by the spots line.
-  const title =
-    raffle.title.trim().toUpperCase() === kind ? null : raffle.title;
 
   return (
     <main className="kos-public-dark dark min-h-dvh bg-kos-bg text-kos-fg [color-scheme:dark]">
@@ -170,91 +174,107 @@ export default async function ShareableRafflePage({
           </Link>
         </header>
 
-        <article className="md:grid md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)] md:gap-10 lg:gap-14">
-          <div className="-mx-4 sm:-mx-6 md:mx-0">
-            <RaffleArt
-              lively
-              whole
-              src={bannerUrl}
+        <RafflePage
+          art={bannerUrl}
+          name={raffle.projectName}
+          stickAt="lg:top-6"
+          head={
+            <RaffleHead
               name={raffle.projectName}
-              className="h-[300px] w-full sm:h-[380px] md:kos-cut md:sticky md:top-6 md:h-[min(640px,calc(100dvh-3rem))] md:[--cut:56px]"
-            />
-          </div>
-
-          <div className="min-w-0 pt-5 md:pt-0">
-            <h1 className="break-words text-[40px] font-semibold leading-none tracking-[-0.04em] lg:text-6xl">
-              {raffle.projectName}
-            </h1>
-            {title ? (
-              <p className="mt-2.5 text-xl font-medium tracking-[-0.02em]">
-                {title}
-              </p>
-            ) : null}
-            <p className="mt-2.5 text-[15px] text-kos-muted lg:text-base">
-              {spotsText(raffle)} from {organization.name}
-              {raffle.hideEntries || raffle.status === "UPCOMING" ? null : (
+              logoUrl={project.logoUrl}
+              host={
                 <>
-                  , <Rolling value={raffle.entryCount} /> entered
+                  Hosted by{" "}
+                  {organization.xHandle ? (
+                    <a
+                      href={xProfileUrl(organization.xHandle)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="kos-focus font-medium text-kos-fg underline-offset-4 hover:underline"
+                    >
+                      {organization.name}
+                    </a>
+                  ) : (
+                    <span className="font-medium text-kos-fg">
+                      {organization.name}
+                    </span>
+                  )}
                 </>
-              )}
-            </p>
-
-            <RaffleTiming
-              status={raffle.status}
-              startAt={raffle.startAt.toISOString()}
-              endAt={raffle.endAt.toISOString()}
-              over={
-                underReview
-                  ? "Results in review"
-                  : winners.length
-                    ? `${winners.length.toLocaleString("en-US")} ${winners.length === 1 ? "winner" : "winners"}`
-                    : "Entries are closed"
               }
+              facts={raffleFacts({
+                title: raffle.title,
+                spots: raffle.spots,
+                entryCount:
+                  raffle.hideEntries || raffle.status === "UPCOMING"
+                    ? null
+                    : raffle.entryCount,
+                chains:
+                  raffle.collectWallets || raffle.requireWallet
+                    ? raffle.walletChains
+                    : [],
+              })}
             />
-
-            {underReview ? (
-              <p className="mb-5 max-w-[60ch] text-[15px] leading-relaxed text-kos-muted">
-                The team is checking this draw. Winners appear here once the
-                results are published.
-              </p>
-            ) : null}
-
-            {winners.length ? (
-              <ol className="mb-6 border-b border-kos-border">
-                {winners.map((winner) => (
-                  <li
-                    key={winner.id}
-                    className="flex min-h-[52px] items-center gap-4 border-t border-kos-border py-2"
-                  >
-                    <span className="w-8 shrink-0 text-kos-muted tabular-nums">
-                      {winner.position}
-                    </span>
-                    <span className="min-w-0 break-words font-medium">
-                      {winner.username}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-
-            {raffle.description ? (
-              <p className="mb-5 max-w-[60ch] whitespace-pre-line break-words text-[15px] leading-relaxed text-kos-muted">
-                {raffle.description}
-              </p>
-            ) : null}
-
-            {canJoin ? (
-              <PublicEntry
-                raffleId={raffle.id}
+          }
+          panel={
+            <>
+              <RaffleTiming
                 status={raffle.status}
-                steps={steps}
-                artUrl={bannerUrl}
-                name={raffle.projectName}
-                loginHref={`/api/auth/discord/login?next=${encodeURIComponent(canonicalPath)}`}
+                startAt={raffle.startAt.toISOString()}
+                endAt={raffle.endAt.toISOString()}
+                over={
+                  underReview
+                    ? "Results in review"
+                    : winners.length
+                      ? `${winners.length.toLocaleString("en-US")} ${winners.length === 1 ? "winner" : "winners"}`
+                      : "Entries are closed"
+                }
               />
-            ) : null}
 
-            <section className="mt-8">
+              {underReview ? (
+                <p className="mb-5 max-w-[60ch] text-[15px] leading-relaxed text-kos-muted">
+                  The team is checking this draw. Winners appear here once the
+                  results are published.
+                </p>
+              ) : null}
+
+              {winners.length ? (
+                <ol className="mb-6 border-b border-kos-border">
+                  {winners.map((winner) => (
+                    <li
+                      key={winner.id}
+                      className="flex min-h-[52px] items-center gap-4 border-t border-kos-border py-2"
+                    >
+                      <span className="w-8 shrink-0 text-kos-muted tabular-nums">
+                        {winner.position}
+                      </span>
+                      <span className="min-w-0 break-words font-medium">
+                        {winner.username}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+
+              {canJoin ? (
+                <PublicEntry
+                  raffleId={raffle.id}
+                  status={raffle.status}
+                  steps={steps}
+                  artUrl={bannerUrl}
+                  name={raffle.projectName}
+                  loginHref={`/api/auth/discord/login?next=${encodeURIComponent(canonicalPath)}`}
+                />
+              ) : null}
+
+              {winners.length && raffle.drawSeedHash ? (
+                <p className="mt-6 break-all text-sm leading-relaxed text-kos-muted">
+                  Draw commitment: {raffle.drawSeedHash}
+                </p>
+              ) : null}
+            </>
+          }
+          notes={
+            <section>
               <h2 className="text-lg font-semibold tracking-[-0.02em]">
                 Rules
               </h2>
@@ -264,37 +284,19 @@ export default async function ShareableRafflePage({
                 ))}
               </ul>
             </section>
-
-            <section className="mt-8">
-              <h2 className="text-lg font-semibold tracking-[-0.02em]">Host</h2>
-              <p className="mt-2 text-[15px] text-kos-muted">
-                {raffle.createdByName
-                  ? `${raffle.createdByName}, ${organization.name}`
-                  : organization.name}
-              </p>
-              <div className="mt-1 flex flex-wrap gap-x-6">
-                {projectUrl ? (
-                  <PublicLink href={projectUrl}>Project website</PublicLink>
-                ) : null}
-                {organization.xHandle ? (
-                  <PublicLink href={xProfileUrl(organization.xHandle)}>
-                    @{organization.xHandle} on X
-                  </PublicLink>
-                ) : null}
-              </div>
-            </section>
-
-            {winners.length && raffle.drawSeedHash ? (
-              <p className="mt-6 break-all text-sm leading-relaxed text-kos-muted">
-                Draw commitment: {raffle.drawSeedHash}
-              </p>
-            ) : null}
-          </div>
-        </article>
+          }
+        >
+          <AboutProject
+            name={raffle.projectName}
+            project={project}
+            description={raffle.description}
+          />
+        </RafflePage>
 
         <footer className="mt-14 flex flex-wrap gap-x-6 text-sm text-kos-muted">
           <span className="inline-flex min-h-11 items-center">
             Raffle #{raffle.id}
+            {raffle.createdByName ? `, made by ${raffle.createdByName}` : ""}
           </span>
           <Link
             href="/about"
@@ -314,19 +316,6 @@ export default async function ShareableRafflePage({
   );
 }
 
-function PublicLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="kos-focus inline-flex min-h-11 items-center text-[15px] font-medium underline underline-offset-4"
-    >
-      {children}
-    </a>
-  );
-}
-
 function getLegacyTasks(requirements: Record<string, unknown>) {
   if (!Array.isArray(requirements.tasks)) return [];
   return requirements.tasks.flatMap((item, index) => {
@@ -334,11 +323,11 @@ function getLegacyTasks(requirements: Record<string, unknown>) {
     const task = item as { label?: unknown; url?: unknown };
     const label = typeof task.label === "string" ? task.label.trim() : "";
     if (!label) return [];
-    const url = sanitizeHttpUrl(task.url);
+    const url = raffleStepUrl(label, sanitizeHttpUrl(task.url));
     return [
       {
         key: `legacy-${index}-${label}`,
-        label: legacyTaskDisplayLabel(label, url),
+        label: legacyTaskDisplayLabel(label, null),
         detail: "Confirm it when you enter",
         url: url || undefined,
       },

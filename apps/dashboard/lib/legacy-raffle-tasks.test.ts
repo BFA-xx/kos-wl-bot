@@ -20,4 +20,22 @@ describe("legacy raffle step labels", () => {
       },
     ]);
   });
+
+  it("gives a follow step its X link without changing what is already confirmed", () => {
+    const label = "Follow @MatheonAI";
+    const hash = createHash("sha1")
+      .update(`${label}\n`)
+      .digest("hex")
+      .slice(0, 12);
+
+    expect(getLegacyRaffleTasks(387, { tasks: [{ label }] })).toEqual([
+      {
+        id: `social-387-0-${hash}`,
+        key: `legacy:387:0:${hash}`,
+        sharedKey: null,
+        label,
+        url: "https://twitter.com/intent/follow?screen_name=MatheonAI",
+      },
+    ]);
+  });
 });

@@ -45,7 +45,10 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     if (entryCount === null) {
       return NextResponse.json({ ok: true, already: true });
     }
-    return NextResponse.json({ ok: true, entryCount });
+    return NextResponse.json({
+      ok: true,
+      entryCount: raffle.hideEntries ? null : entryCount,
+    });
   } catch (err) {
     console.error("web entry failed", err);
     return NextResponse.json({ error: "Entry failed — try again." }, { status: 500 });

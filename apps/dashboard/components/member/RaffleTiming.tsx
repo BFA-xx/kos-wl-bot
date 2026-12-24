@@ -28,7 +28,7 @@ export function RaffleTiming({
   const target = upcoming ? startAt : endAt;
   const soon = !upcoming && now !== null && Date.parse(endAt) - now < DAY_MS;
   return (
-    <div className="my-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+    <div className="my-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <span className="text-[15px] text-kos-muted">
         {upcoming ? "Opens" : "Closes"}{" "}
         {now === null ? "in" : dayAndTime(target, now).replace(/^To/u, "to")}

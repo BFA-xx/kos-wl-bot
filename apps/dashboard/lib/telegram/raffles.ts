@@ -18,6 +18,7 @@ import {
   dashboardOrigin,
   escapeTelegramHtml,
   telegramCountdown,
+  telegramEntries,
 } from "@/lib/telegram/format";
 import { ensureTelegramIdentity } from "@/lib/telegram/identity";
 import { removeWebEntry } from "@/lib/raffle-entry";
@@ -114,7 +115,7 @@ export async function showTelegramRaffle(
     "",
     `Raffle #${raffle.id} · ${escapeTelegramHtml(publication.community.communityName)}`,
     `${raffle.status === "UPCOMING" ? "Opens" : "Ends"} ${escapeTelegramHtml(telegramCountdown(closes))}`,
-    `${raffle.spots} winner${raffle.spots === 1 ? "" : "s"} · ${raffle.entryCount} ${raffle.entryCount === 1 ? "entry" : "entries"}`,
+    `${raffle.spots} winner${raffle.spots === 1 ? "" : "s"}${raffle.hideEntries ? "" : ` · ${telegramEntries(raffle.entryCount)}`}`,
     "",
     access.alreadyEntered
       ? "<b>You are entered.</b>"

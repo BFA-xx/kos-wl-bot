@@ -84,3 +84,16 @@ export function parseTelegramStartPayload(value: string): TelegramStartPayload {
 
   return { kind: "invalid" };
 }
+
+export const telegramEntries = (count: number) =>
+  `${count} ${count === 1 ? "entry" : "entries"}`;
+
+/** The line after someone enters. A team can keep the number to itself. */
+export function telegramEnteredText(
+  raffle: { hideEntries: boolean },
+  entryCount: number,
+): string {
+  return raffle.hideEntries
+    ? "Winners are drawn after entries close."
+    : `This raffle now has ${telegramEntries(entryCount)}.`;
+}
