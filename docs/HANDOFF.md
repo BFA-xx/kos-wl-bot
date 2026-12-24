@@ -25,7 +25,8 @@ Previous audited production baseline: `d079d52`
 - `RafflePreview.tsx` on the site shows the same post; change them together.
 - The name above a post is the bot's nickname in that server. KOS had set it to
   "KOS"; the bot's own name is Mazli.
-- Not yet sent to a real Discord server: post samples in a test channel first.
+- Discord accepted samples of all three cards. Don't look for samples in
+  #bot-signals: the bot deletes every message there (`controlChannel.ts`).
 
 ## New name: Mazli (2026-12-24)
 
