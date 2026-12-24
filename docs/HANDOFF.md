@@ -67,6 +67,11 @@ Previous audited production baseline: `d079d52`
   It is tried once per browser and stops by itself on 2027-01-01, when no old
   sign-in can be left. Then delete it, `app/api/auth/carry` and its part of
   `middleware.ts`.
+- Sign-ins no longer end after 7 days (the owner's choice, 2026-12-24). Opening
+  a page renews them for 400 days, the longest a browser keeps a cookie
+  (`lib/session.ts`). There is no list of open sign-ins, so one can only be ended
+  by signing out in that browser, or for everyone by changing
+  `DASHBOARD_SESSION_TOKEN`.
 - The Telegram webhook still points at the old address, which keeps answering.
 - To go back: set the settings to `https://raffle.koslabs.app` again, and build.
 

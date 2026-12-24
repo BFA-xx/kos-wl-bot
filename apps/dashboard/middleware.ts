@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { CARRY_COOKIE, CARRY_TRIED, shouldCarry } from "@/lib/carry-sign-in";
 import { addressAfterMove } from "@/lib/old-address";
-import { verifySession } from "@/lib/session";
+import {
+  isPageVisit,
+  sessionCookie,
+  shouldRenew,
+  signSession,
+  verifySession,
+} from "@/lib/session";
 
 const SESSION_COOKIE = "kos_session";
 
@@ -35,6 +41,29 @@ export async function middleware(req: NextRequest) {
     }
     return NextResponse.redirect(moved, 308);
   }
+
+  /**
+   * Show the page, and renew the sign-in of whoever opens it. Only on opening
+   * a page: a request still running in the background while someone signs out
+   * would otherwise sign them in again.
+   */
+  const show = async () => {
+    const res = NextResponse.next();
+    if (!secret || !isPageVisit(req.method, req.headers)) return res;
+    const session = await verifySession(
+      req.cookies.get(SESSION_COOKIE)?.value,
+      secret,
+    );
+    if (session && shouldRenew(session)) {
+      const { sub, name } = session;
+      res.cookies.set(
+        SESSION_COOKIE,
+        await signSession({ sub, name }, secret),
+        sessionCookie(),
+      );
+    }
+    return res;
+  };
 
   /** Look for a sign-in at the old address before asking for a new one. */
   const carry = () => {
@@ -108,7 +137,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/apple-icon.png" ||
     pathname === "/opengraph-image.png"
   ) {
-    return NextResponse.next();
+    return pathname.startsWith("/api/") ? NextResponse.next() : show();
   }
 
   if (!secret) return NextResponse.next(); // auth disabled
@@ -117,7 +146,8 @@ export async function middleware(req: NextRequest) {
     req.cookies.get(SESSION_COOKIE)?.value,
     secret,
   );
-  if (session) return NextResponse.next();
+  if (session)
+    return pathname.startsWith("/api/") ? NextResponse.next() : show();
 
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

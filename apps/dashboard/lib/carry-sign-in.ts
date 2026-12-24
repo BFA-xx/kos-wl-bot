@@ -10,11 +10,17 @@
  * The mark ties a pass to the browser that asked for it, so a pass is no use
  * to anyone else and a link can't sign someone into another person's account.
  *
- * A sign-in lasts 7 days and none can start at the old address any more, so
- * this has nothing left to do after CARRY_UNTIL. Delete it then.
+ * Sign-ins made at the old address last 7 days, and none can start or be
+ * renewed there any more, so this has nothing left to do after CARRY_UNTIL.
+ * Delete it then.
  */
 import { OLD_HOSTS } from "./old-address";
-import { signSession, verifySession, type SessionPayload } from "./session";
+import {
+  isPageVisit,
+  signSession,
+  verifySession,
+  type SessionPayload,
+} from "./session";
 
 export const CARRY_UNTIL = Date.UTC(2027, 0, 1);
 /** The mark. It stays after the try, so signing out isn't undone by a retry. */
@@ -57,7 +63,6 @@ export function shouldCarry(
 ): boolean {
   const origin = newOrigin(current);
   if (!origin || now >= CARRY_UNTIL || request.tried) return false;
-  if (request.method !== "GET") return false;
   if (request.host.toLowerCase() !== new URL(origin).host) return false;
   if (request.search.has(CARRY_TRIED) || request.search.has("error"))
     return false;
@@ -66,13 +71,7 @@ export function shouldCarry(
     request.pathname !== "/api/auth/discord/login"
   )
     return false;
-  // Someone opening a page, not the app loading one in the background.
-  const mode = request.headers.get("sec-fetch-mode");
-  return (
-    (request.headers.get("accept") ?? "").includes("text/html") &&
-    !request.headers.has("rsc") &&
-    (mode === null || mode === "navigate")
-  );
+  return isPageVisit(request.method, request.headers);
 }
 
 const isSignIn = (path: string) =>
