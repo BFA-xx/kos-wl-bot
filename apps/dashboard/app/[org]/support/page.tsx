@@ -3,12 +3,12 @@ import { SupportContact } from "@/components/SupportContact";
 import { PageTitle, SectionTitle } from "@/components/ui";
 import { TEAM_ROLES } from "@/lib/team-roles";
 
-export const metadata = { title: "Guide and help — KOS" };
+export const metadata = { title: "Guide and help — Mazli" };
 
 const STEPS: { title: string; body: string; path: string; link: string }[] = [
   {
     title: "Set up your server",
-    body: "Pick your Discord server, add KOS, and choose where raffles go and who can run them. You need to own the server or have Manage Server.",
+    body: "Pick your Discord server, add Mazli, and choose where raffles go and who can run them. You need to own the server or have Manage Server.",
     path: "setup",
     link: "Open the setup",
   },
@@ -125,7 +125,7 @@ export default function SupportPage({ params }: { params: { org: string } }) {
           Still stuck?
         </h2>
         <p className="mt-1.5 text-[15px] text-kos-muted">
-          Write to the KOS team. We usually answer within a day.
+          Write to the Mazli team. We usually answer within a day.
         </p>
         <SupportContact />
       </section>

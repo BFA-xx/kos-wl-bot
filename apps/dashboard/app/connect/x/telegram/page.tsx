@@ -1,4 +1,4 @@
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { LiveColour } from "@/components/live/LiveColour";
 import { RaffleArt } from "@/components/member/RaffleArt";
 import { telegramConfig } from "@/lib/telegram";
@@ -13,7 +13,7 @@ const MESSAGES: Record<string, { title: string; body: string; ok?: boolean }> = 
   },
   not_configured: {
     title: "Connecting X isn’t set up yet",
-    body: "Ask the KOS team to finish the bot’s X setup.",
+    body: "Ask the Mazli team to finish the bot’s X setup.",
   },
   invalid_link: { title: "That link is incomplete", body: "Open the link from Telegram again." },
   expired_link: {
@@ -28,7 +28,7 @@ const MESSAGES: Record<string, { title: string; body: string; ok?: boolean }> = 
   profile_fetch_failed: { title: "Couldn’t read your X profile", body: "Try again from Telegram." },
   already_linked_elsewhere: {
     title: "That X account is already in use",
-    body: "It’s connected to a different KOS member. Use your own X account, or ask the team.",
+    body: "It’s connected to a different Mazli member. Use your own X account, or ask the team.",
   },
 };
 
@@ -40,7 +40,7 @@ export default function TelegramXConnectPage({
 }) {
   const state = MESSAGES[searchParams.x ?? ""] ?? {
     title: "Connect X from Telegram",
-    body: "Open the KOS bot and tap “Connect X” to start.",
+    body: "Open the Mazli bot and tap “Connect X” to start.",
   };
   const { botUsername } = telegramConfig();
 
@@ -49,7 +49,7 @@ export default function TelegramXConnectPage({
       <LiveColour name={state.title} />
       <div className="order-2 flex min-w-0 flex-col lg:order-1">
         <div className="hidden h-24 items-center lg:flex">
-          <KosLogo className="h-6" />
+          <MazliLogo className="h-6" />
         </div>
         <div className="flex flex-1 flex-col pt-8 lg:justify-center lg:pb-24 lg:pt-0">
           <h1 className="max-w-[14ch] text-5xl font-semibold leading-[0.98] tracking-[-0.05em] sm:text-6xl">
@@ -78,7 +78,7 @@ export default function TelegramXConnectPage({
         />
       </div>
       <div className="absolute left-4 top-5 lg:hidden">
-        <KosLogo className="h-6" />
+        <MazliLogo className="h-6" />
       </div>
     </main>
   );

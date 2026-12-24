@@ -21,7 +21,7 @@ The split that works best:
 
 ```bash
 export PATH="$HOME/.nvm/versions/node/v22.19.0/bin:$PATH"
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 DATABASE_URL="<your-neon-url>" pnpm db:migrate:deploy
 ```
 

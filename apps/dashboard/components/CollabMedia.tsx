@@ -27,7 +27,7 @@ export function PartnerMark({
           onError={() => setFailed(true)}
         />
       ) : (
-        <DrawnArt name={name || "KOS"} />
+        <DrawnArt name={name || "Mazli"} />
       )}
     </div>
   );
@@ -68,7 +68,7 @@ export function RaffleBanner({
         />
       ) : (
         <span className="absolute inset-0">
-          <DrawnArt name={name || "KOS"} />
+          <DrawnArt name={name || "Mazli"} />
         </span>
       )}
     </div>

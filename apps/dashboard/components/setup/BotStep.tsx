@@ -82,11 +82,11 @@ export function BotStep({
     <>
       <StepHead
         step={2}
-        title={botIn ? "KOS is in" : "Add KOS to your server"}
+        title={botIn ? "Mazli is in" : "Add Mazli to your server"}
         about={
           botIn
             ? `The bot is already in ${server.name}.`
-            : "Discord opens and lists what KOS may do. Press Authorize and this page moves on."
+            : "Discord opens and lists what Mazli may do. Press Authorize and this page moves on."
         }
       />
       <form
@@ -180,7 +180,7 @@ export function BotStep({
             disabled={!data || (!org && (!name.trim() || !slug))}
             className="kos-btn-primary min-h-14 px-7 text-lg max-sm:w-full"
           >
-            {botIn ? "Carry on" : "Add KOS"}
+            {botIn ? "Carry on" : "Add Mazli"}
           </WorkButton>
           <button
             type="button"

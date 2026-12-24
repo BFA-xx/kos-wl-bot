@@ -1,3 +1,4 @@
+import { PUBLIC_RAFFLE_HOST } from "./raffle-share";
 import {
   drawGround,
   drawLogo,
@@ -76,10 +77,10 @@ export async function drawStatsImage(
 
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = color("--kos-fg");
-  drawLogo(ctx, WIDTH - EDGE, 104, 150);
+  drawLogo(ctx, WIDTH - EDGE, 104, 210, color("--kos-primary"));
   ctx.font = font(34, 500);
   ctx.fillStyle = color("--kos-muted");
-  text(`${stats.name} raffles, ${stats.span}`, EDGE, 100, wide - 220);
+  text(`${stats.name} raffles, ${stats.span}`, EDGE, 100, wide - 280);
 
   const total = stats.entries.toLocaleString("en-US");
   ctx.fillStyle = color("--kos-fg");
@@ -174,6 +175,6 @@ export async function drawStatsImage(
   ctx.fillStyle = color("--kos-muted");
   ctx.font = font(24, 500);
   ctx.textAlign = "right";
-  ctx.fillText("raffle.koslabs.app", WIDTH - EDGE, HEIGHT - 36);
+  ctx.fillText(PUBLIC_RAFFLE_HOST, WIDTH - EDGE, HEIGHT - 36);
   return sheet.done();
 }

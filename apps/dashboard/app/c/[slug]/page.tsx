@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { Crest } from "@/components/Face";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { LocalTime } from "@/components/LocalTime";
 import { LiveColour } from "@/components/live/LiveColour";
 import { RaffleArt } from "@/components/member/RaffleArt";
@@ -70,10 +70,10 @@ export default async function CommunityPage({
       <div className="flex h-16 items-center justify-between sm:h-20">
         <Link
           href="/me"
-          aria-label="KOS home"
+          aria-label="Mazli home"
           className="kos-focus -my-2 flex min-h-11 items-center"
         >
-          <KosLogo className="h-6" />
+          <MazliLogo className="h-6" />
         </Link>
         <Link
           href="/me/communities?view=all"

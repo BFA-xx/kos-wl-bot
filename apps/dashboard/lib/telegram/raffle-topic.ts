@@ -25,7 +25,7 @@ function currentSettings(
 interface TopicCommand {
   setting: "raffleTopicId" | "welcomeTopicId";
   command: "/raffletopic" | "/welcometopic";
-  subject: "KOS raffles" | "KOS welcome messages";
+  subject: "Mazli raffles" | "Mazli welcome messages";
   destination: "the topic" | "Start Here";
   auditAction: "TELEGRAM_RAFFLE_TOPIC_SET" | "TELEGRAM_WELCOME_TOPIC_SET";
 }
@@ -110,7 +110,7 @@ export function registerTelegramRaffleTopicHandlers(bot: Bot): void {
     configureTelegramTopic(ctx, {
       setting: "raffleTopicId",
       command: "/raffletopic",
-      subject: "KOS raffles",
+      subject: "Mazli raffles",
       destination: "the topic",
       auditAction: "TELEGRAM_RAFFLE_TOPIC_SET",
     }),
@@ -119,7 +119,7 @@ export function registerTelegramRaffleTopicHandlers(bot: Bot): void {
     configureTelegramTopic(ctx, {
       setting: "welcomeTopicId",
       command: "/welcometopic",
-      subject: "KOS welcome messages",
+      subject: "Mazli welcome messages",
       destination: "Start Here",
       auditAction: "TELEGRAM_WELCOME_TOPIC_SET",
     }),

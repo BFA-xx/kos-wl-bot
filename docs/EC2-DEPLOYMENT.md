@@ -50,7 +50,7 @@ sudo timedatectl set-timezone Africa/Lagos   # use your timezone
 Easiest is a **private GitHub repo**. On your laptop:
 
 ```bash
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 git init && git add . && git commit -m "KOS WL Bot"
 git branch -M main
 git remote add origin git@github.com:YOURNAME/kos-wl-bot.git
@@ -65,7 +65,7 @@ cd kos-wl-bot && pnpm install
 ```
 
 (No GitHub? From your laptop:
-`rsync -av --exclude node_modules --exclude .next "/Users/adebayodaniel/KOS RAF/" ubuntu@SERVER:~/kos-wl-bot/`)
+`rsync -av --exclude node_modules --exclude .next "$HOME/KOS RAF/" ubuntu@SERVER:~/kos-wl-bot/`)
 
 ## 4. Create the database (separate from Mintooor's)
 

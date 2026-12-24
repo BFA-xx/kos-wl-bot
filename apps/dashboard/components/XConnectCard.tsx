@@ -10,7 +10,7 @@ import { Said } from "@/components/ui";
 const MESSAGES: Record<string, { text: string; bad?: boolean }> = {
   linked: { text: "X is connected." },
   not_configured: {
-    text: "X can’t be connected yet. Ask the KOS team.",
+    text: "X can’t be connected yet. Ask the Mazli team.",
     bad: true,
   },
   invalid_state: { text: "That took too long. Try again.", bad: true },
@@ -23,7 +23,7 @@ const MESSAGES: Record<string, { text: string; bad?: boolean }> = {
     bad: true,
   },
   already_linked_elsewhere: {
-    text: "That X account belongs to someone else on KOS.",
+    text: "That X account belongs to someone else on Mazli.",
     bad: true,
   },
 };

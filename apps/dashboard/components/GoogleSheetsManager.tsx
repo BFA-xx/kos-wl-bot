@@ -34,7 +34,7 @@ const CALLBACK_MESSAGES: Record<string, string> = {
   invalid_state: "That sign-in took too long. Start again.",
   no_code: "Google didn’t finish the sign-in. Start again.",
   exchange_failed:
-    "Google said no. If you connected before, remove KOS Raffles under third-party access in your Google account and try again.",
+    "Google said no. If you connected before, remove Mazli (or KOS Raffles, its old name) under third-party access in your Google account and try again.",
   forbidden: "You’re not allowed to change this team’s settings.",
   not_configured: "Google Sheets isn’t set up on this site yet.",
   error: "Something went wrong with Google. Try again.",

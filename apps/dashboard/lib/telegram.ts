@@ -81,7 +81,7 @@ export async function verifyTelegramCommunity(chatId: string): Promise<{
 }> {
   const { botToken } = telegramConfig();
   if (!botToken)
-    return { ok: false, reason: "Telegram isn’t set up on KOS yet." };
+    return { ok: false, reason: "Telegram isn’t set up on Mazli yet." };
   const me = await callTelegramApi<{ id: number; username?: string }>(
     botToken,
     "getMe",
@@ -100,7 +100,7 @@ export async function verifyTelegramCommunity(chatId: string): Promise<{
     return {
       ok: false,
       reason:
-        "KOS can’t find that group. Check the chat ID, and that the KOS bot is in it.",
+        "Mazli can’t find that group. Check the chat ID, and that the Mazli bot is in it.",
     };
   const membership = await getTelegramChatMember(
     botToken,
@@ -114,7 +114,7 @@ export async function verifyTelegramCommunity(chatId: string): Promise<{
   ) {
     return {
       ok: false,
-      reason: "Make the KOS bot an admin in that group, then try again.",
+      reason: "Make the Mazli bot an admin in that group, then try again.",
     };
   }
   return { ok: true, name: chat.result.title?.trim() || chatId };
@@ -135,13 +135,13 @@ export async function telegramActorHasPermission(input: {
     select: { userId: true },
   });
   if (!account)
-    return { ok: false, reason: "Link this Telegram account to KOS first." };
+    return { ok: false, reason: "Link this Telegram account to Mazli first." };
   const org = await prisma.organization.findUnique({
     where: { id: input.organizationId },
     select: { ownerId: true, suspendedAt: true },
   });
   if (!org || org.suspendedAt)
-    return { ok: false, reason: "This KOS community is unavailable." };
+    return { ok: false, reason: "This Mazli community is unavailable." };
   if (org.ownerId === account.userId)
     return { ok: true, userId: account.userId };
   const member = await prisma.organizationMember.findUnique({
@@ -163,7 +163,7 @@ export async function telegramActorHasPermission(input: {
   ) {
     return {
       ok: false,
-      reason: `Missing KOS permission: ${input.permission}.`,
+      reason: `Missing Mazli permission: ${input.permission}.`,
     };
   }
   return { ok: true, userId: account.userId };

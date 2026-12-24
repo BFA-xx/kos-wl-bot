@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DiscordButton } from "@/components/DiscordButton";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { DrawnArt } from "@/components/live/DrawnArt";
 import { LiveColour } from "@/components/live/LiveColour";
 
@@ -42,7 +42,7 @@ export default function LoginPage() {
       <LiveColour name={art} />
       <div className="order-2 flex min-w-0 flex-col lg:order-1">
         <div className="hidden h-24 items-center lg:flex">
-          <KosLogo className="h-6" />
+          <MazliLogo className="h-6" />
         </div>
         <div className="flex flex-1 flex-col pt-8 lg:justify-center lg:pb-24 lg:pt-0">
           <h1 className="max-w-[11ch] text-[52px] font-semibold leading-[0.96] tracking-[-0.055em] sm:text-7xl xl:text-[88px]">
@@ -66,7 +66,7 @@ export default function LoginPage() {
           />
           <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-kos-muted">
             New here? Signing in creates your account. By continuing you agree
-            to KOS’s terms.{" "}
+            to Mazli’s terms.{" "}
             <a href="/privacy" className="underline underline-offset-4">
               Privacy policy
             </a>
@@ -92,7 +92,7 @@ export default function LoginPage() {
         </button>
       </div>
       <div className="order-0 absolute left-4 top-5 lg:hidden">
-        <KosLogo className="h-6" />
+        <MazliLogo className="h-6" />
       </div>
     </main>
   );

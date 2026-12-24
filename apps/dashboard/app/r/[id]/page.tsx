@@ -3,7 +3,7 @@ import { legacyTaskDisplayLabel } from "@/lib/legacy-raffle-tasks";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { PublicThemeBridge } from "@/components/PublicThemeBridge";
 import { PublicColour } from "@/components/live/LiveColour";
 import {
@@ -17,12 +17,14 @@ import { raffleFacts, raffleProject } from "@/lib/raffle-project";
 import { sanitizeHttpUrl } from "@/lib/raffle-input";
 import { xProfileUrl } from "@/lib/organization-social";
 import {
+  PUBLIC_RAFFLE_ORIGIN,
   canonicalRaffleBannerUrl,
   parsePublicRaffleReference,
   publicRafflePath,
   publicRaffleUrl,
 } from "@/lib/raffle-share";
 import { getPublicRaffle } from "@/lib/public-raffle";
+import { bannerSource, rafflePreviewPath } from "@/lib/raffle-preview";
 import { TASK_TYPE_LABELS } from "@/lib/verify";
 import { walletChainLabel } from "@/lib/wallet-validation";
 
@@ -36,13 +38,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const id = parsePublicRaffleReference(params.id);
   const data = id ? await getPublicRaffle(id) : null;
-  if (!data) return { title: "Raffle not found · KOS" };
+  if (!data) return { title: "Raffle not found · Mazli" };
 
   const { raffle, organization } = data;
   const title = `${raffle.projectName} · ${raffle.title}`;
   const description =
     raffle.description?.trim().slice(0, 200) ||
-    `Join ${organization.name}'s ${raffle.projectName} raffle on KOS.`;
+    `Join ${organization.name}'s ${raffle.projectName} raffle on Mazli.`;
   const identity = {
     raffleId: raffle.id,
     organizationSlug: organization.slug,
@@ -50,30 +52,40 @@ export async function generateMetadata({
   };
   const url = publicRaffleUrl(identity);
   const bannerUrl = canonicalRaffleBannerUrl(raffle.id, raffle.bannerUrl);
+  // A banner from anywhere else is shown as it is.
+  const picture =
+    bannerUrl && !bannerSource(bannerUrl)
+      ? { url: bannerUrl, alt: `${raffle.projectName} raffle banner` }
+      : {
+          url: `${PUBLIC_RAFFLE_ORIGIN}${rafflePreviewPath({
+            raffleId: raffle.id,
+            projectName: raffle.projectName,
+            title: raffle.title,
+            community: organization.name,
+            bannerUrl,
+          })}`,
+          width: 1200,
+          height: 630,
+          alt: `${raffle.projectName} raffle on Mazli`,
+        };
 
   return {
-    title: `${title} · KOS Raffles`,
+    title: `${title} · Mazli`,
     description,
     alternates: { canonical: url },
     openGraph: {
       type: "website",
       url,
-      siteName: "KOS Raffles",
+      siteName: "Mazli",
       title,
       description,
-      ...(bannerUrl
-        ? {
-            images: [
-              { url: bannerUrl, alt: `${raffle.projectName} raffle banner` },
-            ],
-          }
-        : {}),
+      images: [picture],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(bannerUrl ? { images: [bannerUrl] } : {}),
+      images: [picture],
     },
     robots: { index: true, follow: true },
   };
@@ -167,10 +179,10 @@ export default async function ShareableRafflePage({
         <header className="flex h-16 items-center md:h-20">
           <Link
             href="/"
-            aria-label="KOS home"
+            aria-label="Mazli home"
             className="kos-focus inline-flex h-11 items-center"
           >
-            <KosLogo />
+            <MazliLogo />
           </Link>
         </header>
 
@@ -302,7 +314,7 @@ export default async function ShareableRafflePage({
             href="/about"
             className="kos-focus inline-flex min-h-11 items-center hover:text-kos-fg"
           >
-            About KOS
+            About Mazli
           </Link>
           <Link
             href="/privacy"
@@ -369,6 +381,6 @@ function getRules(
     ...(options.requireWallet
       ? ["Register a supported wallet before joining."]
       : []),
-    "Winners are selected by KOS's verifiable draw engine.",
+    "Winners are selected by Mazli's verifiable draw engine.",
   ];
 }

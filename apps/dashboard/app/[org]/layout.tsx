@@ -38,7 +38,7 @@ export default async function OrgLayout({
           {org.name} is paused
         </h1>
         <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-kos-muted">
-          KOS has paused this team, so its pages are closed for now. If you
+          Mazli has paused this team, so its pages are closed for now. If you
           think that’s a mistake, write to us.
         </p>
         <a

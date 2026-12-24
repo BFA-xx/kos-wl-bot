@@ -174,7 +174,7 @@ export async function evaluateTelegramRaffleAccess(
       null,
       [
         pending("approval", "Access approved"),
-        pending("profile", "KOS profile linked"),
+        pending("profile", "Mazli profile linked"),
         pending("status", "Raffle open"),
         pending("requirements", "Entry requirements"),
       ],
@@ -200,11 +200,11 @@ export async function evaluateTelegramRaffleAccess(
     return blocked(
       rejected ? "approval_rejected" : "approval_pending",
       rejected
-        ? "Your KOS community access request was not approved."
-        : "Your KOS community access request is waiting for team approval.",
+        ? "Your Mazli community access request was not approved."
+        : "Your Mazli community access request is waiting for team approval.",
       null,
       [
-        pending("profile", "KOS profile linked"),
+        pending("profile", "Mazli profile linked"),
         pending("status", "Raffle open"),
         pending("requirements", "Entry requirements"),
       ],
@@ -225,9 +225,9 @@ export async function evaluateTelegramRaffleAccess(
   if (!account) {
     checks.push({
       key: "profile",
-      label: "KOS profile linked",
+      label: "Mazli profile linked",
       status: "fail",
-      detail: "Connect Telegram from your KOS profile.",
+      detail: "Connect Telegram from your Mazli profile.",
     });
     return blocked(
       "not_linked",
@@ -241,7 +241,7 @@ export async function evaluateTelegramRaffleAccess(
   }
   checks.push({
     key: "profile",
-    label: "KOS profile linked",
+    label: "Mazli profile linked",
     status: "pass",
   });
 
@@ -322,11 +322,11 @@ export async function evaluateTelegramRaffleAccess(
       detail:
         discordMember === "not_member"
           ? "Join the Discord server for this community."
-          : "KOS could not reach Discord just now.",
+          : "Mazli could not reach Discord just now.",
     });
     return blocked(
       "discord_unconfirmed",
-      "KOS could not confirm your Discord membership right now.",
+      "Mazli could not confirm your Discord membership right now.",
     );
   }
   checks.push({

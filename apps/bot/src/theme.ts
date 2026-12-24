@@ -1,13 +1,17 @@
 import { config } from "./config.js";
 
 /**
- * KOS brand system — premium, minimal, NFT-native. Black background,
+ * Mazli brand system — premium, minimal, NFT-native. Black background,
  * white typography, silver/grey accents. No bright colors.
  */
 export const KOS = {
   name: config.KOS_BRAND_NAME,
   logoUrl: config.KOS_LOGO_URL,
-  footer: "Powered by KOS",
+  /** The small picture beside "Powered by Mazli" under public posts. */
+  footerIcon:
+    config.KOS_LOGO_URL ??
+    new URL("/icon.png", config.PUBLIC_RAFFLE_ORIGIN).toString(),
+  footer: "Powered by Mazli",
 
   colors: {
     // Discord renders embeds on a dark surface; near-black keeps the bar subtle.

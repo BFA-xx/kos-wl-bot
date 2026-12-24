@@ -26,7 +26,7 @@ import { telegramConfig } from "@/lib/telegram";
 const REQUEST_LIMIT = 2;
 
 const DISCORD_PATTERN =
-  /(?:^|[^\p{L}\p{N}_])kos[\s_-]*discord(?=$|[^\p{L}\p{N}_])/iu;
+  /(?:^|[^\p{L}\p{N}_])(?:kos|mazli)[\s_-]*discord(?=$|[^\p{L}\p{N}_])/iu;
 
 export function asksForKosDiscord(text: string): boolean {
   return !text.trimStart().startsWith("/") && DISCORD_PATTERN.test(text);
@@ -104,8 +104,8 @@ export async function handleKosDiscordRequest(
 
   await ctx.reply(
     community.discordAccessCode
-      ? "Here is the KOS Discord. It asks for an entry code — tap below and KOS Bot will send it to you privately."
-      : "Here is the KOS Discord.",
+      ? "Here is the Discord. It asks for an entry code — tap below and Mazli Bot will send it to you privately."
+      : "Here is the Discord.",
     {
       reply_markup: keyboard,
       link_preview_options: { is_disabled: true },
@@ -122,7 +122,7 @@ export async function handleKosDiscordRequest(
  */
 export async function sendDiscordCodePrivately(ctx: Context): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
-    await ctx.reply("Ask KOS Bot for the entry code in a private chat.");
+    await ctx.reply("Ask Mazli Bot for the entry code in a private chat.");
     return;
   }
   const membership = await prisma.telegramCommunityMember.findFirst({
@@ -143,7 +143,7 @@ export async function sendDiscordCodePrivately(ctx: Context): Promise<void> {
   });
   if (!membership?.community.discordAccessCode) {
     await ctx.reply(
-      "No KOS Discord code is available for you yet. Join the KOS Telegram community first.",
+      "No Discord code is available for you yet. Join the Telegram community first.",
     );
     return;
   }
@@ -155,7 +155,7 @@ export async function sendDiscordCodePrivately(ctx: Context): Promise<void> {
     : undefined;
   await ctx.reply(
     [
-      "KOS Discord entry code:",
+      "Discord entry code:",
       `<code>${escapeTelegramHtml(membership.community.discordAccessCode)}</code>`,
       "",
       "Keep it to yourself — it is what keeps the server closed.",
@@ -196,7 +196,7 @@ async function communityForAdmin(ctx: Context, rest: string) {
 
 async function setDiscordInvite(ctx: Context): Promise<void> {
   if (ctx.chat?.type !== "private") {
-    await ctx.reply("Set the Discord link in a private chat with KOS Bot.");
+    await ctx.reply("Set the Discord link in a private chat with Mazli Bot.");
     return;
   }
   const { allowed, value } = await communityForAdmin(
@@ -206,7 +206,7 @@ async function setDiscordInvite(ctx: Context): Promise<void> {
   if (allowed.length !== 1) {
     await ctx.reply(
       allowed.length === 0
-        ? "You cannot edit settings for a KOS community."
+        ? "You cannot edit settings for a Mazli community."
         : "You manage several communities. Use /setdiscord <chat-id> <url>.",
     );
     return;
@@ -249,7 +249,7 @@ async function setDiscordInvite(ctx: Context): Promise<void> {
     data: { discordInviteUrl: url },
   });
   await ctx.reply(
-    `Saved. "KOS Discord" in ${community.communityName} now answers with that link.`,
+    `Saved. "Mazli Discord" or "KOS Discord" in ${community.communityName} now answers with that link.`,
     { link_preview_options: { is_disabled: true } },
   );
 }
@@ -259,7 +259,7 @@ async function setDiscordCode(ctx: Context): Promise<void> {
     // Refuse rather than act: the command text carries the code, and in a
     // group it would sit in the scrollback for everyone.
     await ctx.reply(
-      "Set the entry code in a private chat with KOS Bot, never in the group.",
+      "Set the entry code in a private chat with Mazli Bot, never in the group.",
     );
     return;
   }
@@ -270,7 +270,7 @@ async function setDiscordCode(ctx: Context): Promise<void> {
   if (allowed.length !== 1) {
     await ctx.reply(
       allowed.length === 0
-        ? "You cannot edit settings for a KOS community."
+        ? "You cannot edit settings for a Mazli community."
         : "You manage several communities. Use /setdiscordcode <chat-id> <code>.",
     );
     return;

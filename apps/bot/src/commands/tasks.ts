@@ -21,7 +21,7 @@ export const tasksCommand: Command = {
   managerOnly: false,
   data: new SlashCommandBuilder()
     .setName("tasks")
-    .setDescription("Complete KOS tasks and earn points")
+    .setDescription("Complete Mazli tasks and earn points")
     .setDMPermission(false)
     .addSubcommand((s) =>
       s.setName("list").setDescription("List active tasks for this community"),
@@ -51,7 +51,7 @@ export const tasksCommand: Command = {
     const org = await orgForGuild(interaction.guildId);
     if (!org) {
       return interaction.reply({
-        content: "This server is not connected to a KOS organization yet.",
+        content: "This server is not connected to a Mazli organization yet.",
         flags: MessageFlags.Ephemeral,
       });
     }
@@ -116,7 +116,7 @@ async function listTasks(
         .setTitle(`${KOS.emoji.diamond} ${orgName} tasks`)
         .setDescription(description)
         .setFooter({
-          text: "Use /tasks verify to complete a task · Powered by KOS",
+          text: "Use /tasks verify to complete a task · Powered by Mazli",
         }),
     ],
     flags: MessageFlags.Ephemeral,

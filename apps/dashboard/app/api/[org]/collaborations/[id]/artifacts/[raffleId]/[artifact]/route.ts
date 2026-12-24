@@ -69,7 +69,7 @@ export const GET = withAccess(async (_request, { params }) => {
   return new Response(new Uint8Array(decrypted), {
     headers: {
       "content-type": artifact.type,
-      "content-disposition": `attachment; filename="KOS-${safeProject}-${raffleId}-${params.artifact}.${artifact.extension}"`,
+      "content-disposition": `attachment; filename="Mazli-${safeProject}-${raffleId}-${params.artifact}.${artifact.extension}"`,
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
     },

@@ -10,7 +10,7 @@ import {
 } from "react";
 import useSWR from "swr";
 import { IconCheck } from "@/components/icons";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { DrawnArt } from "@/components/live/DrawnArt";
 import { LiveColour } from "@/components/live/LiveColour";
 import { RaffleArt } from "@/components/member/RaffleArt";
@@ -111,7 +111,7 @@ export function SetupFlow({
   // The art is drawn from the name, so it changes as it is typed.
   const art = useDeferredValue(name);
   const done = [
-    org && server ? `KOS is in ${server.name}` : null,
+    org && server ? `Mazli is in ${server.name}` : null,
     channels ? `Raffles go to #${channels.raffles}` : null,
     channels ? `Winners go to #${channels.winners ?? channels.raffles}` : null,
     helpers > 0
@@ -126,10 +126,10 @@ export function SetupFlow({
         <div className="flex h-20 items-center justify-between lg:h-24">
           <Link
             href="/"
-            aria-label="KOS home"
+            aria-label="Mazli home"
             className="kos-focus -my-2 flex min-h-11 items-center"
           >
-            <KosLogo className="h-6" />
+            <MazliLogo className="h-6" />
           </Link>
           {step === "ready" ? null : (
             <Link

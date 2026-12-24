@@ -12,7 +12,7 @@ export default async function AdminFlagsPage() {
 
   return (
     <>
-      <PageTitle title="Feature flags" subtitle="Switch parts of KOS on or off for everyone." />
+      <PageTitle title="Feature flags" subtitle="Switch parts of Mazli on or off for everyone." />
         <FlagsManager
           initial={flags.map((f) => ({ key: f.key, enabled: f.enabled, description: f.description }))}
         />

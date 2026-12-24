@@ -68,7 +68,7 @@ export const POST = withAccess(async (request, { params }) => {
     if (!profile) {
       errors.push({
         row: row.row,
-        error: "This user has not registered a wallet for that chain in KOS.",
+        error: "This user has not registered a wallet for that chain in Mazli.",
       });
       continue;
     }
@@ -79,7 +79,7 @@ export const POST = withAccess(async (request, { params }) => {
     if (!registered.ok || registered.normalized !== row.address) {
       errors.push({
         row: row.row,
-        error: "The address does not match the user's registered KOS wallet.",
+        error: "The address does not match the user's registered Mazli wallet.",
       });
       continue;
     }

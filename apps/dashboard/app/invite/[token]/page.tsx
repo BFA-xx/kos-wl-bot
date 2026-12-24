@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import Link from "next/link";
 import { AcceptInvite } from "@/components/AcceptInvite";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { LiveColour } from "@/components/live/LiveColour";
 import { RaffleArt } from "@/components/member/RaffleArt";
 import { TEAM_ROLES } from "@/lib/team-roles";
@@ -33,7 +33,7 @@ export default async function InvitePage({
       {team ? <LiveColour name={team.name} src={team.logoUrl} /> : null}
       <div className="order-2 flex min-w-0 flex-col lg:order-1">
         <div className="hidden h-24 items-center lg:flex">
-          <KosLogo className="h-6" />
+          <MazliLogo className="h-6" />
         </div>
         <div className="flex flex-1 flex-col pt-8 lg:justify-center lg:pb-24 lg:pt-0">
           {valid && team ? (
@@ -77,7 +77,7 @@ export default async function InvitePage({
         />
       </div>
       <div className="absolute left-4 top-5 lg:hidden">
-        <KosLogo className="h-6" />
+        <MazliLogo className="h-6" />
       </div>
     </main>
   );

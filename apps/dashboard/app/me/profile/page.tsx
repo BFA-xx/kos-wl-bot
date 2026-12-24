@@ -55,7 +55,7 @@ export default async function MeProfilePage() {
             {name}
           </h1>
           <p className="mt-2 text-[15px] text-kos-muted">
-            @{user.username}. One account for every community on KOS.
+            @{user.username}. One account for every community on Mazli.
           </p>
         </div>
       </header>

@@ -19,7 +19,7 @@ export async function addressesWorkbook(
   mode: "addresses" | "full" = "addresses",
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "KOS Raffles";
+  wb.creator = "Mazli";
   const ws = wb.addWorksheet("Addresses");
   const includeSource = rows.some((row) => Boolean(row.source));
   const includeTeamMember = rows.some((row) => Boolean(row.teamMember));

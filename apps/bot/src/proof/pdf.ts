@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { MAZLI_LOGO, logoScale } from "./logo.js";
 
 export interface ProofReportData {
   raffleId: number;
@@ -40,8 +41,18 @@ export function renderProofPdf(data: ProofReportData): Promise<Buffer> {
     const H = doc.page.height;
     const M = 48;
 
-    // Full black background.
-    doc.rect(0, 0, W, H).fill(BG);
+    // Every page: black, with the Mazli logo at the bottom.
+    const dressPage = () => {
+      doc.rect(0, 0, W, H).fill(BG);
+      doc
+        .save()
+        .translate(M, H - 39)
+        .scale(logoScale(12));
+      for (const { path, color } of MAZLI_LOGO)
+        doc.path(path).fill(color, "even-odd");
+      doc.restore();
+    };
+    dressPage();
 
     // Header band.
     let y = M;
@@ -141,7 +152,7 @@ export function renderProofPdf(data: ProofReportData): Promise<Buffer> {
       for (const w of data.winners) {
         if (y > H - 120) {
           doc.addPage();
-          doc.rect(0, 0, W, H).fill(BG);
+          dressPage();
           y = M;
         }
         doc
@@ -165,7 +176,7 @@ export function renderProofPdf(data: ProofReportData): Promise<Buffer> {
     // Verification footer.
     if (y > H - 140) {
       doc.addPage();
-      doc.rect(0, 0, W, H).fill(BG);
+      dressPage();
       y = M;
     }
     y = Math.max(y + 16, H - 130);
@@ -191,12 +202,10 @@ export function renderProofPdf(data: ProofReportData): Promise<Buffer> {
     }
     doc
       .fillColor(MUTED)
-      .text(
-        `Generated ${new Date().toUTCString()} · Powered by KOS`,
-        M,
-        H - 36,
-        { width: W - M - M, align: "center" },
-      );
+      .text(`Generated ${new Date().toUTCString()}`, M, H - 36, {
+        width: W - M - M,
+        align: "right",
+      });
 
     doc.end();
   });

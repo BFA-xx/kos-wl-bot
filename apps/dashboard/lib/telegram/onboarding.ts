@@ -33,7 +33,7 @@ export async function activateApprovedOnboarding(
   const reward = await awardKosPoints({
     identityId,
     event: "ONBOARDING_COMPLETED",
-    reason: "KOS Telegram onboarding approved",
+    reason: "Mazli Telegram onboarding approved",
     source: "telegram_onboarding",
     referenceId: identityId,
   });
@@ -122,7 +122,7 @@ export async function notifyTelegramOnboardingAdmins(
         .sendMessage(
           administrator.user.id,
           [
-            "New KOS access request",
+            "New Mazli access request",
             "",
             `${identity.displayName}${username ? ` (@${username})` : ""} completed onboarding for ${community.communityName}.`,
             `X: ${xUsername ? `@${xUsername}` : "not linked"}`,

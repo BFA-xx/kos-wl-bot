@@ -112,10 +112,10 @@ export function formatTelegramDate(date: Date): string {
 }
 
 function statusHeading(event: IntegrationDeliveryEvent): string {
-  if (event === "RAFFLE_STARTING") return "KOS RAFFLE IS LIVE";
-  if (event === "RAFFLE_COMPLETED") return "KOS RAFFLE COMPLETE";
-  if (event === "RAFFLE_CANCELLED") return "KOS RAFFLE CANCELLED";
-  return "KOS RAFFLE";
+  if (event === "RAFFLE_STARTING") return "MAZLI RAFFLE IS LIVE";
+  if (event === "RAFFLE_COMPLETED") return "MAZLI RAFFLE COMPLETE";
+  if (event === "RAFFLE_CANCELLED") return "MAZLI RAFFLE CANCELLED";
+  return "MAZLI RAFFLE";
 }
 
 async function deliverRaffleMessage(deliveryId: string): Promise<void> {
@@ -328,7 +328,7 @@ async function deliverWinners(input: {
   const identityByUser = new Map(
     identities.map((identity) => [identity.userId, identity]),
   );
-  let winners = "Results are available to authorized KOS administrators.";
+  let winners = "Results are available to authorized Mazli administrators.";
   if (input.visibility === "ANONYMOUS") {
     winners = input.raffle.winners.length
       ? input.raffle.winners

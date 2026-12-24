@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { Crest } from "@/components/Face";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { Calendar } from "@/components/calendar/Calendar";
 import { LiveColour } from "@/components/live/LiveColour";
 import { prisma } from "@/lib/db";
@@ -61,10 +61,10 @@ export default async function CommunityCalendarPage({
       <div className="flex h-16 items-center justify-between gap-4 sm:h-20">
         <Link
           href="/me"
-          aria-label="KOS home"
+          aria-label="Mazli home"
           className="kos-focus -my-2 flex min-h-11 items-center"
         >
-          <KosLogo className="h-6" />
+          <MazliLogo className="h-6" />
         </Link>
         <Link
           href={`/c/${org.slug}`}
@@ -82,7 +82,7 @@ export default async function CommunityCalendarPage({
           base="/"
           name={org.name}
           slug={org.slug}
-          shareNote="The link opens for anyone signed in to KOS and keeps itself up to date."
+          shareNote="The link opens for anyone signed in to Mazli and keeps itself up to date."
         />
       </div>
     </main>

@@ -81,7 +81,7 @@ export function buildRaffleEmbed(raffle: RaffleEmbedData): EmbedBuilder {
     .setDescription(head.join("\n"))
     .setFooter({
       text: `${KOS.footer} · Raffle #${raffle.id}`,
-      ...(KOS.logoUrl ? { iconURL: KOS.logoUrl } : {}),
+      iconURL: KOS.footerIcon,
     })
     .setTimestamp(new Date());
 

@@ -54,6 +54,7 @@ describe("KOS Discord trigger", () => {
 
   it("matches the phrase however it is written", () => {
     expect(asksForKosDiscord("KOS Discord")).toBe(true);
+    expect(asksForKosDiscord("Mazli Discord")).toBe(true);
     expect(asksForKosDiscord("where is the kos discord?")).toBe(true);
     expect(asksForKosDiscord("KOS_Discord")).toBe(true);
   });

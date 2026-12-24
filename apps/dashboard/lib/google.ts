@@ -159,7 +159,7 @@ export async function exchangeGoogleCode(
   if (!token.refresh_token) {
     throw new GoogleError(
       400,
-      "Google did not return a refresh token. Remove KOS Raffles from your Google account's third-party access and connect again.",
+      "Google did not return a refresh token. Remove Mazli (or KOS Raffles, its old name) from your Google account's third-party access and connect again.",
     );
   }
   const identity = decodeIdToken(token.id_token);

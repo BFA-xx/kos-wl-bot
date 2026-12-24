@@ -2049,7 +2049,7 @@ function ActivityTimeline({
             <div className="text-sm text-kos-muted">
               {item.actorId
                 ? (people.get(item.actorId)?.name ?? "Team member")
-                : "KOSraffles"}
+                : "Mazli"}
             </div>
           </div>
         </li>

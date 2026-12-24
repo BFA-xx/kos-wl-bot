@@ -32,10 +32,10 @@ export function KosStandingCard() {
   if (!data.linked) {
     return (
       <section className="min-w-0">
-        <SectionTitle>KOS level</SectionTitle>
+        <SectionTitle>Mazli level</SectionTitle>
         <Empty>
-          Connect Telegram to start earning KOS points and invite friends. They
-          follow you, so they show up here too.
+          Connect Telegram to start earning Mazli points and invite friends.
+          They follow you, so they show up here too.
         </Empty>
       </section>
     );
@@ -82,7 +82,7 @@ export function KosStandingCard() {
   return (
     <>
       <section className="min-w-0">
-        <SectionTitle>KOS level</SectionTitle>
+        <SectionTitle>Mazli level</SectionTitle>
         <KosLevel points={points} />
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-kos-border pt-5">
           <div className="min-w-0 flex-1 basis-52">
@@ -90,7 +90,7 @@ export function KosStandingCard() {
             <p className="mt-0.5 text-[15px] text-kos-muted">
               {referral.code
                 ? "You earn points once they finish signing up and a team lets them in."
-                : "You get a code when you sign up in the KOS bot."}
+                : "You get a code when you sign up in the Mazli bot."}
             </p>
             {referral.code ? (
               <p className="mt-1 text-sm text-kos-muted">
@@ -138,7 +138,7 @@ export function KosStandingCard() {
       ) : null}
 
       <section className="min-w-0">
-        <SectionTitle>Messages from the KOS bot</SectionTitle>
+        <SectionTitle>Messages from the Mazli bot</SectionTitle>
         <ul className="divide-y divide-kos-border border-t border-kos-border">
           {KOS_NOTIFICATION_KEYS.map((key) => (
             <li key={key}>

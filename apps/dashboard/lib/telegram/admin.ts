@@ -84,7 +84,7 @@ async function warnMember(ctx: Context): Promise<void> {
     return;
   }
   if (target.is_bot) {
-    await ctx.reply("Bots cannot receive KOS moderation warnings.");
+    await ctx.reply("Bots cannot receive Mazli moderation warnings.");
     return;
   }
   const reason = commandText(ctx).slice(0, 500) || "Community rules reminder";
@@ -245,11 +245,11 @@ async function stats(ctx: Context): Promise<void> {
     ]);
   await ctx.reply(
     [
-      `KOS stats for ${access.community.communityName}`,
+      `Mazli stats for ${access.community.communityName}`,
       `Tracked active Telegram members: ${members}`,
       `Pending approvals: ${pendingApprovals}`,
       `Live raffles: ${liveRaffles}`,
-      `Global KOS identities: ${identities}`,
+      `Global Mazli identities: ${identities}`,
       `Warnings recorded: ${warnings}`,
     ].join("\n"),
   );
@@ -418,14 +418,14 @@ async function buildApprovalQueue(communityId: string, page = 0, query = "") {
   if (total === 0) {
     lines.push(
       query
-        ? `No pending KOS access requests match "${escapeTelegramHtml(query)}".`
-        : "There are no pending KOS access requests.",
+        ? `No pending Mazli access requests match "${escapeTelegramHtml(query)}".`
+        : "There are no pending Mazli access requests.",
     );
   } else {
     lines.push(
       query
         ? `<b>Pending requests matching "${escapeTelegramHtml(query)}": ${total}</b>`
-        : `<b>Pending KOS access requests: ${total}</b>`,
+        : `<b>Pending Mazli access requests: ${total}</b>`,
     );
     lines.push(`Showing ${first}-${last}.`);
     lines.push("");
@@ -601,7 +601,7 @@ async function reviewApproval(
     decision === "approve" && member.status !== "ACTIVE"
       ? await ctx.api
           .createChatInviteLink(access.community.telegramChatId, {
-            name: `KOS approval ${member.telegramUserId}`.slice(0, 32),
+            name: `Mazli approval ${member.telegramUserId}`.slice(0, 32),
             expire_date: Math.floor(Date.now() / 1000) + 86_400,
             member_limit: 1,
           })
@@ -637,7 +637,7 @@ async function reviewApproval(
     .sendMessage(
       member.telegramUserId,
       decision === "approve"
-        ? `Your access to ${access.community.communityName} was approved.${points ? ` You received ${points} KOS points.` : ""}${invite ? " Use the private button below to join the Telegram community." : " You can now use its KOS raffles and member features."}`
+        ? `Your access to ${access.community.communityName} was approved.${points ? ` You received ${points} Mazli points.` : ""}${invite ? " Use the private button below to join the Telegram community." : " You can now use its Mazli raffles and member features."}`
         : `Your access request for ${access.community.communityName} was not approved. You can check your current access status below.`,
       { reply_markup: memberKeyboard },
     )
@@ -660,7 +660,7 @@ async function announce(ctx: Context): Promise<void> {
     await ctx.reply("Usage: /announce <message up to 3500 characters>");
     return;
   }
-  await ctx.api.sendMessage(ctx.chat.id, `KOS ANNOUNCEMENT\n\n${text}`, {
+  await ctx.api.sendMessage(ctx.chat.id, `MAZLI ANNOUNCEMENT\n\n${text}`, {
     link_preview_options: { is_disabled: true },
   });
   await prisma.auditLog.create({
@@ -704,7 +704,7 @@ async function givePoints(ctx: Context): Promise<void> {
   });
   if (!account) {
     await ctx.reply(
-      "That member must start KOS Bot before receiving KOS points.",
+      "That member must start Mazli Bot before receiving Mazli points.",
     );
     return;
   }
@@ -718,7 +718,7 @@ async function givePoints(ctx: Context): Promise<void> {
   });
   if (membership?.approvalStatus !== "APPROVED") {
     await ctx.reply(
-      "Approve this member's KOS community access before awarding points.",
+      "Approve this member's Mazli community access before awarding points.",
     );
     return;
   }
@@ -743,7 +743,7 @@ async function givePoints(ctx: Context): Promise<void> {
   });
   await ctx.reply(
     reward.awarded
-      ? `Awarded ${amount} KOS points.`
+      ? `Awarded ${amount} Mazli points.`
       : "This point award was already processed.",
   );
 }
@@ -776,7 +776,7 @@ async function unlinkMemberX(ctx: Context): Promise<void> {
     select: { identityId: true },
   });
   if (!account) {
-    await ctx.reply("That member has no KOS identity yet.");
+    await ctx.reply("That member has no Mazli identity yet.");
     return;
   }
 
@@ -824,11 +824,11 @@ async function inspectUser(ctx: Context): Promise<void> {
   await ctx.reply(
     [
       `Telegram ID: ${target.id}`,
-      `KOS identity: ${account?.identity.id ?? "not started"}`,
+      `Mazli identity: ${account?.identity.id ?? "not started"}`,
       `Identity status: ${account?.identity.status ?? "n/a"}`,
       `Onboarding: ${account?.identity.onboardingStatus ?? "n/a"}`,
       `Community state: ${membership?.status ?? "untracked"}`,
-      `KOS access: ${membership?.approvalStatus ?? "not requested"}`,
+      `Mazli access: ${membership?.approvalStatus ?? "not requested"}`,
     ].join("\n"),
   );
 }
@@ -870,9 +870,9 @@ async function settings(ctx: Context): Promise<void> {
     select: { slug: true },
   });
   await ctx.api
-    .sendMessage(ctx.from.id, "Open KOS organization settings.", {
+    .sendMessage(ctx.from.id, "Open Mazli organization settings.", {
       reply_markup: new InlineKeyboard().url(
-        "KOS settings",
+        "Mazli settings",
         `${dashboardOrigin()}/${organization.slug}/settings`,
       ),
     })
@@ -893,9 +893,9 @@ async function showPrivateSettings(
     where: { id: access.community.organizationId },
     select: { slug: true },
   });
-  await ctx.reply("Open KOS organization settings.", {
+  await ctx.reply("Open Mazli organization settings.", {
     reply_markup: new InlineKeyboard().url(
-      "KOS settings",
+      "Mazli settings",
       `${dashboardOrigin()}/${organization.slug}/settings`,
     ),
   });

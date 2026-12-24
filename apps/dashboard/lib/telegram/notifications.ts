@@ -14,7 +14,7 @@ export async function showTelegramNotificationPreferences(
 ): Promise<void> {
   if (!ctx.from || ctx.chat?.type !== "private") {
     await ctx.reply(
-      "Open notification settings in a private chat with KOS Bot.",
+      "Open notification settings in a private chat with Mazli Bot.",
     );
     return;
   }
@@ -36,7 +36,7 @@ export async function showTelegramNotificationPreferences(
   keyboard.text("Back", "nav:menu");
   await editOrReply(
     ctx,
-    "KOS notification preferences",
+    "Mazli notification preferences",
     { reply_markup: keyboard },
     edit,
   );

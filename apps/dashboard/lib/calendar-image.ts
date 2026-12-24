@@ -1,3 +1,4 @@
+import { PUBLIC_RAFFLE_HOST } from "./raffle-share";
 import {
   cutPath,
   drawCover,
@@ -186,11 +187,11 @@ export function drawHead(sheet: Sheet, whose: string, title: string) {
   const { ctx, color, font, text } = sheet;
   const wide = WIDTH - EDGE * 2;
   ctx.fillStyle = color("--kos-fg");
-  drawLogo(ctx, WIDTH - EDGE, 104, 150);
+  drawLogo(ctx, WIDTH - EDGE, 104, 210, color("--kos-primary"));
   ctx.textBaseline = "alphabetic";
   ctx.font = font(34, 500);
   ctx.fillStyle = color("--kos-muted");
-  text(whose, EDGE, 100, wide - 220);
+  text(whose, EDGE, 100, wide - 280);
   ctx.fillStyle = color("--kos-fg");
   ctx.letterSpacing = "-3px";
   const size = fitFontSize(
@@ -217,6 +218,6 @@ export function drawFoot(sheet: Sheet, height: number, day: number) {
     .find((part) => part.type === "timeZoneName")?.value;
   ctx.fillText(zone ? `Times are in ${zone}` : "", EDGE, height - 44);
   ctx.textAlign = "right";
-  ctx.fillText("raffle.koslabs.app", WIDTH - EDGE, height - 44);
+  ctx.fillText(PUBLIC_RAFFLE_HOST, WIDTH - EDGE, height - 44);
   ctx.textAlign = "left";
 }

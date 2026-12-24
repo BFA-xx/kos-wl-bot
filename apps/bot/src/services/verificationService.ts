@@ -168,7 +168,7 @@ export async function finalizeVerification(input: {
       (await member.guild.members.fetchMe().catch(() => null));
     if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
       throw new VerificationFlowError(
-        "KOS is missing Manage Roles.",
+        "Mazli is missing Manage Roles.",
         "ROLE_CONFIGURATION",
       );
     }
@@ -184,13 +184,13 @@ export async function finalizeVerification(input: {
       }
       if (!role.editable) {
         throw new VerificationFlowError(
-          `KOS cannot assign @${role.name}; move the bot role above it.`,
+          `Mazli cannot assign @${role.name}; move the bot role above it.`,
           "ROLE_CONFIGURATION",
         );
       }
     }
     if (newlyAdded.length > 0) {
-      await member.roles.add(newlyAdded, "KOS verification completed");
+      await member.roles.add(newlyAdded, "Mazli verification completed");
     }
     if (
       claim.settings.unverifiedRoleId &&
@@ -198,13 +198,13 @@ export async function finalizeVerification(input: {
     ) {
       await member.roles.remove(
         claim.settings.unverifiedRoleId,
-        "KOS verification completed",
+        "Mazli verification completed",
       );
     }
   } catch (error) {
     if (newlyAdded.length > 0) {
       await member.roles
-        .remove(newlyAdded, "Rollback incomplete KOS verification")
+        .remove(newlyAdded, "Rollback incomplete Mazli verification")
         .catch(() => undefined);
     }
     const reason =
@@ -280,7 +280,7 @@ export async function finalizeVerification(input: {
     return {
       success: false,
       message:
-        "Your roles were updated, but KOS could not save the final verification record. Please contact an administrator.",
+        "Your roles were updated, but Mazli could not save the final verification record. Please contact an administrator.",
       reason,
     };
   }

@@ -6,6 +6,8 @@ const nextConfig = {
     serverComponentsExternalPackages: ["@prisma/client"],
     // Allow importing the workspace db package from the monorepo root.
     externalDir: true,
+    // The font of the picture shown under a shared raffle link.
+    outputFileTracingIncludes: { "/r/**": ["./assets/fonts/*.ttf"] },
   },
 };
 

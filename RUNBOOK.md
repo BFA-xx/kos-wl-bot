@@ -84,7 +84,7 @@ in Discord for normal changes.
 ## Roll back a bad deploy
 The previous build is still in git. On your Mac:
 ```
-cd "/Users/adebayodaniel/KOS RAF"
+cd "$HOME/KOS RAF"
 git log --oneline -5            # find the last good commit hash
 git revert <bad-commit>         # or: git reset --hard <good-commit>
 ./scripts/deploy-ec2.sh

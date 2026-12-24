@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   const organization = connection?.organization;
   if (!organization) {
     return NextResponse.json(
-      { error: "This server is not connected to a KOS organization." },
+      { error: "This server is not connected to a Mazli organization." },
       { status: 404 },
     );
   }

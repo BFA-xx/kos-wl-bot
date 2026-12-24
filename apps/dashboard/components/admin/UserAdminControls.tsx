@@ -30,7 +30,7 @@ export function UserAdminToggle({
         : `Make ${name} a super admin?`,
       body: isSuperAdmin
         ? "They keep their own teams."
-        : "They’ll see and change every community on KOS.",
+        : "They’ll see and change every community on Mazli.",
       action: isSuperAdmin ? "take it away" : "make them admin",
     });
     if (!yes) return;

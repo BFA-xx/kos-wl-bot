@@ -27,7 +27,7 @@ export async function ensureReferralCode(identityId: string): Promise<string> {
     });
     if (current.referralCode) return current.referralCode;
   }
-  throw new Error("Could not allocate a KOS referral code");
+  throw new Error("Could not allocate a Mazli referral code");
 }
 
 export async function recordReferral(
@@ -82,7 +82,7 @@ export async function completeReferral(
   await awardKosPoints({
     identityId: referral.referrerIdentityId,
     event: "REFERRAL_COMPLETED",
-    reason: "KOS referral completed",
+    reason: "Mazli referral completed",
     source: "telegram_referral",
     referenceId: referral.id,
   });

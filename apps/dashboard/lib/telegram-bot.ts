@@ -59,7 +59,7 @@ async function publishFromTelegram(ctx: Context, rawId: string): Promise<void> {
   });
   if (!community || community.status !== "ACTIVE") {
     await ctx.reply(
-      `This Telegram community is not authorized in KOS.\n\nChat ID: ${ctx.chat.id}\nAdd it under your KOS organization Settings.`,
+      `This Telegram community is not authorized in Mazli.\n\nChat ID: ${ctx.chat.id}\nAdd it under your Mazli organization Settings.`,
     );
     return;
   }
@@ -208,7 +208,7 @@ async function enterFromTelegram(ctx: Context, tokenId: string): Promise<void> {
     await awardKosPoints({
       identityId: identity.id,
       event: "RAFFLE_ENTERED",
-      reason: `Entered KOS raffle #${publication.raffle.id}`,
+      reason: `Entered Mazli raffle #${publication.raffle.id}`,
       source: "kos_raffle",
       referenceId: String(publication.raffle.id),
     });
@@ -267,7 +267,7 @@ async function attestTaskFromTelegram(
     !Number.isSafeInteger(taskIndex) ||
     taskIndex < 0
   ) {
-    await answer(ctx, "Open this checklist in your private KOS Bot chat.");
+    await answer(ctx, "Open this checklist in your private Mazli Bot chat.");
     return;
   }
 
@@ -307,7 +307,10 @@ async function attestTaskFromTelegram(
     membership.status !== "ACTIVE" ||
     membership.approvalStatus !== "APPROVED"
   ) {
-    await answer(ctx, "Your KOS community access must be active and approved.");
+    await answer(
+      ctx,
+      "Your Mazli community access must be active and approved.",
+    );
     return;
   }
 
@@ -321,7 +324,7 @@ async function attestTaskFromTelegram(
     include: { user: true },
   });
   if (!account) {
-    await answer(ctx, "Connect Telegram from your KOS profile first.");
+    await answer(ctx, "Connect Telegram from your Mazli profile first.");
     return;
   }
 

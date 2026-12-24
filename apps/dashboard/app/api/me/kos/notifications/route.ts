@@ -21,7 +21,7 @@ export async function PATCH(req: Request) {
     const identity = await findKosIdentityForUser(user.id);
     if (!identity) {
       return NextResponse.json(
-        { error: "Connect Telegram to your KOS profile first." },
+        { error: "Connect Telegram to your Mazli profile first." },
         { status: 404 },
       );
     }

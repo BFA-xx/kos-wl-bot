@@ -35,7 +35,12 @@ export async function getOrCreateVerificationSettings(
 ): Promise<VerificationSettings> {
   return prisma.verificationSettings.upsert({
     where: { guildId },
-    create: { guildId },
+    // Said here because the database's own defaults still name KOS.
+    create: {
+      guildId,
+      welcomeTitle: "Welcome.",
+      successMessage: "Verification complete. Welcome.",
+    },
     update: {},
   });
 }
@@ -66,14 +71,14 @@ export async function ensureUnverifiedRole(
     guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
   if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
     throw new VerificationSettingsError(
-      "KOS needs Manage Roles before it can create the Unverified role.",
-      ["Grant KOS the Manage Roles permission."],
+      "Mazli needs Manage Roles before it can create the Unverified role.",
+      ["Grant Mazli the Manage Roles permission."],
     );
   }
   const role = await guild.roles.create({
     name: "Unverified",
     permissions: [],
-    reason: "KOS verification onboarding",
+    reason: "Mazli verification onboarding",
   });
   settings = await updateVerificationSettings(guild.id, {
     unverifiedRoleId: role.id,
@@ -125,8 +130,8 @@ export async function syncVerificationChannelAccess(
     guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
   if (!botMember?.permissions.has(PermissionFlagsBits.ManageChannels)) {
     throw new VerificationSettingsError(
-      "KOS needs Manage Channels to protect verification-only access.",
-      ["Grant KOS the Manage Channels permission."],
+      "Mazli needs Manage Channels to protect verification-only access.",
+      ["Grant Mazli the Manage Channels permission."],
     );
   }
 
@@ -149,8 +154,8 @@ export async function syncVerificationChannelAccess(
             { ViewChannel: desired },
             {
               reason: current.enabled
-                ? "KOS verification access sync"
-                : "KOS verification disabled",
+                ? "Mazli verification access sync"
+                : "Mazli verification disabled",
             },
           );
           changed += 1;
@@ -169,7 +174,7 @@ export async function syncVerificationChannelAccess(
     throw new VerificationSettingsError(
       `Updated ${changed} channels, but ${skipped} could not be changed.`,
       [
-        "Check KOS channel-specific permissions and move its role above protected channel roles if needed.",
+        "Check Mazli channel-specific permissions and move its role above protected channel roles if needed.",
       ],
     );
   }
@@ -193,7 +198,7 @@ export async function clearVerificationRoleAccess(
           channel.permissionOverwrites.edit(
             roleId,
             { ViewChannel: null },
-            { reason: "KOS verification role changed" },
+            { reason: "Mazli verification role changed" },
           ),
         ),
     );
@@ -212,7 +217,7 @@ export async function applyVerificationAccessToNewChannel(
   await channel.permissionOverwrites.edit(
     settings.unverifiedRoleId,
     { ViewChannel: allowed.has(channel.id) },
-    { reason: "KOS verification access for new channel" },
+    { reason: "Mazli verification access for new channel" },
   );
 }
 
@@ -257,14 +262,14 @@ export async function verificationReadinessIssues(
   const botMember =
     guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
   if (!botMember) {
-    issues.push("KOS could not resolve its server member.");
+    issues.push("Mazli could not resolve its server member.");
     return issues;
   }
   if (!botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
-    issues.push("KOS is missing Manage Roles.");
+    issues.push("Mazli is missing Manage Roles.");
   }
   if (!botMember.permissions.has(PermissionFlagsBits.ManageChannels)) {
-    issues.push("KOS is missing Manage Channels.");
+    issues.push("Mazli is missing Manage Channels.");
   }
 
   if (current.unverifiedRoleId) {
@@ -274,7 +279,7 @@ export async function verificationReadinessIssues(
     if (!role) {
       issues.push("The configured Unverified role was deleted.");
     } else if (!role.editable) {
-      issues.push("Move the KOS bot role above the Unverified role.");
+      issues.push("Move the Mazli bot role above the Unverified role.");
     }
   }
   for (const roleId of current.defaultRoleIds) {
@@ -284,7 +289,7 @@ export async function verificationReadinessIssues(
     if (!role) {
       issues.push(`A configured verified role (${roleId}) was deleted.`);
     } else if (!role.editable) {
-      issues.push(`Move the KOS bot role above @${role.name}.`);
+      issues.push(`Move the Mazli bot role above @${role.name}.`);
     }
   }
   const codeRoleIds = [...new Set(usableCodes.flatMap((code) => code.roleIds))];
@@ -295,7 +300,7 @@ export async function verificationReadinessIssues(
     if (!role) {
       issues.push(`A role attached to an active code (${roleId}) was deleted.`);
     } else if (!role.editable) {
-      issues.push(`Move the KOS bot role above @${role.name}.`);
+      issues.push(`Move the Mazli bot role above @${role.name}.`);
     }
   }
 
@@ -322,7 +327,7 @@ export async function verificationReadinessIssues(
       ];
       if (required.some((permission) => !permissions?.has(permission))) {
         issues.push(
-          "KOS needs View Channel, Send Messages, Embed Links, and Read Message History in the verification channel.",
+          "Mazli needs View Channel, Send Messages, Embed Links, and Read Message History in the verification channel.",
         );
       }
     }
@@ -345,7 +350,7 @@ export async function verificationReadinessIssues(
         ])
     ) {
       issues.push(
-        "KOS needs View Channel, Send Messages, and Embed Links in the verification log channel.",
+        "Mazli needs View Channel, Send Messages, and Embed Links in the verification log channel.",
       );
     }
   }

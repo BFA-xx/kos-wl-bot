@@ -1,7 +1,7 @@
-import { KOS_LOGO_PATHS } from "@/components/KosLogo";
+import { MAZLI_LOGO_PATHS } from "@/components/MazliLogo";
 import { nameSeed, posterFor } from "@/lib/live-colour";
 
-/** A square with the KOS corners. */
+/** A square with the corners of the logo. */
 const cut = (x: number, y: number, side: number, corner = side * 0.24) =>
   `M${x} ${y}h${side - corner}l${corner} ${corner}v${side - corner}h${corner - side}l${-corner} ${-corner}z`;
 
@@ -48,13 +48,16 @@ export function DrawnArt({
           </>
         ) : kind === 2 ? (
           <>
-            <g data-layer="far" fill={shape}>
-              <path
-                d={KOS_LOGO_PATHS[1]}
-                transform="translate(120 -10) scale(3.4)"
-              />
-            </g>
-            <path data-layer="near" d={cut(284, 262, 84)} fill={spark} />
+            <path
+              data-layer="far"
+              d="M52 34h62l108.5 108.5v124l-83.7-83.7v223.2h-31l-55.8-55.8z"
+              fill={shape}
+            />
+            <path
+              data-layer="near"
+              d="M424 34v372h-86.8v-223.2l-83.7 83.7v-124l108.5-108.5z"
+              fill={spark}
+            />
           </>
         ) : kind === 3 ? (
           <>
@@ -70,8 +73,8 @@ export function DrawnArt({
             <g data-layer="far" fill={shape}>
               <path
                 fillRule="evenodd"
-                d={KOS_LOGO_PATHS[2]}
-                transform="translate(-230 -20) scale(2.9 3.4)"
+                d={MAZLI_LOGO_PATHS[2]}
+                transform="translate(-480 -8) scale(3.4)"
               />
             </g>
             <path data-layer="near" d={cut(300, 60, 74)} fill={spark} />

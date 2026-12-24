@@ -44,7 +44,7 @@ export async function showTelegramRaffle(
   edit = false,
 ): Promise<void> {
   if (!ctx.from || !privateOnly(ctx)) {
-    await ctx.reply("Open raffle details in a private chat with KOS Bot.");
+    await ctx.reply("Open raffle details in a private chat with Mazli Bot.");
     return;
   }
   const raffle = await prisma.raffle.findFirst({
@@ -96,7 +96,7 @@ export async function showTelegramRaffle(
   } else if (access.actionUrl) {
     keyboard
       .url(
-        access.block === "not_linked" ? "Connect KOS profile" : "Fix this",
+        access.block === "not_linked" ? "Connect Mazli profile" : "Fix this",
         access.actionUrl,
       )
       .row();
@@ -165,7 +165,7 @@ async function leaveTelegramRaffle(
   });
   if (!account) {
     await ctx.answerCallbackQuery({
-      text: "Connect your KOS profile first.",
+      text: "Connect your Mazli profile first.",
       show_alert: true,
     });
     return;
@@ -186,7 +186,7 @@ async function showRaffleList(
   page = 0,
 ): Promise<void> {
   if (!ctx.from || !privateOnly(ctx)) {
-    await ctx.reply("Use /raffles in a private chat with KOS Bot.");
+    await ctx.reply("Use /raffles in a private chat with Mazli Bot.");
     return;
   }
   await ensureTelegramIdentity(ctx.from);
@@ -230,8 +230,8 @@ async function showRaffleList(
 
   const text = visible.length
     ? safePage > 0
-      ? `Active KOS raffles — page ${safePage + 1}`
-      : "Active KOS raffles"
+      ? `Active Mazli raffles — page ${safePage + 1}`
+      : "Active Mazli raffles"
     : safePage > 0
       ? "No more raffles on this page."
       : "There are no active Telegram raffles right now.";
@@ -240,17 +240,20 @@ async function showRaffleList(
 
 async function showEntries(ctx: Context): Promise<void> {
   if (!ctx.from || !privateOnly(ctx)) {
-    await ctx.reply("Use /entries in a private chat with KOS Bot.");
+    await ctx.reply("Use /entries in a private chat with Mazli Bot.");
     return;
   }
   const identity = await ensureTelegramIdentity(ctx.from);
   if (!identity.legacyUserId) {
-    await ctx.reply("Connect your KOS profile before viewing raffle entries.", {
-      reply_markup: new InlineKeyboard().url(
-        "Open KOS profile",
-        `${dashboardOrigin()}/me`,
-      ),
-    });
+    await ctx.reply(
+      "Connect your Mazli profile before viewing raffle entries.",
+      {
+        reply_markup: new InlineKeyboard().url(
+          "Open Mazli profile",
+          `${dashboardOrigin()}/me`,
+        ),
+      },
+    );
     return;
   }
   const entries = await prisma.participant.findMany({
@@ -270,7 +273,7 @@ async function showEntries(ctx: Context): Promise<void> {
     take: 10,
   });
   if (!entries.length) {
-    await ctx.reply("You have not entered a KOS raffle yet.", {
+    await ctx.reply("You have not entered a Mazli raffle yet.", {
       reply_markup: new InlineKeyboard().text("Browse raffles", "raffles:list"),
     });
     return;
@@ -306,7 +309,7 @@ async function showEntries(ctx: Context): Promise<void> {
 
   await ctx.reply(
     [
-      "<b>Your latest KOS raffle entries</b>",
+      "<b>Your latest Mazli raffle entries</b>",
       "",
       ...entries.map((entry) => {
         const outcome = won.has(entry.raffle.id)
@@ -649,7 +652,7 @@ async function confirmQuickRaffle(ctx: Context): Promise<void> {
   if (!guild?.defaultRaffleChannelId) {
     await ctx.answerCallbackQuery();
     await ctx.reply(
-      "Set a default raffle channel in KOS before creating a quick raffle.",
+      "Set a default raffle channel in Mazli before creating a quick raffle.",
     );
     return;
   }
@@ -666,7 +669,7 @@ async function confirmQuickRaffle(ctx: Context): Promise<void> {
         proofChannelId: guild.defaultProofChannelId,
         projectName: access.community.communityName,
         title,
-        description: "Created with KOS Bot quick raffle.",
+        description: "Created with Mazli Bot quick raffle.",
         spots,
         status: "DRAFT",
         startAt: now,
@@ -701,7 +704,7 @@ async function confirmQuickRaffle(ctx: Context): Promise<void> {
   await nudgeBot(`raffle #${raffle.id} created from Telegram`);
   await ctx.answerCallbackQuery({ text: `Raffle #${raffle.id} created.` });
   await ctx.editMessageText(
-    `Quick raffle #${raffle.id} is queued. KOS will publish it to Discord and Telegram.`,
+    `Quick raffle #${raffle.id} is queued. Mazli will publish it to Discord and Telegram.`,
   );
 }
 

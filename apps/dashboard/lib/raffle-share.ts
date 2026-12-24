@@ -27,6 +27,9 @@ export const PUBLIC_RAFFLE_ORIGIN = normalizePublicRaffleOrigin(
   process.env.NEXT_PUBLIC_RAFFLE_ORIGIN,
 );
 
+/** The site's address without "https://", for pictures. */
+export const PUBLIC_RAFFLE_HOST = new URL(PUBLIC_RAFFLE_ORIGIN).host;
+
 /** Raffle ids are global PostgreSQL `Int` identities and public identifiers. */
 export function parsePublicRaffleId(value: string | number): number | null {
   const raw = typeof value === "number" ? String(value) : value.trim();

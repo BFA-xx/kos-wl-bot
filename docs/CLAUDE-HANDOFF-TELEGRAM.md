@@ -2,7 +2,7 @@
 
 Last updated: 2026-09-03
 
-Repository: `/Users/adebayodaniel/KOS RAF`
+Repository: `$HOME/KOS RAF`
 
 Remote: `https://github.com/BFA-xx/kos-wl-bot.git`
 

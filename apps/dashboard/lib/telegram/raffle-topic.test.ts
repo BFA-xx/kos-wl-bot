@@ -46,7 +46,7 @@ describe("Telegram community topics", () => {
     await configureTelegramTopic(ctx, {
       setting: "welcomeTopicId",
       command: "/welcometopic",
-      subject: "KOS welcome messages",
+      subject: "Mazli welcome messages",
       destination: "Start Here",
       auditAction: "TELEGRAM_WELCOME_TOPIC_SET",
     });
@@ -69,7 +69,7 @@ describe("Telegram community topics", () => {
       }),
     );
     expect(reply).toHaveBeenCalledWith(
-      "KOS welcome messages will post in this topic from now on. Existing messages stay where they were posted.",
+      "Mazli welcome messages will post in this topic from now on. Existing messages stay where they were posted.",
     );
   });
 });

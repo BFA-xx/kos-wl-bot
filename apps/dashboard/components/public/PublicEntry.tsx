@@ -75,7 +75,7 @@ export function PublicEntry({
       }
       await mutate();
     } catch {
-      setMessage("Couldn’t reach KOS. Try again.");
+      setMessage("Couldn’t reach Mazli. Try again.");
     } finally {
       setBusy(false);
     }

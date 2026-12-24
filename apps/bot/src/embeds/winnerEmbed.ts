@@ -47,7 +47,7 @@ export function buildWinnerEmbed(data: WinnerEmbedData): EmbedBuilder {
     })
     .setFooter({
       text: `${KOS.footer} · Raffle #${data.id}`,
-      ...(KOS.logoUrl ? { iconURL: KOS.logoUrl } : {}),
+      iconURL: KOS.footerIcon,
     })
     .setTimestamp(new Date());
 

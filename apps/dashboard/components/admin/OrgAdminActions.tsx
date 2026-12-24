@@ -31,7 +31,7 @@ export function OrgAdminActions({
   async function kick() {
     const yes = await confirmHold({
       title: `Delete “${name}”?`,
-      body: "This removes their KOS space, members and roles. Their Discord server and raffles are not deleted.",
+      body: "This removes their Mazli space, members and roles. Their Discord server and raffles are not deleted.",
       action: "delete",
     });
     if (!yes) return;

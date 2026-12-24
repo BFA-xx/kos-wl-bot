@@ -18,7 +18,7 @@ interface TelegramEntryRequirements {
 function gateActionLabel(url: string): string {
   if (url.includes("/me/raffles")) return "Complete raffle steps";
   if (url.includes("/me/wallets")) return "Add required wallet";
-  return "Open KOS profile";
+  return "Open Mazli profile";
 }
 
 function safeTelegramUrl(value: string): string | null {
@@ -67,7 +67,7 @@ export function buildTelegramEntryRequirements(
     const actionUrl = gate.actionUrl ? safeTelegramUrl(gate.actionUrl) : null;
     const canAttestHere = legacyTaskRef(gate, input.raffleId) !== null;
     const instruction = actionUrl
-      ? `<a href="${escapeTelegramHtml(actionUrl)}">${isXUrl(actionUrl) ? "Open this task on X" : "Open this task"}</a>, complete it, then ${canAttestHere ? "tap I completed below" : "verify it in KOS"}.`
+      ? `<a href="${escapeTelegramHtml(actionUrl)}">${isXUrl(actionUrl) ? "Open this task on X" : "Open this task"}</a>, complete it, then ${canAttestHere ? "tap I completed below" : "verify it in Mazli"}.`
       : escapeTelegramHtml(
           (gate.reason ?? "Complete this requirement before entering.").slice(
             0,

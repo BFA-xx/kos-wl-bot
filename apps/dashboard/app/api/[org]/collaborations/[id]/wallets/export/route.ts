@@ -120,7 +120,7 @@ export const GET = withAccess(async (request, { params }) => {
       headers: {
         "content-type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "content-disposition": `attachment; filename="KOS-collab-${safe}.xlsx"`,
+        "content-disposition": `attachment; filename="Mazli-collab-${safe}.xlsx"`,
       },
     });
   }
@@ -128,7 +128,7 @@ export const GET = withAccess(async (request, { params }) => {
     return new Response(rows.map((row) => row.address).join("\n") + "\n", {
       headers: {
         "content-type": "text/plain; charset=utf-8",
-        "content-disposition": `attachment; filename="KOS-collab-${safe}.txt"`,
+        "content-disposition": `attachment; filename="Mazli-collab-${safe}.txt"`,
       },
     });
   }
@@ -139,7 +139,7 @@ export const GET = withAccess(async (request, { params }) => {
   return new Response(csv, {
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="KOS-collab-${safe}.csv"`,
+      "content-disposition": `attachment; filename="Mazli-collab-${safe}.csv"`,
     },
   });
 });

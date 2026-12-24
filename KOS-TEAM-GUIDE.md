@@ -4,7 +4,7 @@ Welcome to **KOS**, the whitelist & raffle platform for Web3 communities. This
 guide walks your team through running raffles end to end.
 
 **Dashboard:** https://raffle.koslabs.app
-**Need help?** Email **Theonlyrealoutis@gmail.com** or DM **[@Tosincrypt](https://x.com/Tosincrypt)** on X — the developer behind KOS.
+**Need help?** Email **Theonlyrealoutis@gmail.com** or DM **[@heyoutis](https://x.com/heyoutis)** on X — the developer behind KOS.
 
 ---
 
@@ -85,6 +85,6 @@ Invite teammates under **Team** (by Discord ID or a shareable link) and assign:
 
 ## Support
 - **Email:** Theonlyrealoutis@gmail.com
-- **X:** [@Tosincrypt](https://x.com/Tosincrypt) — developer, KOS
+- **X:** [@heyoutis](https://x.com/heyoutis) — developer, KOS
 
 You can also reach all of this in-app under **Support**.

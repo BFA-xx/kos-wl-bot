@@ -66,7 +66,7 @@ export function TelegramConnectCard({
       detail={
         linked
           ? `${linked.handle ? `@${linked.handle}` : linked.displayName || "Connected"}, since ${linked.since}`
-          : "To enter raffles and earn KOS points there"
+          : "To enter raffles and earn Mazli points there"
       }
       below={
         message ? (

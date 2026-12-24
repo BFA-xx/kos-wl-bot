@@ -4,7 +4,7 @@ import type { WalletChain } from "@prisma/client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { burst } from "@/components/live/burst";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 import { IconShare } from "@/components/icons";
 import {
   winnerText,
@@ -83,13 +83,13 @@ export function WinnerCard({
         bannerUrl: raffle.bannerUrl,
       });
       if (!image) throw new Error("no image");
-      const name = `kos-${raffleSlugPart(raffle.projectName, "raffle")}.png`;
+      const name = `mazli-${raffleSlugPart(raffle.projectName, "raffle")}.png`;
       const file = new File([image], name, { type: "image/png" });
       setBusy(false);
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
           files: [file],
-          text: `I won a spot in ${raffle.projectName}`,
+          text: `I won a spot in ${raffle.projectName} on Mazli`,
         });
       } else {
         const url = URL.createObjectURL(image);
@@ -142,7 +142,7 @@ export function WinnerCard({
               </div>
               <div className="mt-1 text-[15px]">{spot}</div>
             </div>
-            <KosLogo className="h-[17px]" />
+            <MazliLogo plain className="h-[17px]" />
           </div>
         </div>
       </div>

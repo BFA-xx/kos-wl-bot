@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { OrgProvider, type OrgClientContext } from "@/lib/org-context";
 import { OrgSidebarContent } from "./OrgSidebar";
-import { KosLogo } from "./KosLogo";
+import { MazliLogo, MazliMark } from "./MazliLogo";
 import { ThemePicker } from "./ThemePicker";
 import { AnnouncementBanner, type BannerItem } from "./AnnouncementBanner";
 import { IconMenu, IconClose, IconSearch, IconChevron } from "./icons";
@@ -73,7 +73,7 @@ export function OrgShell({
           <div
             className={`mb-5 flex items-center gap-3 ${collapsed ? "flex-col" : "justify-between pl-1"}`}
           >
-            <KosLogo />
+            {collapsed ? <MazliMark lit className="h-7" /> : <MazliLogo />}
             <button
               onClick={() => setCollapsed((v) => !v)}
               className="kos-focus hidden h-9 w-9 items-center justify-center rounded-lg text-kos-muted transition-colors hover:bg-white/[0.06] hover:text-kos-fg lg:inline-flex"
@@ -96,7 +96,7 @@ export function OrgShell({
             />
             <div className="absolute inset-y-0 left-0 flex w-[min(20rem,calc(100vw-1rem))] flex-col border-r border-kos-border bg-kos-bg px-4 py-4">
               <div className="mb-4 flex items-center justify-between gap-3 border-b border-kos-border pb-4">
-                <KosLogo />
+                <MazliLogo />
                 <div className="flex items-center gap-1">
                   <ThemePicker />
                   <button
@@ -151,8 +151,8 @@ export function OrgShell({
                 <Link
                   href="/me/profile"
                   className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-kos-border bg-kos-card text-xs font-semibold text-kos-fg transition-colors hover:border-white/25"
-                  aria-label="Open My KOS profile"
-                  title="My KOS profile"
+                  aria-label="Open My Mazli profile"
+                  title="My Mazli profile"
                 >
                   {ctx.user.avatarUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element

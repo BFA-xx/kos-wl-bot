@@ -95,7 +95,7 @@ describe("private Telegram admin community discovery", () => {
     );
   });
 
-  it("requires the private Telegram account to be linked to KOS", async () => {
+  it("requires the private Telegram account to be linked to Mazli", async () => {
     mocks.connectedAccountFindUnique.mockResolvedValue(null);
     const ctx = privateContext(vi.fn());
 
@@ -107,7 +107,7 @@ describe("private Telegram admin community discovery", () => {
       ),
     ).resolves.toEqual([]);
     expect(ctx.reply).toHaveBeenCalledWith(
-      "Link this Telegram account to KOS first.",
+      "Link this Telegram account to Mazli first.",
     );
     expect(mocks.telegramCommunityFindMany).not.toHaveBeenCalled();
   });

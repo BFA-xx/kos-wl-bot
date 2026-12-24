@@ -1,29 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { KosLogo } from "@/components/KosLogo";
+import { MazliLogo } from "@/components/MazliLogo";
 
-export const metadata: Metadata = { title: "KOS Raffles Privacy Policy" };
+export const metadata: Metadata = { title: "Mazli Privacy Policy" };
 
 export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-[72ch] px-5 py-6 sm:py-10">
       <Link
         href="/about"
-        aria-label="About KOS Raffles"
+        aria-label="About Mazli"
         className="kos-focus inline-flex h-11 items-center"
       >
-        <KosLogo />
+        <MazliLogo />
       </Link>
       <article className="mt-8 space-y-4 leading-relaxed [&_a]:underline [&_a]:underline-offset-4 [&_h2]:tracking-[-0.02em]">
         <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-5xl">
-          KOS Raffles Privacy Policy
+          Mazli Privacy Policy
         </h1>
         <p>Effective date: November 10, 2026</p>
         <p>
-          KOS Raffles is operated by KOS. Adebayo Daniel Oluwatosin is the
-          privacy contact for KOS. This policy explains how KOS Raffles handles
-          information when people enter raffles, manage communities, or connect
-          Google Sheets.
+          Mazli, formerly KOS Raffles, is operated by KOS. Outis is the privacy
+          contact. This policy explains how Mazli handles information when
+          people enter raffles, manage communities, or connect Google Sheets.
         </p>
         <h2 className="pt-4 text-xl font-semibold">Information we process</h2>
         <ul className="list-disc space-y-2 pl-5">
@@ -44,8 +43,8 @@ export default function PrivacyPage() {
             <strong>Wallet addresses.</strong> If you submit a wallet address,
             we use it to check raffle requirements, record the address for the
             relevant network, and prepare winner exports for reward
-            distribution. KOS stores submitted wallet addresses encrypted in its
-            database.
+            distribution. Mazli stores submitted wallet addresses encrypted in
+            its database.
           </li>
           <li>
             <strong>Sessions and operational records.</strong> We use session
@@ -58,18 +57,18 @@ export default function PrivacyPage() {
           Optional Google Sheets connection
         </h2>
         <p>
-          A community administrator can authorize KOS Raffles to create and
-          maintain winner spreadsheets in the connected Google account. Google
-          provides the account identifier and email address, granted
-          permissions, and OAuth tokens. KOS stores the account identity,
-          granted permissions, and an encrypted refresh token with the
-          community’s connection. It uses the refresh token to obtain
-          short-lived access tokens so it can update sheets after the
-          administrator leaves the dashboard. KOS also records which KOS account
-          connected Google and keeps an audit entry for the connection.
+          A community administrator can authorize Mazli to create and maintain
+          winner spreadsheets in the connected Google account. Google provides
+          the account identifier and email address, granted permissions, and
+          OAuth tokens. Mazli stores the account identity, granted permissions,
+          and an encrypted refresh token with the community’s connection. It
+          uses the refresh token to obtain short-lived access tokens so it can
+          update sheets after the administrator leaves the dashboard. Mazli also
+          records which Mazli account connected Google and keeps an audit entry
+          for the connection.
         </p>
         <p>
-          KOS requests Google’s file-level permission to create, update, and
+          Mazli requests Google’s file-level permission to create, update, and
           manage sharing for the spreadsheets it creates for this feature. It
           uses Google Sheets and Google Drive APIs to write the export and apply
           sharing permissions. It sends editor email addresses configured by the
@@ -78,14 +77,14 @@ export default function PrivacyPage() {
         <p>
           Winner exports can include the project name, wallet addresses,
           blockchain networks, and winner-list categories. The Google Sheets
-          export omits Discord usernames. KOS configures these sheets so{" "}
+          export omits Discord usernames. Mazli configures these sheets so{" "}
           <strong>anyone with the link can view them</strong>. The connected
           Google account can manage access in Drive. People with access may copy
           or forward the information.
         </p>
         <p>
-          KOS Raffles’ use and transfer of information received from Google APIs
-          will adhere to the{" "}
+          Mazli’s use and transfer of information received from Google APIs will
+          adhere to the{" "}
           <a href="https://developers.google.com/terms/api-services-user-data-policy">
             Google API Services User Data Policy
           </a>
@@ -115,10 +114,10 @@ export default function PrivacyPage() {
           remain until the backups expire.
         </p>
         <p>
-          A community administrator can disconnect Google Sheets in KOS
+          A community administrator can disconnect Google Sheets in Mazli
           settings. This removes the active connection and its stored refresh
-          token from KOS. Connection events may remain in audit records. To
-          revoke the grant with Google, remove KOS Raffles from your{" "}
+          token from Mazli. Connection events may remain in audit records. To
+          revoke the grant with Google, remove Mazli from your{" "}
           <a href="https://myaccount.google.com/connections">
             Google Account connections
           </a>
@@ -132,12 +131,12 @@ export default function PrivacyPage() {
         </p>
         <h2 className="pt-4 text-xl font-semibold">Privacy requests</h2>
         <p>
-          Contact Adebayo Daniel Oluwatosin at{" "}
-          <a href="mailto:oluwatosindaniel414@gmail.com">
-            oluwatosindaniel414@gmail.com
+          Contact Outis at{" "}
+          <a href="mailto:Theonlyrealoutis@gmail.com">
+            Theonlyrealoutis@gmail.com
           </a>{" "}
           to ask about this policy or request access, correction, or deletion of
-          personal information held by KOS Raffles.
+          personal information held by Mazli.
         </p>
       </article>
     </main>

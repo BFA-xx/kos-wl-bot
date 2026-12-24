@@ -32,7 +32,7 @@ export function buildProofEmbed(data: ProofEmbedData): EmbedBuilder {
     )
     .setFooter({
       text: `${KOS.footer} · Verifiable Proof`,
-      ...(KOS.logoUrl ? { iconURL: KOS.logoUrl } : {}),
+      iconURL: KOS.footerIcon,
     })
     .setTimestamp(new Date());
 

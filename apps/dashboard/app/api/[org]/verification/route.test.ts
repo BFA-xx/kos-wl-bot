@@ -83,7 +83,7 @@ describe("verification dashboard settings route", () => {
       expect.objectContaining({
         settings: expect.objectContaining({
           guildId,
-          welcomeTitle: "Welcome to KOS.",
+          welcomeTitle: "Welcome.",
         }),
         codes: [],
         logs: [],

@@ -8,7 +8,7 @@ export function exportHeading(
   communityName: string,
   projectName: string,
 ): string {
-  const community = communityName.trim() || "KOS";
+  const community = communityName.trim() || "Mazli";
   return `${community} X ${projectName.trim()}`;
 }
 

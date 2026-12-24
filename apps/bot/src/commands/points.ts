@@ -38,7 +38,7 @@ export const pointsCommand: Command = {
     const org = await orgForGuild(interaction.guildId);
     if (!org) {
       return interaction.reply({
-        content: "This server is not connected to a KOS organization yet.",
+        content: "This server is not connected to a Mazli organization yet.",
         flags: MessageFlags.Ephemeral,
       });
     }

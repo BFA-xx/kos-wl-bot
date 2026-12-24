@@ -148,7 +148,7 @@ export function ChannelStep({
       setBusy(false);
       setError(
         body.error === "cannot_make_channels"
-          ? "KOS may not make channels in this server yet."
+          ? "Mazli may not make channels in this server yet."
           : (body.error ?? NO_LUCK),
       );
       return;
@@ -237,8 +237,8 @@ export function ChannelStep({
                 #raffles and #winners
               </p>
               <p className="mt-1 text-[15px] leading-relaxed text-kos-muted">
-                Everyone can read them, and only KOS can post. You can rename or
-                move them in Discord afterwards.
+                Everyone can read them, and only Mazli can post. You can rename
+                or move them in Discord afterwards.
               </p>
             </div>
           </Reveal>
@@ -247,12 +247,12 @@ export function ChannelStep({
         {blocked.length > 0 ? (
           <div role="status" className="border-l-2 border-kos-hot pl-4">
             <p className="font-semibold">
-              KOS can’t post in{" "}
+              Mazli can’t post in{" "}
               {blocked.map((channel) => `#${channel.name}`).join(" and ")} yet
             </p>
             <p className="mt-1 text-[15px] leading-relaxed text-kos-muted">
               In Discord, open the channel’s settings, then Permissions. Add the
-              KOS bot and allow{" "}
+              Mazli bot and allow{" "}
               {[...new Set(blocked.flatMap((channel) => channel.missing))].join(
                 ", ",
               )}
@@ -290,7 +290,7 @@ export function ChannelStep({
         </WorkButton>
         {chosenWay === "make" && !server.canMakeChannels && !wait.waiting ? (
           <p className="text-sm text-kos-muted">
-            Discord opens first, so you can allow KOS to make channels.
+            Discord opens first, so you can allow Mazli to make channels.
           </p>
         ) : null}
         {wait.slow ? (

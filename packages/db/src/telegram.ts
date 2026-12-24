@@ -186,7 +186,7 @@ export async function evaluateTelegramEligibility(
 
   for (const rule of rules) {
     if (rule.type === "KOS_ACCOUNT_LINKED") {
-      if (!account) reasons.push("Link your Telegram account to KOS.");
+      if (!account) reasons.push("Link your Telegram account to Mazli.");
       continue;
     }
     if (
@@ -197,7 +197,7 @@ export async function evaluateTelegramEligibility(
       continue;
     }
     if (!account) {
-      reasons.push("Link your Telegram account to KOS.");
+      reasons.push("Link your Telegram account to Mazli.");
       continue;
     }
     if (!input.botToken) {

@@ -2,10 +2,12 @@ import {
   createCanvas,
   loadImage,
   GlobalFonts,
+  Path2D,
   type SKRSContext2D,
 } from "@napi-rs/canvas";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { MAZLI_LOGO, logoScale } from "./logo.js";
 
 // Bundle a font so text renders on headless servers (napi-canvas has no
 // system fonts on a minimal EC2 box — without this the card comes out blank).
@@ -170,18 +172,27 @@ export async function renderWinnerCard(data: WinnerCardData): Promise<Buffer> {
   if (data.commitment) {
     ctx.fillStyle = MUTED;
     ctx.font = reg(13);
+    ctx.textAlign = "right";
     ctx.fillText(
       `Draw commitment (SHA-256): ${data.commitment.slice(0, 40)}…`,
-      PAD,
-      H - 100,
+      W - PAD,
+      H - 83,
     );
+    ctx.textAlign = "left";
   }
 
   // ── Footer ──
   hairline(ctx, PAD, H - 72, W - PAD);
   ctx.fillStyle = MUTED;
   ctx.font = reg(15);
-  ctx.fillText("Powered by KOS", PAD, H - 44);
+  ctx.save();
+  ctx.translate(PAD, H - 58);
+  ctx.scale(logoScale(18), logoScale(18));
+  for (const { path: shape, color } of MAZLI_LOGO) {
+    ctx.fillStyle = color;
+    ctx.fill(new Path2D(shape), "evenodd");
+  }
+  ctx.restore();
   ctx.textAlign = "right";
   ctx.fillText(data.timestamp.toUTCString(), W - PAD, H - 44);
   ctx.textAlign = "left";

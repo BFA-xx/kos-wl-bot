@@ -1,4 +1,6 @@
-# KOS Raffles
+# Mazli
+
+Formerly KOS Raffles. The code still uses `kos` in its own names.
 
 A premium NFT **whitelist raffle** management system for Discord communities —
 role-gated entries, live embeds, automatic scheduling, cryptographically
@@ -7,7 +9,7 @@ wallet collection, anti-alt protection, and a black-and-white management
 dashboard.
 
 > Premium · Minimal · NFT-native. Black `#000000`, white `#FFFFFF`, silver
-> accents. **Powered by KOS.**
+> accents. **Powered by Mazli.**
 
 ---
 
@@ -120,9 +122,9 @@ cp .env apps/dashboard/.env.local   # or: ln -s ../../.env apps/dashboard/.env.l
 2. Grant a manager role (anyone with _Manage Server_ / _Administrator_ already
    qualifies). Configure manager roles via the `guilds.managerRoleIds` column or
    the seed script.
-3. Optional: open `/verification setup` or **Settings → KOS member
+3. Optional: open `/verification setup` or **Settings → Mazli member
    verification** on `raffle.koslabs.app`, choose channels and roles, create
-   access codes, then enable and publish the KOS verification panel.
+   access codes, then enable and publish the verification panel.
 4. Create a raffle:
 
 ```
@@ -178,4 +180,4 @@ Full command reference: [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ---
 
-Powered by KOS.
+Powered by Mazli.

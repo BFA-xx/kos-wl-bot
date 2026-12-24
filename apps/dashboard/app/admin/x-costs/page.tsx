@@ -51,7 +51,7 @@ export default async function AdminXCostsPage() {
     <>
       <PageTitle
         title="X costs"
-        subtitle={`What checking X tasks costs. KOS checks ${checks} (setting: ${xVerifyMode()}).`}
+        subtitle={`What checking X tasks costs. Mazli checks ${checks} (setting: ${xVerifyMode()}).`}
       />
 
       <section className="mb-10">
@@ -132,7 +132,7 @@ export default async function AdminXCostsPage() {
       <section className="mt-14">
         <SectionTitle>What the money goes on</SectionTitle>
         {overview.byOperation.length === 0 ? (
-          <Empty>KOS hasn’t asked X anything yet.</Empty>
+          <Empty>Mazli hasn’t asked X anything yet.</Empty>
         ) : (
           <AmountBars
             rows={overview.byOperation.map((op) => ({

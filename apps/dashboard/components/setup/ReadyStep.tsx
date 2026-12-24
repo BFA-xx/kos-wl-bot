@@ -31,7 +31,7 @@ export function ReadyStep({
         title={`${name} is ready`}
         about={
           hasServer
-            ? "Make a raffle and KOS posts it, draws it and announces the winners."
+            ? "Make a raffle and Mazli posts it, draws it and announces the winners."
             : "Add your Discord server when you want to run raffles."
         }
       />
