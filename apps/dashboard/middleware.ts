@@ -125,6 +125,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/about" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
+    pathname === "/docs" ||
     pathname.startsWith("/r/") ||
     pathname.startsWith("/api/auth") ||
     pathname === "/api/integrations/telegram/webhook" ||
