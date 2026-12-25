@@ -1,9 +1,21 @@
 # Engineering Handoff
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
+
+## Wallet download covers one server (2026-12-25)
+
+- `/wallet export` in Discord lists the current winners of raffles run in that
+  server, with the wallet each raffle would use. It is the same rule as the
+  site's Wallets page. `serverWinnerWallets()` is the only query behind it.
+- Saved wallets belong to members of every community. Never list them without
+  first limiting to the people who won in the server that asks.
+- Each download is written to the server's log as `WALLET_EXPORT`, with who asked
+  and how many winners. Downloads before this were not logged.
+- `wallet.test.ts` covers a member of another server, a replaced winner, a server
+  without winners and someone who is not a manager.
 
 ## Cleaner Discord posts (2026-12-24)
 

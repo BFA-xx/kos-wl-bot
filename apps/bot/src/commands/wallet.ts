@@ -8,7 +8,7 @@ import {
   AttachmentBuilder,
   type ChatInputCommandInteraction,
 } from "discord.js";
-import { WalletChain } from "@kos/db";
+import { LogCategory, WalletChain } from "@kos/db";
 import type { Command } from "../types.js";
 import { KOS } from "../theme.js";
 import { buildId, Actions } from "../utils/ids.js";
@@ -19,9 +19,10 @@ import {
   upsertWalletProfile,
   getWalletProfiles,
   removeWalletProfile,
-  exportAllWalletProfiles,
+  serverWinnerWallets,
   buildWalletProfileModal,
 } from "../services/walletService.js";
+import { audit } from "../services/auditService.js";
 import { fetchTextChannel } from "../services/raffleService.js";
 import { toCsv } from "../proof/csv.js";
 
@@ -74,7 +75,7 @@ export const walletCommand: Command = {
     .addSubcommand((sub) =>
       sub
         .setName("export")
-        .setDescription("[Manager] Export all registered wallets as CSV"),
+        .setDescription("[Manager] Download this server's winners and their wallets"),
     ),
 
   async execute(interaction: ChatInputCommandInteraction) {
@@ -198,13 +199,30 @@ async function handleExport(interaction: ChatInputCommandInteraction) {
     return interaction.reply({ content: "Only managers can export wallets.", flags: MessageFlags.Ephemeral });
   }
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-  const rows = await exportAllWalletProfiles();
+  const guildId = interaction.guildId!;
+  const rows = await serverWinnerWallets(guildId);
+  if (rows.length === 0) {
+    return interaction.editReply("Nobody has won a raffle in this server yet.");
+  }
+  await audit({
+    guildId,
+    category: LogCategory.WALLET,
+    action: "WALLET_EXPORT",
+    message: `Downloaded the wallets of ${rows.length} winner(s)`,
+    actorId: interaction.user.id,
+  });
+  const missing = rows.filter((row) => !row.address).length;
   const csv = toCsv(
-    ["discord_id", "username", "chain", "wallet_address", "updated_at"],
-    rows.map((r) => [r.userId, r.username, r.chain, r.address, r.updatedAt.toISOString()]),
+    ["raffle_id", "project", "position", "discord_id", "username", "chain", "wallet_address"],
+    rows.map((r) => [r.raffleId, r.project, r.position, r.userId, r.username, r.chain, r.address]),
   );
   return interaction.editReply({
-    content: `${KOS.emoji.check} ${rows.length} registered wallet(s).`,
-    files: [new AttachmentBuilder(Buffer.from(csv, "utf8"), { name: "wallet-registry.csv" })],
+    content: [
+      `This server's winners: ${rows.length}.`,
+      missing > 0 ? `Without a wallet yet: ${missing}.` : null,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    files: [new AttachmentBuilder(Buffer.from(csv, "utf8"), { name: "winner-wallets.csv" })],
   });
 }
