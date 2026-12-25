@@ -12,7 +12,7 @@ const PLANS = [
   {
     name: "Free",
     price: "$0",
-    features: ["Unlimited raffles", "1 connected server", "Verifiable proofs", "Wallet collection"],
+    features: ["Unlimited raffles", "1 connected server", "Proof files for every draw", "Wallet collection"],
   },
   {
     name: "Pro",

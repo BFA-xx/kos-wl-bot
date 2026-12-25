@@ -224,6 +224,12 @@ export function Landing() {
               <p className="mt-4 text-[15px] text-kos-muted">
                 Free to use. Signing in makes your account.
               </p>
+              <Link
+                href="/docs"
+                className="kos-focus mt-1 inline-flex min-h-11 items-center rounded-sm text-[17px] font-medium underline underline-offset-4"
+              >
+                How it works: read the docs
+              </Link>
             </div>
             <div
               onPointerEnter={() => setResting(true)}

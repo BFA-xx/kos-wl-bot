@@ -3,8 +3,8 @@
 Formerly KOS Raffles. The code still uses `kos` in its own names.
 
 A premium NFT **whitelist raffle** management system for Discord communities —
-role-gated entries, live embeds, automatic scheduling, cryptographically
-verifiable winner draws, full proof packages (PDF + CSV + winner card), secure
+role-gated entries, live embeds, automatic scheduling, crypto-secure
+random winner draws, full proof packages (PDF + CSV + winner card), secure
 wallet collection, anti-alt protection, and a black-and-white management
 dashboard.
 
@@ -23,7 +23,7 @@ dashboard.
 | **Entry verification**  | Eligibility + blacklist checks, duplicate prevention (DB-level), entry snapshots.                                                                                                           |
 | **Live tracking**       | Embeds auto-refresh entries, time remaining, and status.                                                                                                                                    |
 | **Auto scheduling**     | Opens at start, closes at end, locks entries, draws winners — no manual action.                                                                                                             |
-| **Winner selection**    | Crypto-secure, **verifiable** draw (HMAC over a committed random seed); no duplicates.                                                                                                      |
+| **Winner selection**    | Crypto-secure random draw (HMAC over a random seed made at the draw); no duplicates.                                                                                                        |
 | **Announcements**       | Auto-posts winners with real pings.                                                                                                                                                         |
 | **Raids**               | Scheduled Discord proof threads with raffle-style start pings, X/image detection, duplicate handling, staff review, participant export, and automatic reward roles.                         |
 | **Member verification** | Premium Discord-native onboarding with Unverified access lockdown, configurable modal/rules flow, expiring or limited-use codes, per-code roles, private logs, and full web administration. |
@@ -142,7 +142,7 @@ cp .env apps/dashboard/.env.local   # or: ln -s ../../.env apps/dashboard/.env.l
 ```
 
 The bot posts a live embed with **Enter Raffle** / **Leave** buttons, opens and
-closes on schedule, draws verifiable winners, announces them, DMs wallet forms,
+closes on schedule, draws winners at random, announces them, DMs wallet forms,
 and ships a proof package to `#proof`.
 
 Full command reference: [docs/COMMANDS.md](docs/COMMANDS.md).

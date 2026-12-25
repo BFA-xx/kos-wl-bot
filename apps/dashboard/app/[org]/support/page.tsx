@@ -32,7 +32,7 @@ const STEPS: { title: string; body: string; path: string; link: string }[] = [
   },
   {
     title: "Pick the winners",
-    body: "A raffle ends by itself, or press End now. The random draw is locked in beforehand, so anyone can check it. Want to look first? Turn on Hold results for review, reroll in private, then publish.",
+    body: "A raffle ends by itself, or press End now. Mazli picks the winners at random. Want to look first? Turn on Hold results for review, reroll in private, then publish.",
     path: "reports",
     link: "Finished raffles",
   },

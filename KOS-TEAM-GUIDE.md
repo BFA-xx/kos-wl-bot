@@ -54,8 +54,7 @@ people's names are never in them.
 
 ## 6. End & pick winners
 A raffle ends at its end time automatically, or hit **End Now** on the raffle
-page. Winners are drawn with a **verifiable, cryptographically-committed random
-seed** — anyone can confirm the draw wasn't tampered with. Need a redo? **Reroll**
+page. Mazli picks the winners at random when it ends. Need a redo? **Reroll**
 the whole pool or specific winners.
 
 ## 7. Collect winner wallets
@@ -81,7 +80,7 @@ Invite teammates under **Team** (by Discord ID or a shareable link) and assign:
 - Winners must add a wallet to appear in the address export.
 - Use the **Blacklist** to keep known alts/farmers out.
 - Scheduled raffles ping `@everyone` when they go live.
-- Every completed raffle keeps a verifiable proof under **Reports**.
+- Every completed raffle keeps its proof files under **Reports**.
 
 ## Support
 - **Email:** Theonlyrealoutis@gmail.com
