@@ -177,6 +177,12 @@ export function Landing() {
                 {label}
               </a>
             ))}
+            <Link
+              href="/docs"
+              className="kos-focus inline-flex min-h-11 items-center text-[15px] font-medium text-kos-muted transition-colors hover:text-kos-fg"
+            >
+              Docs
+            </Link>
           </nav>
           <div className="flex items-center gap-2">
             <ThemePicker />
@@ -463,6 +469,7 @@ export function Landing() {
               Made by Outis
             </a>
             {[
+              ["/docs", "Docs"],
               ["/about", "About"],
               ["/privacy", "Privacy"],
               ["/terms", "Terms"],

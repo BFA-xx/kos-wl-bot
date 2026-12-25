@@ -7,14 +7,17 @@ describe("dashboard middleware integration boundaries", () => {
     process.env.DASHBOARD_SESSION_TOKEN = "session-test-secret";
   });
 
-  it.each(["/", "/about", "/privacy", "/terms"])("allows public visitors to open %s", async (path) => {
-    const response = await middleware(
-      new NextRequest(`https://raffle.koslabs.app${path}`),
-    );
+  it.each(["/", "/about", "/docs", "/privacy", "/terms"])(
+    "allows public visitors to open %s",
+    async (path) => {
+      const response = await middleware(
+        new NextRequest(`https://raffle.koslabs.app${path}`),
+      );
 
-    expect(response.status).toBe(200);
-    expect(response.headers.get("x-middleware-next")).toBe("1");
-  });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+    },
+  );
 
   it.each(["/me", "/kos/dashboard", "/admin"])(
     "still sends visitors from %s to sign in",

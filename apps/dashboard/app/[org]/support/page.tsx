@@ -125,7 +125,14 @@ export default function SupportPage({ params }: { params: { org: string } }) {
           Still stuck?
         </h2>
         <p className="mt-1.5 text-[15px] text-kos-muted">
-          Write to the Mazli team. We usually answer within a day.
+          <Link
+            href="/docs"
+            className="kos-focus font-medium text-kos-fg underline underline-offset-4"
+          >
+            The docs
+          </Link>{" "}
+          explain every page and command. Or write to the Mazli team. We usually
+          answer within a day.
         </p>
         <SupportContact />
       </section>

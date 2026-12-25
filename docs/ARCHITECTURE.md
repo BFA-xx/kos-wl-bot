@@ -86,7 +86,7 @@ Organization-native data such as tasks is scoped directly by
 `organizationId`.
 
 Middleware requires a valid session for every route except `/` (the home page for
-visitors; signed-in users are redirected on), `/about`, `/privacy`, `/terms`, `/login`,
+visitors; signed-in users are redirected on), `/about`, `/docs`, `/privacy`, `/terms`, `/login`,
 `/api/auth/*`, `/r/:reference`, Next.js assets, and public icons. `/c/:slug` pages,
 the shared calendar among them, are accessible without organization membership but still require a KOS session.
 The canonical `/r/:community-x-:project-:id` route is anonymous and
@@ -233,6 +233,9 @@ Rerolls and publication requests take turns under the raffle row lock.
 
 ### Public sharing and duplication
 
+- `/docs` is the public guide: one static page whose words live in
+  `components/docs/pages-*.tsx`, with a client menu and search in
+  `DocsShell.tsx`. It reads no data.
 - Every UPCOMING, LIVE, or ENDED raffle in a non-suspended organization has a
   canonical `/r/:community-x-:project-:id` page with SSR metadata, Open
   Graph/Twitter banner data, public requirements, and no admin controls.

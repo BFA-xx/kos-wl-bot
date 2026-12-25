@@ -17,6 +17,20 @@ Previous audited production baseline: `d079d52`
 - `wallet.test.ts` covers a member of another server, a replaced winner, a server
   without winners and someone who is not a manager.
 
+## Public docs at /docs (2026-12-25)
+
+- `/docs` explains every page and command to teams and members, without signing
+  in. The home page's top bar and footer link to it, and so does the team's
+  Guide and help page.
+- The words are in `components/docs/pages-start.tsx` and `pages-more.tsx`, one
+  entry per page. A page's `id` is the address people share (`/docs#raids`), so
+  don't rename one. `kit.tsx` holds the building blocks, `DocsShell.tsx` the menu
+  and search, which reads the words on the page itself.
+- When a button, command or setting changes, change its page here too. The
+  sample posts in `samples.tsx` follow `rafflePost.ts` and `raffle-screen.ts`.
+- Left out on purpose, because they are private to teams: role weights and team
+  wallets. Don't write that every entry has the same odds.
+
 ## Cleaner Discord posts (2026-12-24)
 
 - Raffle, results and raid posts use Discord's card layout (`IsComponentsV2`),
