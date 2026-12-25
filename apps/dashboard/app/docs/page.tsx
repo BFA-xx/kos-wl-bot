@@ -18,7 +18,6 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: "/docs" },
-  openGraph: { title, description, url: "/docs" },
 };
 
 const GROUPS = [
