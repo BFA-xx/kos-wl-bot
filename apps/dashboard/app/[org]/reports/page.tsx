@@ -113,10 +113,10 @@ export default function ReportsPage() {
                 {report.verified ? (
                   <span
                     className="hidden items-center gap-1.5 text-sm font-medium text-kos-ok md:inline-flex"
-                    title="The random draw was locked in before the winners were picked, so anyone can check it"
+                    title="Mazli picked the winners at random when the raffle ended"
                   >
-                    <IconCheck width={16} height={16} strokeWidth={2.5} /> Draw
-                    can be checked
+                    <IconCheck width={16} height={16} strokeWidth={2.5} /> Drawn
+                    at random
                   </span>
                 ) : null}
                 {report.messageLink ? (

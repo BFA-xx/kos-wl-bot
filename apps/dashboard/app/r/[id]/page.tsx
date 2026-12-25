@@ -385,6 +385,6 @@ function getRules(
     ...(options.requireWallet
       ? ["Register a supported wallet before joining."]
       : []),
-    "Winners are selected by Mazli's verifiable draw engine.",
+    "Mazli picks the winners at random when the raffle ends.",
   ];
 }

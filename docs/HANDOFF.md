@@ -5,6 +5,16 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## What the site says about the draw (2026-12-25)
+
+- The site says winners are picked at random, and no longer that anyone can check
+  the draw. `closeAndDraw()` makes the seed when the raffle ends, and only its
+  hash (the "Draw commitment") is ever shown, so nobody outside can check it.
+- To bring the claim back, publish the hash before entries close and the seed and
+  entry list after the draw.
+- The bot's proof card and PDF still say "verifiable proof".
+- The home page's first screen links to `/docs`.
+
 ## Wallet download covers one server (2026-12-25)
 
 - `/wallet export` in Discord lists the current winners of raffles run in that
