@@ -396,19 +396,43 @@ export async function removeWalletProfile(
   return true;
 }
 
-/** All registered wallet profiles (decrypted) — for moderator/team export. */
-export async function exportAllWalletProfiles() {
-  const rows = await prisma.walletProfile.findMany({
-    orderBy: [{ userId: "asc" }, { chain: "asc" }],
-    include: { user: { select: { username: true } } },
+/**
+ * This server's current winners with the wallet each raffle would use, for the
+ * team's download. Saved wallets belong to members of every community, so they
+ * are only ever read for the people who won here.
+ */
+export async function serverWinnerWallets(guildId: string) {
+  const winners = await prisma.winner.findMany({
+    where: { replaced: false, raffle: { guildId } },
+    orderBy: [{ raffleId: "desc" }, { position: "asc" }],
+    include: {
+      wallet: true,
+      raffle: { select: { projectName: true, walletChains: true } },
+    },
   });
-  return rows.map((r) => ({
-    userId: r.userId,
-    username: r.user.username,
-    chain: r.chain as string,
-    address: safeDecrypt(r.address),
-    updatedAt: r.updatedAt,
-  }));
+  const userIds = [...new Set(winners.map((winner) => winner.userId))];
+  const profiles = userIds.length
+    ? await prisma.walletProfile.findMany({
+        where: { userId: { in: userIds } },
+      })
+    : [];
+
+  return winners.map((winner) => {
+    const source = selectConfiguredWallet(
+      winner.wallet,
+      profiles.filter((profile) => profile.userId === winner.userId),
+      winner.raffle.walletChains,
+    );
+    return {
+      raffleId: winner.raffleId,
+      project: winner.raffle.projectName,
+      position: winner.position,
+      userId: winner.userId,
+      username: winner.username,
+      chain: source ? (source.chain as string) : "",
+      address: source ? safeDecrypt(source.address) : "",
+    };
+  });
 }
 
 function safeDecrypt(value: string): string {

@@ -110,7 +110,7 @@ campaigns can be ended or cancelled from the same workspace.
 
 - **Automatic:** when a raffle ends, each winner's registered wallet is included
   in the winner CSV + proof package sent to your proof channel.
-- **Whole registry:** `/wallet export` (CSV of every member's saved wallets).
+- **All winners:** `/wallet export` (CSV of this server's winners and their wallets).
 - **Dashboard:** the **Wallets** page → _Download CSV_.
 
 ### Hand the winners to a partner

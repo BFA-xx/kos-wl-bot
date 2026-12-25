@@ -154,7 +154,7 @@ Open http://localhost:3001 and sign in (Discord or the password).
 - Managers: `/wallet panel` posts a public **Register / Update Wallet** button
   (one popup for all chains). Pin it in a #wallets channel.
 - When a member wins, their saved wallet is used **automatically** (no re-asking)
-  and appears in the winner CSV + proof. Export all: `/wallet export`.
+  and appears in the winner CSV + proof. This server's winners: `/wallet export`.
 
 ### Other manager commands
 | Need | Command |
