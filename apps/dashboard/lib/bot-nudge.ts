@@ -9,9 +9,9 @@
  * themselves, so before this they waited out the sweep. Production measured
  * a median of 14s but a p90 of 344s and a worst case of 802s.
  *
- * There is no HTTP route from here to the bot: this app runs on Vercel and the
- * bot's internal API binds to 127.0.0.1 on its own host. What both processes
- * share is Discord — the bot holds a gateway socket, and this app holds the
+ * This app does not count on sharing a machine with the bot, whose internal
+ * API binds to 127.0.0.1 on its own host. What both processes always share is
+ * Discord — the bot holds a gateway socket, and this app holds the
  * bot token. So a marker message in a private control channel reaches it in
  * milliseconds, without a public port on the bot's box and without keeping the
  * database awake.

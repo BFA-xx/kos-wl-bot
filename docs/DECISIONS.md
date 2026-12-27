@@ -115,7 +115,7 @@ entry mutations must retain their existing authorization boundaries.
 
 ## D013 — Deploy the dashboard and bot separately
 
-**Status:** Accepted
+**Status:** Superseded by D060
 **Decision:** Run the dashboard on Vercel, the bot on EC2 under PM2, and use one
 managed PostgreSQL/Neon database. Generate proofs on bot-local storage and
 deliver them to Discord.
@@ -672,7 +672,7 @@ while removing repetitive one-chain-at-a-time imports.
 
 **Status:** Accepted; built 2026-09-02, shipped disabled (`X_VERIFY_MODE=off`)
 **Decision:** Verify `X_FOLLOW` against the X API by authenticating as the
-*member* — their linked OAuth token — and reading the target account with
+_member_ — their linked OAuth token — and reading the target account with
 `user.fields=connection_status`; `following` in that array is the verdict, in
 one request. Verify `X_LIKE` and `X_REPOST` instead by sweeping the post's
 engager list once with an app-only bearer token, caching it, and answering
@@ -685,8 +685,8 @@ claimed atomically before each request). Every inconclusive answer — budget
 spent, rate limited, outage, access level too low, absent `connection_status`
 — falls back to attest rather than rejecting. One implementation in
 `packages/db/src/x-verify.ts` serves both the bot and the dashboard.
-**Why:** X retired its free tier in February 2026 and bills per *resource
-returned*, not per request. A follow returns one user object — the target
+**Why:** X retired its free tier in February 2026 and bills per _resource
+returned_, not per request. A follow returns one user object — the target
 account — at $0.010, and resources are deduplicated per 24-hour UTC window, so
 a follow task costs about one charge per target per day however many members
 verify it. A like or repost check instead pages the post's entire engager list,
@@ -723,7 +723,7 @@ profile stays optional but is recommended in the step above it.
 `ConnectedAccount`, which only exists for members who signed in with Discord. A
 Telegram-only member literally could not link X. Binding to the identity instead
 resolves it without a second account: the member signs in with X itself, which
-is also the only way to *prove* a follow rather than take a typed handle on
+is also the only way to _prove_ a follow rather than take a typed handle on
 trust. Enforcing at submit as well as in the UI matters because an old inline
 keyboard can still fire a stale callback. A recorded pass is permanent because
 each check costs a billable read, and re-charging for an answer already given is
@@ -738,7 +738,7 @@ every new member.
 (`ZCASH`) plus every EVM network the mint bot runs on or is about to (Arc, Ink,
 Abstract, HyperEVM, Monad, MegaETH, Berachain, ApeChain, Arbitrum, Optimism,
 Polygon, BNB Chain, Zora, Shape, Scroll, Linea, Blast). Each chain carries an
-address *family* (`EVM`, `SOLANA`, `BITCOIN`, `ZCASH`) in one registry table,
+address _family_ (`EVM`, `SOLANA`, `BITCOIN`, `ZCASH`) in one registry table,
 mirrored between `apps/dashboard/lib/wallet-validation.ts` and
 `apps/bot/src/utils/wallets.ts`; every list, label, and validator derives from
 it, so a future chain is one row plus a migration. Validation stays
@@ -779,3 +779,14 @@ GitHub. It also compared a pull request with the site as it was before the
 change, so a new design could only fail or pass after it was live. The pictures
 changed with real communities, and failure files from a public repository can be
 downloaded by anyone signed in to GitHub.
+
+## D060 — The site and the bot run on one server of our own
+
+**Status:** Accepted; supersedes D013
+**Decision:** Run the dashboard and the bot as two systemd services behind Caddy
+on one small server, with uploads on its disk and the database still on Neon.
+Build on the Mac and copy the result. Keep dashboard-to-bot work in PostgreSQL
+(D004), so the two can be split up again.
+**Why:** Vercel paused the free account over its usage limit, and paying for it
+would cost more than a server that runs everything. The server has 2 GB and is
+shared, so it should not also build the site.

@@ -815,10 +815,7 @@ export function CollabHub() {
     setUploading(row.id);
     setMessage(null);
     try {
-      await sendFile(
-        `/api/${org}/collaborations/${row.id}/attachments`,
-        file,
-      );
+      await sendFile(`/api/${org}/collaborations/${row.id}/attachments`, file);
       setMessage(`${file.name} attached.`);
       await mutate();
     } catch (uploadError) {

@@ -44,6 +44,14 @@ esac
 echo "▶ Building"
 pnpm install --frozen-lockfile --prefer-offline --reporter=silent
 pnpm --filter @kos/db build >/dev/null
+if [ "$WHAT" != site ]; then
+  # Made-up settings, as on GitHub, so a test can never reach the real ones.
+  env NODE_ENV=test DATABASE_URL=postgresql://kos:kos@127.0.0.1:5432/kos \
+    DISCORD_TOKEN=placeholder DISCORD_CLIENT_ID=000000000000000000 \
+    WALLET_ENCRYPTION_KEY="$(printf '0%.0s' {1..64})" \
+    pnpm --filter @kos/bot test >"${TMPDIR:-/tmp}/mazli-bot-test.log" 2>&1 ||
+    { tail -40 "${TMPDIR:-/tmp}/mazli-bot-test.log" >&2; exit 1; }
+fi
 # Both are always built, so either can be started from any version.
 rm -rf apps/bot/dist
 pnpm --filter @kos/bot build >/dev/null &

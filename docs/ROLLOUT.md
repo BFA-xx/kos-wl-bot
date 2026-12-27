@@ -7,14 +7,14 @@ the incident checks in `docs/HANDOFF.md`.
 ## Readiness boundary
 
 The current architecture is suitable for a **controlled beta up to 75
-guilds** on one bot process, subject to observed EC2, PostgreSQL, and Discord
+guilds** on one bot process, subject to observed server, PostgreSQL, and Discord
 rate-limit headroom. Do not market an unrestricted 100+ guild launch until the
 Discord application is verified and the privileged Server Members Intent is
 approved for the verified bot.
 
 Before approximately 2,500 guilds, implement Discord gateway sharding and a
 distributed scheduler lease/queue. The current scheduler intentionally assumes
-one active PM2 process.
+one active bot process.
 
 ## Discord application checklist
 
@@ -77,7 +77,7 @@ ephemeral denial.
 ### Stage 1 — 3 to 25 guilds
 
 - Onboard communities individually and retain a named admin contact.
-- Check `/admin/health`, EC2 PM2 state, Discord warnings, and scheduler logs
+- Check `/admin/health`, the state of `mazli-bot`, Discord warnings, and scheduler logs
   after every cohort.
 - Keep `SCHEDULER_BATCH_SIZE=25` unless observed tick duration approaches the
   configured tick interval.
@@ -85,7 +85,7 @@ ephemeral denial.
 
 ### Stage 2 — 25 to 75 guilds
 
-- Measure scheduler tick duration, queued batch warnings, EC2 memory/CPU,
+- Measure scheduler tick duration, queued batch warnings, server memory/CPU,
   PostgreSQL connections/latency, Discord 429s, publish failures, and proof
   generation time.
 - Stop adding cohorts if a normal scheduler tick cannot drain work before the
@@ -103,9 +103,9 @@ ephemeral denial.
 
 ## Deploy and smoke check
 
-`scripts/deploy-ec2.sh` now fails on dependency, test, build, global command
-registration, PM2 restart, or scheduler-health failure. It never copies `.env`
-files.
+`scripts/deploy-server.sh` fails on a dependency, test, build, start or
+scheduler-health failure and brings the version before back. It never copies
+`.env` files.
 
 After deployment, verify:
 

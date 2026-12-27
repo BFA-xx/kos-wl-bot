@@ -49,6 +49,12 @@ fi
 
 echo "▶ Going live with $target"
 go_live "$target"
+if [ "$what" != back ] && [[ " $parts " == *" bot "* ]]; then
+  echo "▶ Registering the slash commands"
+  systemd-run --quiet --wait --pipe --collect -p User=mazli -p "WorkingDirectory=$root/current" \
+    -p EnvironmentFile=/etc/mazli-bot.env node apps/bot/dist/deploy-commands.js --global >/tmp/mazli-commands.log 2>&1 ||
+    { echo "Discord did not take the slash commands; the old ones still work:" >&2; tail -5 /tmp/mazli-commands.log >&2; }
+fi
 for part in $parts; do
   systemctl enable -q "mazli-$part"
   systemctl restart "mazli-$part"

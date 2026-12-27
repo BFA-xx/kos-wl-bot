@@ -1,9 +1,33 @@
 # Engineering Handoff
 
-Last updated: 2026-12-25
+Last updated: 2026-12-27
 Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
+
+## Off Vercel, on our own server (2026-12-27)
+
+- The site and the bot run on one small Amazon server, as `mazli-site` and
+  `mazli-bot`. `RUNBOOK.md` has the folders, checks, deploys and a new server's
+  setup. Entries below that mention Vercel, EC2, pm2 or `deploy-ec2.sh` are
+  history (D060).
+- Deploy with `scripts/deploy-server.sh`. Pushing to GitHub no longer deploys;
+  `apps/dashboard/vercel.json` turns Vercel's own builds off.
+- Uploads are files on the server under `UPLOAD_DIR` (`lib/uploads.ts`), no longer
+  Vercel Blob. Public pictures are at `/uploads/...`. SVGs share the site's
+  address now, so every upload is sent with a sandboxing CSP.
+- `raffle.koslabs.app` is dropped, with its redirect and sign-in carry-over code.
+  Links to it in old Discord posts stop working when Vercel does. Banner and logo
+  addresses in the database were changed to `mazli.xyz`.
+- Behind a proxy `next start` builds redirects from its own address, which sent
+  people to `localhost`. Use `sitePage()` (`lib/site-page.ts`) for a redirect to
+  one of our own pages.
+- DNS for `mazli.xyz` is on Cloudflare, "DNS only", and `www` redirects to it. The
+  Telegram webhook points at `mazli.xyz`.
+- To do: `X_CLIENT_SECRET` (site and bot), `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET` and `SHEETS_SYNC_TOKEN` (site) are not set, because Vercel
+  does not show saved secrets. X linking and Google Sheets are off until the owner
+  adds them. Signing in and uploading as a real user were not tested.
 
 ## What the site says about the draw (2026-12-25)
 
@@ -140,6 +164,7 @@ Previous audited production baseline: `d079d52`
 
 ## Moved to mazli.xyz (2026-12-24)
 
+- The old address and the sign-in carry-over below were removed on 2026-12-27.
 - `https://mazli.xyz` is the main address. `raffle.koslabs.app` stays connected:
   `lib/old-address.ts` sends its pages and sign-ins to the same page on
   `DASHBOARD_URL`, and leaves API callers, webhooks and banner pictures alone.
