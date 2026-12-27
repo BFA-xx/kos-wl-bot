@@ -4,6 +4,7 @@ import { sessionCookie, signSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { exchangeCode, fetchUser, avatarUrl } from "@/lib/discord-oauth";
+import { sitePage } from "@/lib/site-page";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
 
   const fail = (reason: string) =>
     NextResponse.redirect(
-      new URL(`/login?error=${encodeURIComponent(reason)}`, req.url),
+      sitePage(`/login?error=${encodeURIComponent(reason)}`, req),
     );
 
   if (!code || !state || !cookieState || state !== cookieState) {
@@ -61,7 +62,7 @@ export async function GET(req: NextRequest) {
   const next = safeNext(req.cookies.get("kos_oauth_next")?.value);
   const jwt = await signSession({ sub: user.id, name: displayName }, secret);
 
-  const res = NextResponse.redirect(new URL(next, req.url));
+  const res = NextResponse.redirect(sitePage(next, req));
   res.cookies.set(SESSION_COOKIE, jwt, sessionCookie());
   res.cookies.set("kos_oauth_state", "", { path: "/", maxAge: 0 });
   res.cookies.set("kos_oauth_next", "", { path: "/", maxAge: 0 });

@@ -26,9 +26,14 @@ describe("the picture under a shared raffle link", () => {
     expect(bannerSource("https://raffle.koslabs.app/r/7/banner?v=1")).toEqual({
       raffleId: 7,
     });
-    const blob = "https://abc123.public.blob.vercel-storage.com/banner.png";
-    expect(bannerSource(blob)).toEqual({ url: blob });
+    expect(
+      bannerSource("https://mazli.xyz/uploads/orgs/kos/1-banner.png"),
+    ).toEqual({ upload: "orgs/kos/1-banner.png" });
+    const picture = "https://pbs.twimg.com/a.png";
+    expect(bannerSource(picture)).toEqual({ url: picture });
     for (const url of [
+      "https://example.com/uploads/orgs/kos/1-banner.png",
+      "https://abc123.public.blob.vercel-storage.com/banner.png",
       null,
       "not an address",
       "http://pbs.twimg.com/a.png",

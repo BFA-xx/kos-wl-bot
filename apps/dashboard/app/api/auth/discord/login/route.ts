@@ -1,12 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildAuthUrl, oauthConfigured } from "@/lib/discord-oauth";
+import { sitePage } from "@/lib/site-page";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   if (!oauthConfigured()) {
-    return NextResponse.redirect(new URL("/login?error=oauth_not_configured", req.url));
+    return NextResponse.redirect(
+      sitePage("/login?error=oauth_not_configured", req),
+    );
   }
   const base = process.env.DASHBOARD_URL || req.nextUrl.origin;
   const redirectUri = `${base}/api/auth/discord/callback`;

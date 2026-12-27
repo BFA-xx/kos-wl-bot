@@ -1,6 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { CARRY_COOKIE, CARRY_TRIED, shouldCarry } from "@/lib/carry-sign-in";
-import { addressAfterMove } from "@/lib/old-address";
 import {
   isPageVisit,
   sessionCookie,
@@ -8,6 +6,7 @@ import {
   signSession,
   verifySession,
 } from "@/lib/session";
+import { sitePage } from "@/lib/site-page";
 
 const SESSION_COOKIE = "kos_session";
 
@@ -19,28 +18,7 @@ const SESSION_COOKIE = "kos_session";
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  const moved = addressAfterMove(
-    {
-      method: req.method,
-      url: req.url,
-      host: req.headers.get("host") ?? req.nextUrl.host,
-    },
-    process.env.DASHBOARD_URL,
-  );
   const secret = process.env.DASHBOARD_SESSION_TOKEN;
-  if (moved) {
-    // Someone still signed in here takes that along (lib/carry-sign-in.ts).
-    if (
-      secret &&
-      !pathname.startsWith("/api/") &&
-      (await verifySession(req.cookies.get(SESSION_COOKIE)?.value, secret))
-    ) {
-      const to = new URL("/api/auth/carry", moved);
-      to.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
-      return NextResponse.redirect(to, 307);
-    }
-    return NextResponse.redirect(moved, 308);
-  }
 
   /**
    * Show the page, and renew the sign-in of whoever opens it. Only on opening
@@ -64,31 +42,6 @@ export async function middleware(req: NextRequest) {
     }
     return res;
   };
-
-  /** Look for a sign-in at the old address before asking for a new one. */
-  const carry = () => {
-    if (
-      !shouldCarry(
-        {
-          method: req.method,
-          host: req.headers.get("host") ?? req.nextUrl.host,
-          pathname,
-          search: req.nextUrl.searchParams,
-          headers: req.headers,
-          tried: req.cookies.has(CARRY_COOKIE),
-        },
-        process.env.DASHBOARD_URL,
-      )
-    )
-      return null;
-    const to = new URL("/api/auth/carry", process.env.DASHBOARD_URL);
-    to.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
-    return NextResponse.redirect(to, 307);
-  };
-  if (pathname === "/login" || pathname === "/api/auth/discord/login") {
-    const there = secret ? carry() : null;
-    if (there) return there;
-  }
 
   const isDiscordMemberFeed =
     /^\/api\/[^/]+\/integrations\/discord-members$/u.test(pathname);
@@ -127,6 +80,7 @@ export async function middleware(req: NextRequest) {
     pathname === "/terms" ||
     pathname === "/docs" ||
     pathname.startsWith("/r/") ||
+    pathname.startsWith("/uploads/") ||
     pathname.startsWith("/api/auth") ||
     pathname === "/api/integrations/telegram/webhook" ||
     isXLinkFlow ||
@@ -153,17 +107,8 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  const there = carry();
-  if (there) return there;
-  const url = req.nextUrl.clone();
-  url.pathname = "/login";
-  url.search = "";
-  const wanted = new URLSearchParams(req.nextUrl.search);
-  const looked = wanted.has(CARRY_TRIED);
-  wanted.delete(CARRY_TRIED);
-  const search = looked ? wanted.toString() : req.nextUrl.search.slice(1);
-  url.searchParams.set("next", `${pathname}${search ? `?${search}` : ""}`);
-  if (looked) url.searchParams.set(CARRY_TRIED, "0");
+  const url = sitePage("/login", req);
+  url.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
   return NextResponse.redirect(url);
 }
 

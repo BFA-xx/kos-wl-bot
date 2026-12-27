@@ -24,6 +24,7 @@ export const RESERVED_SLUGS = new Set([
   "c",
   "hub",
   "about",
+  "uploads",
   "privacy",
   "connect",
   "auth",

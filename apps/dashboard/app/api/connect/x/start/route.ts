@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { xConfigured, generatePkce, buildXAuthUrl } from "@/lib/x-oauth";
+import { sitePage } from "@/lib/site-page";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -9,10 +10,10 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.redirect(new URL("/login?next=/me/profile", req.url));
+    return NextResponse.redirect(sitePage("/login?next=/me/profile", req));
   }
   if (!xConfigured()) {
-    return NextResponse.redirect(new URL("/me/profile?x=not_configured", req.url));
+    return NextResponse.redirect(sitePage("/me/profile?x=not_configured", req));
   }
 
   const base = process.env.DASHBOARD_URL || req.nextUrl.origin;
@@ -20,7 +21,9 @@ export async function GET(req: NextRequest) {
   const state = crypto.randomUUID();
   const { verifier, challenge } = generatePkce();
 
-  const res = NextResponse.redirect(buildXAuthUrl(redirectUri, state, challenge));
+  const res = NextResponse.redirect(
+    buildXAuthUrl(redirectUri, state, challenge),
+  );
   const cookieOpts = {
     httpOnly: true,
     sameSite: "lax" as const,

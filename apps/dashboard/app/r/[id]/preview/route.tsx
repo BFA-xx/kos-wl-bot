@@ -13,6 +13,7 @@ import {
   PUBLIC_RAFFLE_STATUSES,
   parsePublicRaffleId,
 } from "@/lib/raffle-share";
+import { readPictureFile } from "@/lib/uploads";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -46,6 +47,16 @@ async function loadBanner(bannerUrl: string | null): Promise<Banner | null> {
         picture: readPicture(data),
         contentType: asset.contentType,
       };
+    }
+    if ("upload" in source) {
+      const file = await readPictureFile(source.upload);
+      return (
+        file && {
+          data: file.data,
+          picture: readPicture(file.data),
+          contentType: file.contentType,
+        }
+      );
     }
     const response = await fetch(source.url, {
       redirect: "error",

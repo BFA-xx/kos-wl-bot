@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { upload as uploadBlob } from "@vercel/blob/client";
 import useSWR from "swr";
 import { NewRaffleModal } from "./NewRaffleModal";
 import { RaffleBanner } from "./CollabMedia";
@@ -27,6 +26,7 @@ import {
 import { WALLET_CHAINS, walletChainLabel } from "@/lib/wallet-validation";
 import { WorkButton } from "@/components/live/WorkButton";
 import { Loading } from "@/components/live/Handoff";
+import { sendFile } from "@/lib/send-file";
 
 const fetcher = (url: string) => fetch(url).then((response) => response.json());
 
@@ -1782,32 +1782,12 @@ function FilesTab({
     }
     setBusy(true);
     setProgress(0);
-    const safeName =
-      file.name.replace(/[^a-z0-9._-]+/gi, "-").slice(-100) || "file";
     try {
-      const blob = await uploadBlob(
-        `orgs/${org}/collaborations/${data.collaboration.id}/${Date.now()}-${safeName}`,
-        file,
-        {
-          access: "private",
-          handleUploadUrl: `/api/${org}/collaborations/${data.collaboration.id}/attachments`,
-          contentType: file.type,
-          multipart: file.size > 5 * 1024 * 1024,
-          onUploadProgress: ({ percentage }) =>
-            setProgress(Math.round(percentage)),
-        },
-      );
-      const res = await fetch(
+      await sendFile(
         `/api/${org}/collaborations/${data.collaboration.id}/attachments`,
-        {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url: blob.url, name: file.name }),
-        },
+        file,
+        setProgress,
       );
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok)
-        throw new Error(body.error ?? "That didn’t upload. Try again.");
       setMessage("File added.");
       await mutate();
     } catch (error) {

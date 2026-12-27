@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AccessError, requireOrgAccess } from "@/lib/access";
 import { PERMISSIONS } from "@/lib/permissions";
 import { googleConsentUrl, googleOAuthConfig } from "@/lib/google";
+import { sitePage } from "@/lib/site-page";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,7 +17,7 @@ export async function GET(
   req: NextRequest,
   { params }: { params: { org: string } },
 ) {
-  const settings = new URL(`/${params.org}/settings`, req.url);
+  const settings = sitePage(`/${params.org}/settings`, req);
   const fail = (reason: string) => {
     settings.searchParams.set("google", reason);
     return NextResponse.redirect(settings);
@@ -27,7 +28,7 @@ export async function GET(
   } catch (err) {
     if (err instanceof AccessError) {
       return err.status === 401
-        ? NextResponse.redirect(new URL("/login", req.url))
+        ? NextResponse.redirect(sitePage("/login", req))
         : fail("forbidden");
     }
     throw err;

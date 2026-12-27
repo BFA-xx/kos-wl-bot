@@ -1,6 +1,5 @@
 "use client";
 
-import { upload as uploadBlob } from "@vercel/blob/client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -33,6 +32,7 @@ import { Loading } from "@/components/live/Handoff";
 import { SearchField } from "@/components/live/SearchField";
 import { usePop } from "@/components/live/usePop";
 import { useWindowKeys } from "@/components/live/useWindowKeys";
+import { sendFile } from "@/lib/send-file";
 
 const fetcher = (url: string) =>
   fetch(url).then(async (response) => {
@@ -814,30 +814,11 @@ export function CollabHub() {
     }
     setUploading(row.id);
     setMessage(null);
-    const safeName =
-      file.name.replace(/[^a-z0-9._-]+/gi, "-").slice(-100) || "file";
     try {
-      const blob = await uploadBlob(
-        `orgs/${org}/collaborations/${row.id}/${Date.now()}-${safeName}`,
-        file,
-        {
-          access: "private",
-          handleUploadUrl: `/api/${org}/collaborations/${row.id}/attachments`,
-          contentType: file.type,
-          multipart: file.size > 5 * 1024 * 1024,
-        },
-      );
-      const response = await fetch(
+      await sendFile(
         `/api/${org}/collaborations/${row.id}/attachments`,
-        {
-          method: "PUT",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ url: blob.url, name: file.name }),
-        },
+        file,
       );
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok)
-        throw new Error(body.error ?? "That didn’t upload. Try again.");
       setMessage(`${file.name} attached.`);
       await mutate();
     } catch (uploadError) {
