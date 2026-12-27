@@ -37,6 +37,8 @@ if [ "$what" = back ]; then
   for part in site bot; do if running "$part"; then parts="$parts $part"; fi; done
 else
   target="releases/${2:?version}"
+  # Copied under a hidden name, so a copy that broke off never counts as a version.
+  mv "releases/.$2" "$target"
   parts="$what"
   if [ "$what" = all ]; then parts="site bot"; fi
   echo "▶ Installing"
@@ -74,4 +76,5 @@ for part in $parts; do
 done
 # Keep the live version and the two before it.
 live="$(readlink current)"
+rm -rf releases/.[0-9]*
 ls -1d releases/* | awk -v live="$live" '$0 != live' | head -n -2 | xargs -r rm -rf

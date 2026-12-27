@@ -35,6 +35,8 @@ The server's address and key are not in this public repository. They are on the 
 
 Use `site` or `bot` instead of `all` for one of them. It builds on the Mac, copies the result,
 starts it, and waits until it answers. If it doesn't answer, the version before comes back.
+If your internet drops near the end, the server still finishes the switch by itself; read how it went
+in `/var/log/mazli-deploy.log` there.
 **Pushing to GitHub does not update the live site.**
 
 For a new Prisma enum value, deploy `bot` before `site`.

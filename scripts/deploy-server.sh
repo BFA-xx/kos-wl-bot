@@ -15,7 +15,8 @@
 #
 # The site is built here, not on the server, which is small and shared. A new
 # version sits beside the live one until it is ready, and if it does not answer
-# the one before comes back.
+# the one before comes back. If your connection drops near the end, the server
+# still finishes; /var/log/mazli-deploy.log there says how it went.
 #
 set -euo pipefail
 
@@ -33,12 +34,19 @@ CONFIG="${MAZLI_SERVER:-$HOME/.config/mazli/server}"
 cd "$(dirname "$0")/.."
 SSH=(ssh -i "${KEY/#\~/$HOME}" -o ServerAliveInterval=15)
 
+# The server finishes the switch by itself, even if this connection drops.
+activate() {
+  "${SSH[@]}" "$HOST" "sudo systemd-run --quiet --collect --wait --unit=mazli-deploy \
+    -p StandardOutput=truncate:/var/log/mazli-deploy.log -p StandardError=append:/var/log/mazli-deploy.log \
+    /bin/bash \$PWD/mazli-setup/activate.sh $*; code=\$?; sudo cat /var/log/mazli-deploy.log; exit \$code"
+}
+
 "${SSH[@]}" "$HOST" 'mkdir -p mazli-setup'
 rsync -az --delete -e "${SSH[*]}" infra/server/ "$HOST:mazli-setup/"
 
 case "$WHAT" in
   setup | address) exec "${SSH[@]}" "$HOST" "sudo bash mazli-setup/$WHAT.sh" ;;
-  back) exec "${SSH[@]}" "$HOST" "sudo bash mazli-setup/activate.sh back" ;;
+  back) activate back; exit ;;
 esac
 
 echo "▶ Building"
@@ -68,7 +76,7 @@ rsync -az --rsync-path='sudo -u mazli rsync' \
   --exclude node_modules --exclude .next/cache --exclude .git \
   --exclude '.env' --exclude '.env.*' --exclude /generated --exclude .vercel \
   --exclude .claude --exclude .DS_Store --exclude .pnpm-store \
-  -e "${SSH[*]}" ./ "$HOST:/srv/mazli/releases/$STAMP/"
+  -e "${SSH[*]}" ./ "$HOST:/srv/mazli/releases/.$STAMP/"
 
-"${SSH[@]}" "$HOST" "sudo bash mazli-setup/activate.sh $WHAT $STAMP"
+activate "$WHAT" "$STAMP"
 echo "✅ Done."
