@@ -1,0 +1,25 @@
+[Unit]
+Description=Mazli website
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mazli
+WorkingDirectory=/srv/mazli/current/apps/dashboard
+EnvironmentFile=/etc/mazli-site.env
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001
+# The server is shared, so Mazli may not take all of its memory.
+MemoryMax=600M
+Restart=always
+RestartSec=3
+# Addresses people paste must never reach the cloud's own address for machine settings.
+IPAddressDeny=169.254.0.0/16 fd00:ec2::/32
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/mazli
+
+[Install]
+WantedBy=multi-user.target

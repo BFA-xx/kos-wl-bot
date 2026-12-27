@@ -1,0 +1,25 @@
+[Unit]
+Description=Mazli Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mazli
+WorkingDirectory=/srv/mazli/current
+EnvironmentFile=/etc/mazli-bot.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node apps/bot/dist/index.js
+# The server is shared, so Mazli may not take all of its memory.
+MemoryMax=450M
+Restart=always
+RestartSec=3
+# Addresses people paste must never reach the cloud's own address for machine settings.
+IPAddressDeny=169.254.0.0/16 fd00:ec2::/32
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/mazli
+
+[Install]
+WantedBy=multi-user.target

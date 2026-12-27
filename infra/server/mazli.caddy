@@ -1,5 +1,5 @@
-# The web server for mazli.xyz. It gets and renews the certificate by itself.
-# Installed as /etc/caddy/Caddyfile by infra/server/setup.sh.
+# The web server's part for mazli.xyz. Caddy gets and renews the certificate by itself.
+# Goes in /etc/caddy/sites, next to the files of the other sites on the server.
 mazli.xyz {
 	encode zstd gzip
 
@@ -17,6 +17,8 @@ mazli.xyz {
 	reverse_proxy 127.0.0.1:3001 {
 		# Pages are sent piece by piece as they are made.
 		flush_interval -1
+		# A visitor may not claim another address.
+		header_up X-Real-IP {remote_host}
 	}
 }
 
