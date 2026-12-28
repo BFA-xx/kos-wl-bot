@@ -4,10 +4,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import test, { after, before } from "node:test";
+import test, { after, before, mock } from "node:test";
 import { crc32, deflateSync } from "node:zlib";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { AttachmentBuilder, Client } from "discord.js";
+import { privateAddresses } from "../utils/fetchPublic.js";
 
 const output = mkdtempSync(path.join(tmpdir(), "mazli-proof-"));
 process.env.PROOF_OUTPUT_DIR = output;
@@ -63,10 +64,14 @@ Object.assign(globalThis, {
 
 /** What the logo's address answers with; null is a missing file. */
 let logo: Buffer | null = null;
+let asked = 0;
 const server = createServer((_request, response) => {
+  asked += 1;
   response.statusCode = logo ? 200 : 404;
   response.end(logo ?? undefined);
 });
+// It is on this computer, which the bot otherwise never asks for a logo.
+const allowed = mock.method(privateAddresses, "check", () => false);
 before(
   () =>
     new Promise<void>((done) => server.listen(0, "127.0.0.1", () => done())),
@@ -127,14 +132,18 @@ function png(side: number, pixels: Buffer) {
 const damaged = Buffer.alloc(1000);
 damaged.write("89504e470d0a1a0a", "hex");
 
-test("a team's logo is on the card and in the PDF", async () => {
+function redPng() {
   const canvas = createCanvas(600, 600);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#ff0000";
   ctx.fillRect(0, 0, 600, 600);
+  return canvas.encode("png");
+}
+
+test("a team's logo is on the card and in the PDF", async () => {
   const svg =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#f00"/></svg>';
-  for (const good of [await canvas.encode("png"), Buffer.from(svg)]) {
+  for (const good of [await redPng(), Buffer.from(svg)]) {
     const { card, pdf } = await proof(good);
     const seen = createCanvas(1200, 675).getContext("2d");
     seen.drawImage(await loadImage(card), 0, 0);
@@ -172,4 +181,14 @@ test("rebuilding an old proof gets past a damaged logo", async () => {
   await proof(damaged);
   assert.equal(await backfillProofArtifacts({} as Client), 1);
   assert.deepEqual(attempts, []);
+});
+
+// Last, because the tests above need this computer to be allowed.
+test("a logo on a private address is never asked for", async () => {
+  const picture = await redPng();
+  assert.ok(hasPicture((await proof(picture)).pdf));
+  allowed.mock.restore();
+  asked = 0;
+  assert.ok(!hasPicture((await proof(picture)).pdf));
+  assert.equal(asked, 0);
 });

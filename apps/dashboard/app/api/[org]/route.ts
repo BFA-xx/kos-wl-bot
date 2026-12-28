@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { AccessError, requireOrgAccess, logAudit } from "@/lib/access";
 import { PERMISSIONS } from "@/lib/permissions";
 import { normalizeXHandle } from "@/lib/organization-social";
+import { pictureAddress } from "@/lib/picture-address";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,10 +23,8 @@ export async function PATCH(
     const data: Record<string, string | null> = {};
     if (typeof body.name === "string" && body.name.trim())
       data.name = body.name.trim();
-    if ("logoUrl" in body)
-      data.logoUrl = body.logoUrl ? String(body.logoUrl) : null;
-    if ("bannerUrl" in body)
-      data.bannerUrl = body.bannerUrl ? String(body.bannerUrl) : null;
+    if ("logoUrl" in body) data.logoUrl = pictureAddress(body.logoUrl);
+    if ("bannerUrl" in body) data.bannerUrl = pictureAddress(body.bannerUrl);
     if ("description" in body)
       data.description = body.description ? String(body.description) : null;
     if ("xHandle" in body) {

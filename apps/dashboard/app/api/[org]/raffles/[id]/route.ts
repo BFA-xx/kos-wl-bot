@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { AccessError, requireOrgAccess, logAudit } from "@/lib/access";
 import { PERMISSIONS } from "@/lib/permissions";
 import { Prisma, type WalletChain } from "@prisma/client";
+import { pictureAddress } from "@/lib/picture-address";
 import { sanitizeHttpUrl, sanitizeLegacyRaffleTasks } from "@/lib/raffle-input";
 import { parsePublicRaffleId } from "@/lib/raffle-share";
 import { isWalletChain } from "@/lib/wallet-validation";
@@ -93,8 +94,7 @@ export async function PATCH(
     if ("description" in b)
       data.description = b.description ? String(b.description) : null;
     if (Number.isInteger(b.spots) && b.spots > 0) data.spots = b.spots;
-    if ("bannerUrl" in b)
-      data.bannerUrl = b.bannerUrl ? String(b.bannerUrl) : null;
+    if ("bannerUrl" in b) data.bannerUrl = pictureAddress(b.bannerUrl);
     if ("externalUrl" in b) data.externalUrl = sanitizeHttpUrl(b.externalUrl);
     if ("hideEntries" in b) data.hideEntries = Boolean(b.hideEntries);
     if ("requireWallet" in b) data.requireWallet = Boolean(b.requireWallet);

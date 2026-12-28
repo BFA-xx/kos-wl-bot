@@ -30,6 +30,21 @@ const TYPES: Record<string, string> = {
   jfif: "image/jpeg",
 };
 
+/** How a picture starts, with a character for every byte. SVG is text. */
+const STARTS: [type: string, start: RegExp][] = [
+  ["image/png", /^\x89PNG\r\n\x1a\n/u],
+  ["image/jpeg", /^\xff\xd8\xff/u],
+  ["image/gif", /^GIF8[79]a/u],
+  ["image/webp", /^RIFF[^]{4}WEBP/u],
+  // Its first part lists the formats it follows, in any order.
+  ["image/avif", /^[^]{4}ftyp[^]{0,48}avi[fs]/u],
+];
+/** What an SVG may have before its first tag. */
+const BEFORE_SVG =
+  /\xef\xbb\xbf|\s+|<\?[^]*?\?>|<!--[^]*?-->|<!DOCTYPE[^[>]*(?:\[[^]*?\]\s*)?>/guy;
+/** Enough for the notes a drawing app writes at the top of an SVG. */
+const START_BYTES = 64 * 1024;
+
 /**
  * Sent with every uploaded file. They share the site's address, so a file that
  * is opened by itself must not be able to run anything as the person looking.
@@ -93,15 +108,23 @@ async function read(shelf: Shelf, name: string) {
   }
 }
 
-/** Whether a picture is of a kind browsers can show. */
-export function isPicture(type: string): boolean {
-  return Object.hasOwn(PICTURES, type);
+/**
+ * What kind of picture a file is, going by its first bytes and not by what it
+ * is called. Null when it isn't one browsers can show.
+ */
+export async function pictureType(file: File): Promise<string | null> {
+  const bytes = await file.slice(0, START_BYTES).arrayBuffer();
+  const start = Buffer.from(bytes).toString("latin1");
+  if (/^<svg[\s/>]/u.test(start.replace(BEFORE_SVG, "")))
+    return "image/svg+xml";
+  return STARTS.find(([, pattern]) => pattern.test(start))?.[0] ?? null;
 }
 
 /** Store a picture anyone may see, and give back its address. */
 export async function savePicture(folder: string, file: File): Promise<string> {
-  if (!isPicture(file.type)) throw new Error("This picture can't be stored.");
-  const name = newName(folder, file.name, PICTURES[file.type]);
+  const type = await pictureType(file);
+  if (!type) throw new Error("This picture can't be stored.");
+  const name = newName(folder, file.name, PICTURES[type]);
   await save("public", name, file);
   return `${PUBLIC_RAFFLE_ORIGIN}/uploads/${name}`;
 }

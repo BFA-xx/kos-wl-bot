@@ -8,6 +8,7 @@ import {
   slugAvailable,
   slugify,
 } from "@/lib/orgs";
+import { pictureAddress } from "@/lib/picture-address";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,9 +45,10 @@ export async function POST(req: Request) {
       slug,
       name,
       ownerId: user.id,
-      logoUrl: body.logoUrl
-        ? String(body.logoUrl)
-        : (guild?.iconUrl?.replace("size=64", "size=256") ?? null),
+      logoUrl:
+        pictureAddress(body.logoUrl) ??
+        guild?.iconUrl?.replace("size=64", "size=256") ??
+        null,
     });
     await logAudit(org.id, user.id, "ORG_CREATE", { targetType: "organization", targetId: org.id });
     if (guild) {
