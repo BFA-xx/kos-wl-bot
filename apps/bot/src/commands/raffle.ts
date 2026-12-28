@@ -31,7 +31,11 @@ import {
 } from "../services/winnerService.js";
 import { stashBanner } from "../services/pendingRaffles.js";
 import { buildId, Actions } from "../utils/ids.js";
-import { persistDiscordRaffleBanner } from "../services/raffleBannerService.js";
+import { logger } from "../logger.js";
+import {
+  bannerProblemText,
+  persistDiscordRaffleBanner,
+} from "../services/raffleBannerService.js";
 import { requestWinnerSheet } from "../services/winnerSheetService.js";
 import { openTeamWalletFill } from "../interactions/teamWalletFill.js";
 
@@ -434,8 +438,9 @@ async function handleEdit(interaction: ChatInputCommandInteraction) {
     try {
       data.bannerUrl = await persistDiscordRaffleBanner(id, banner.url);
     } catch (error) {
+      logger.warn({ error, raffleId: id }, "raffle banner edit failed");
       return interaction.editReply(
-        `${KOS.emoji.cross} I couldn't store that banner safely. Re-attach the image and try again.`,
+        `${KOS.emoji.cross} ${bannerProblemText(error)}`,
       );
     }
   }
