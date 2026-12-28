@@ -15,6 +15,7 @@ export interface ProofReportData {
   messageLink: string | null;
   drawSeedHash: string | null;
   brandName: string;
+  /** Only what cleanLogo gives back: a damaged file here stops the bot. */
   logoBuffer?: Buffer | null;
 }
 

@@ -28,7 +28,8 @@ export interface WinnerCardData {
   winners: { username: string }[];
   timestamp: Date;
   brandName: string;
-  logoUrl?: string | null;
+  /** Only what cleanLogo gives back: a damaged file here stops the bot. */
+  logoBuffer?: Buffer | null;
   raffleId?: number;
   commitment?: string | null;
 }
@@ -72,9 +73,9 @@ export async function renderWinnerCard(data: WinnerCardData): Promise<Buffer> {
 
   // ── Header ──
   let brandX = PAD;
-  if (data.logoUrl) {
+  if (data.logoBuffer) {
     try {
-      const img = await loadImage(data.logoUrl);
+      const img = await loadImage(data.logoBuffer);
       ctx.save();
       roundRect(ctx, PAD, 44, 40, 40, 10);
       ctx.clip();
