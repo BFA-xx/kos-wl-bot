@@ -1,6 +1,6 @@
 # Engineering Handoff
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
@@ -24,10 +24,12 @@ Previous audited production baseline: `d079d52`
   one of our own pages.
 - DNS for `mazli.xyz` is on Cloudflare, "DNS only", and `www` redirects to it. The
   Telegram webhook points at `mazli.xyz`.
-- To do: `X_CLIENT_SECRET` (site and bot), `GOOGLE_CLIENT_ID`,
-  `GOOGLE_CLIENT_SECRET` and `SHEETS_SYNC_TOKEN` (site) are not set, because Vercel
-  does not show saved secrets. X linking and Google Sheets are off until the owner
-  adds them. Signing in and uploading as a real user were not tested.
+- To do: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `SHEETS_SYNC_TOKEN` (site)
+  are not set, because Vercel does not show saved secrets. Google Sheets is off
+  until the owner adds them. Signing in and uploading as a real user were not
+  tested.
+- `X_CLIENT_SECRET` on the old bot had other text pasted into it, so the bot could
+  not renew members' X tokens there. It is right on the new server (2026-12-28).
 
 ## What the site says about the draw (2026-12-25)
 
