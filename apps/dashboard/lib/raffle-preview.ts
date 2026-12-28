@@ -24,6 +24,9 @@ export function bannerSource(
   }
 }
 
+/** Goes up when the picture's design changes, so apps fetch it again. */
+const PREVIEW_DESIGN = 2;
+
 /**
  * The picture a shared raffle link shows. The version changes with what is on
  * it, because apps keep the picture of an address they have seen.
@@ -42,6 +45,7 @@ export function rafflePreviewPath(input: {
         input.title,
         input.community,
         input.bannerUrl,
+        PREVIEW_DESIGN,
       ]),
     )
     .digest("hex")
@@ -87,23 +91,53 @@ export function readPicture(
 }
 
 /**
- * How the banner sits on the 1200 x 630 card: across the top, as tall as it
- * needs, or beside the words when it is close to square.
+ * X cuts about 110 pixels off each side of the 1200 x 630 card in messages, so
+ * the name, the logo and a square picture stay this far from both.
+ */
+export const PREVIEW_SIDE = 150;
+export const PREVIEW_ROOM = 1200 - 2 * PREVIEW_SIDE;
+
+/**
+ * How the banner sits on the card: across the top, as tall as it needs, or
+ * whole and beside the words when the top would cut too much of it away.
  */
 export function previewLayout(
   picture: { width: number; height: number } | null,
 ): { kind: "words" } | { kind: "top" | "side"; width: number; height: number } {
   if (!picture) return { kind: "words" };
   const ratio = picture.width / picture.height;
-  if (ratio < 1.4)
+  if (ratio < 1.7) {
+    const width = Math.round(Math.max(300, Math.min(480, 440 * ratio)));
     return {
       kind: "side",
-      width: Math.round(Math.max(420, Math.min(630, 630 * ratio))),
-      height: 630,
+      width,
+      height: Math.min(440, Math.round(width / ratio)),
     };
+  }
   return {
     kind: "top",
     width: 1200,
-    height: Math.round(Math.max(360, Math.min(470, 1200 / ratio))),
+    height: Math.round(Math.max(360, Math.min(420, 1200 / ratio))),
   };
+}
+
+/** Roughly how wide a word is, in letter heights. Never less than it is. */
+function wordWidth(word: string): number {
+  return [...word].reduce((sum, letter) => {
+    if (letter.charCodeAt(0) > 0x2e7f) return sum + 1;
+    if (/[MW@%]/u.test(letter)) return sum + 0.9;
+    return sum + (/[\p{Lu}\p{N}mw]/u.test(letter) ? 0.7 : 0.58);
+  }, 0);
+}
+
+/** The name's size: all of it fits, with no word broken over two lines. */
+export function previewNameSize(
+  name: string,
+  { room, lines, largest }: { room: number; lines: number; largest: number },
+): number {
+  const width = Math.max(
+    wordWidth(name) / lines,
+    ...name.split(/(?<=[\s-])/u).map((word) => wordWidth(word.trim())),
+  );
+  return Math.max(40, Math.min(largest, Math.floor(room / (width || 1))));
 }
