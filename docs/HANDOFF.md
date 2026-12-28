@@ -24,10 +24,10 @@ Previous audited production baseline: `d079d52`
   one of our own pages.
 - DNS for `mazli.xyz` is on Cloudflare, "DNS only", and `www` redirects to it. The
   Telegram webhook points at `mazli.xyz`.
-- To do: `SHEETS_SYNC_TOKEN` (site) is not set, because Vercel does not show saved
-  secrets. Only the Discord member sheet's Apps Script needs it, with the same
-  value; that script must also call `mazli.xyz`. Signing in and uploading as a real
-  user were not tested.
+- Vercel does not show saved secrets, so X, Google Sheets and the Discord member
+  sheet were set up again on 2026-12-28, and all three work. The member sheet's
+  Apps Script calls `mazli.xyz` with `SHEETS_SYNC_TOKEN`; a new address or token has
+  to be changed there too. Signing in and uploading as a real user were not tested.
 - `X_CLIENT_SECRET` on the old bot had other text pasted into it, so the bot could
   not renew members' X tokens there. It is right on the new server (2026-12-28).
 
