@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomFillSync } from "node:crypto";
 import test from "node:test";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { pictureSize, shrinkPicture } from "./shrinkPicture.js";
+import { cleanLogo, pictureSize, shrinkPicture } from "./shrinkPicture.js";
 
 const LIMIT = 5 * 1024 * 1024;
 
@@ -88,3 +88,30 @@ test("a picture that can't be opened doesn't block the next one", async () => {
   assert.equal(bad.status, "rejected");
   assert.equal(next.status, "fulfilled");
 });
+
+test("a big logo becomes a small PNG that keeps its shape and see-through parts", async () => {
+  const canvas = createCanvas(5000, 2500);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ff0000";
+  ctx.fillRect(0, 0, 2500, 2500);
+  const logo = await cleanLogo(await canvas.encode("png"));
+  assert.equal(logo.readUInt32BE(0), 0x89504e47);
+  assert.deepEqual(pictureSize(logo), { width: 256, height: 128 });
+  const seen = createCanvas(256, 128).getContext("2d");
+  seen.drawImage(await loadImage(logo), 0, 0);
+  assert.deepEqual([...seen.getImageData(60, 60, 1, 1).data], [255, 0, 0, 255]);
+  assert.equal(seen.getImageData(200, 60, 1, 1).data[3], 0);
+});
+
+test(
+  "a tiny logo file that opens into a huge picture is stopped",
+  { skip: process.platform !== "linux" && "only Linux limits the memory" },
+  async () => {
+    const side = 12_000; // 576 MB once opened
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}"><rect width="${side}" height="${side}"/></svg>`;
+    await assert.rejects(
+      cleanLogo(Buffer.from(svg)),
+      /Picture worker stopped/u,
+    );
+  },
+);

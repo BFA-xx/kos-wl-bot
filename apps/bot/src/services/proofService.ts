@@ -13,6 +13,7 @@ import { renderWinnerCard } from "../proof/card.js";
 import { winnersCsv } from "../proof/csv.js";
 import { buildProofEmbed } from "../embeds/proofEmbed.js";
 import { encryptSecret } from "../utils/crypto.js";
+import { cleanLogo } from "../utils/shrinkPicture.js";
 
 function encryptedArtifact(data: Buffer): Buffer {
   return Buffer.from(encryptSecret(data.toString("base64")), "utf8");
@@ -80,7 +81,7 @@ export async function generateAndDeliverProof(
       winners: winnerRows,
       timestamp: raffle.drawnAt ?? new Date(),
       brandName,
-      logoUrl,
+      logoBuffer,
       raffleId: raffle.id,
       commitment: raffle.drawSeedHash,
     }),
@@ -262,20 +263,25 @@ export async function backfillProofArtifacts(
   return stored;
 }
 
-const logoCache = new Map<string, Buffer | null>();
+/** The biggest logo file worth fetching. */
+const MAX_LOGO_BYTES = 10 * 1024 * 1024;
+
+/** The logo as a small, safe PNG, or null to go without one. */
 async function fetchLogo(url: string | null): Promise<Buffer | null> {
   if (!url) return null;
-  const cached = logoCache.get(url);
-  if (cached !== undefined) return cached;
-  let buf: Buffer | null = null;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`status ${res.status}`);
-    buf = Buffer.from(await res.arrayBuffer());
+    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+    if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of res.body) {
+      size += chunk.byteLength;
+      if (size > MAX_LOGO_BYTES) throw new Error("logo file is too big");
+      chunks.push(chunk);
+    }
+    return await cleanLogo(Buffer.concat(chunks));
   } catch (err) {
-    logger.warn({ err }, "failed to fetch Mazli logo for proof");
-    buf = null;
+    logger.warn({ err }, "proof goes without a logo");
+    return null;
   }
-  logoCache.set(url, buf);
-  return buf;
 }
