@@ -5,6 +5,17 @@ Repository: `BFA-xx/kos-wl-bot`
 Branch: `main`
 Previous audited production baseline: `d079d52`
 
+## Link pictures that survive X's crop (2026-12-28)
+
+- In messages X shows only the middle 980 of a link picture's 1200 pixels, and in
+  posts it writes the link's title over the bottom left. The raffle picture and
+  `app/opengraph-image.png` now keep words and logos 150 pixels from both sides
+  (`PREVIEW_SIDE` in `lib/raffle-preview.ts`).
+- A wide banner still fills the top, with the name, details and logo centred under
+  it. Anything narrower than 1.7:1 is shown whole beside the words.
+- Raise `PREVIEW_DESIGN` when the picture's design changes: it changes the
+  picture's address, so apps fetch it again. X can keep a link's old card for days.
+
 ## Off Vercel, on our own server (2026-12-27)
 
 - The site and the bot run on one small Amazon server, as `mazli-site` and

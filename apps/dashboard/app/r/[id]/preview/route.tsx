@@ -4,8 +4,11 @@ import { ImageResponse } from "next/og";
 import { MAZLI_LOGO_PATHS, MAZLI_MARK_PATHS } from "@/components/MazliLogo";
 import { prisma } from "@/lib/db";
 import {
+  PREVIEW_ROOM,
+  PREVIEW_SIDE,
   bannerSource,
   previewLayout,
+  previewNameSize,
   readPicture,
   type PictureType,
 } from "@/lib/raffle-preview";
@@ -162,51 +165,90 @@ export async function GET(
     banner?.picture &&
     `data:${banner.picture.type};base64,${Buffer.from(banner.data).toString("base64")}`;
   const name = raffle.projectName.trim();
-  const letters = [...name].length;
-  const wide = layout.kind === "top";
-  const largest =
-    layout.kind === "words" ? 132 : layout.kind === "side" ? 84 : 64;
-  const room = layout.kind === "words" ? 1080 : wide ? 840 : 450;
-  const size = Math.max(
-    40,
-    Math.min(largest, Math.floor((room * (wide ? 1 : 1.9)) / (letters * 0.56))),
+  const beside = layout.kind === "side";
+  const gap = 44;
+  const room = beside ? PREVIEW_ROOM - layout.width - gap : PREVIEW_ROOM;
+  const lines = layout.kind === "top" ? 1 : 1.9;
+  const largest = layout.kind === "words" ? 124 : beside ? 84 : 64;
+  const size = previewNameSize(name, { room, lines, largest });
+
+  const title = (
+    <div
+      style={{
+        display: "block",
+        maxWidth: "100%",
+        fontSize: size,
+        fontWeight: 600,
+        letterSpacing: "-0.02em",
+        lineHeight: 1.05,
+        lineClamp: beside ? 3 : 2,
+        wordBreak: "break-word",
+        textAlign: beside ? "left" : "center",
+      }}
+    >
+      {name}
+    </div>
+  );
+  const details = (
+    <div
+      style={{
+        display: "block",
+        minWidth: 0,
+        fontSize: 30,
+        fontWeight: 500,
+        lineHeight: 1.25,
+        color: "#A6A6A6",
+        lineClamp: beside ? 2 : 1,
+      }}
+    >
+      {`${raffle.title.trim()} · ${organization.name}`}
+    </div>
   );
 
-  const words = (
+  const words = beside ? (
     <div
       style={{
         display: "flex",
         flexDirection: "column",
-        flexGrow: 1,
-        flexBasis: 0,
-        minWidth: 0,
+        justifyContent: "space-between",
+        width: room,
+        height: Math.max(layout.height, 340),
       }}
     >
-      <div
-        style={{
-          display: "block",
-          fontSize: size,
-          fontWeight: 600,
-          letterSpacing: "-0.02em",
-          lineHeight: 1.05,
-          lineClamp: wide ? 2 : 3,
-          wordBreak: "break-word",
-        }}
-      >
-        {name}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {title}
+        {details}
       </div>
+      <Logo height={32} />
+    </div>
+  ) : (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        flexGrow: 1,
+        gap: 14,
+        // X writes the link's title over the bottom of the card in posts.
+        padding: `0 ${PREVIEW_SIDE}px 40px`,
+      }}
+    >
+      {title}
       <div
         style={{
-          display: "block",
-          marginTop: 12,
-          fontSize: 30,
-          fontWeight: 500,
-          lineHeight: 1.25,
-          color: "#A6A6A6",
-          lineClamp: wide ? 1 : 2,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 24,
+          maxWidth: "100%",
         }}
       >
-        {`${raffle.title.trim()} · ${organization.name}`}
+        {details}
+        <div
+          style={{ width: 2, height: 28, flexShrink: 0, background: "#333333" }}
+        />
+        <Logo height={24} />
       </div>
     </div>
   );
@@ -215,7 +257,10 @@ export async function GET(
     <div
       style={{
         display: "flex",
-        flexDirection: layout.kind === "side" ? "row" : "column",
+        flexDirection: beside ? "row" : "column",
+        alignItems: beside ? "center" : "stretch",
+        gap: beside ? gap : 0,
+        padding: beside ? `0 ${PREVIEW_SIDE}px` : 0,
         width: "100%",
         height: "100%",
         background: "#0A0A0A",
@@ -240,25 +285,14 @@ export async function GET(
           src={src}
           width={layout.width}
           height={layout.height}
-          style={{ objectFit: "cover", flexShrink: 0 }}
+          style={{
+            objectFit: "cover",
+            flexShrink: 0,
+            borderRadius: beside ? 12 : 0,
+          }}
         />
       ) : null}
-      <div
-        style={{
-          display: "flex",
-          flexDirection: wide ? "row" : "column",
-          alignItems: wide ? "center" : "flex-start",
-          justifyContent: "space-between",
-          flexGrow: 1,
-          flexBasis: 0,
-          minWidth: 0,
-          padding: wide ? "0 56px" : 56,
-          gap: 40,
-        }}
-      >
-        {words}
-        <Logo height={wide ? 30 : 34} />
-      </div>
+      {words}
     </div>
   );
 

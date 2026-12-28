@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  PREVIEW_ROOM,
+  PREVIEW_SIDE,
   bannerSource,
   previewLayout,
+  previewNameSize,
   rafflePreviewPath,
   readPicture,
 } from "./raffle-preview";
@@ -86,9 +89,39 @@ describe("the picture under a shared raffle link", () => {
     });
     expect(previewLayout({ width: 800, height: 800 })).toEqual({
       kind: "side",
-      width: 630,
-      height: 630,
+      width: 440,
+      height: 440,
     });
     expect(previewLayout(null)).toEqual({ kind: "words" });
+  });
+
+  it("shows a 3:2 picture whole instead of cutting it at the top", () => {
+    expect(previewLayout({ width: 1536, height: 1024 })).toEqual({
+      kind: "side",
+      width: 480,
+      height: 320,
+    });
+  });
+
+  it("keeps the words inside the part X shows in messages", () => {
+    // X showed the middle 980 of the 1200 pixels on 2026-12-28.
+    expect(PREVIEW_SIDE).toBeGreaterThan((1200 - 980) / 2);
+    expect(PREVIEW_ROOM + 2 * PREVIEW_SIDE).toBe(1200);
+    for (const ratio of [0.4, 1, 1.16, 1.5, 1.69]) {
+      const layout = previewLayout({ width: 1000 * ratio, height: 1000 });
+      expect(layout.kind).toBe("side");
+      if (layout.kind === "side")
+        expect(PREVIEW_ROOM - layout.width).toBeGreaterThan(400);
+    }
+  });
+
+  it("makes a name in capitals smaller, so no word is broken", () => {
+    const beside = { room: 376, lines: 1.9, largest: 84 };
+    const capitals = previewNameSize("BIGGREENRH", beside);
+    expect(capitals).toBeLessThan(previewNameSize("biggreenrh", beside));
+    expect(capitals).toBe(53);
+    expect(previewNameSize("Owls", beside)).toBe(84);
+    expect(previewNameSize("", beside)).toBe(84);
+    expect(previewNameSize("A".repeat(200), beside)).toBe(40);
   });
 });
