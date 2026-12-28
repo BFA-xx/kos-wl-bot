@@ -25,7 +25,11 @@ import {
   cleanupCollaborationAfterRaffleDelete,
   ensureCollaborationForRaffle,
 } from "./collaborationService.js";
-import { persistDiscordRaffleBanner } from "./raffleBannerService.js";
+import {
+  BannerProblem,
+  bannerProblemText,
+  persistDiscordRaffleBanner,
+} from "./raffleBannerService.js";
 import { editOwnPost } from "../utils/ownPost.js";
 
 export interface CreateRaffleInput {
@@ -174,8 +178,11 @@ export async function publishRaffleMessage(
       logger.warn({ error, raffleId }, "raffle banner persistence failed");
       return {
         ok: false,
+        // Reposting alone would fail the same way, so say how to swap it.
         reason:
-          "I couldn't store that Discord banner safely. Re-attach the image and try again.",
+          error instanceof BannerProblem
+            ? `${bannerProblemText(error)} Swap it with \`/raffle edit id:${raffleId}\`.`
+            : bannerProblemText(error),
       };
     }
   }

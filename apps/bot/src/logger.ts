@@ -6,6 +6,8 @@ const isDev = config.NODE_ENV !== "production";
 export const logger = pino({
   level: config.LOG_LEVEL,
   base: { service: "kos-wl-bot" },
+  // pino only knows `err`; an Error under `error` was written as `{}`.
+  serializers: { error: pino.stdSerializers.err },
   ...(isDev
     ? {
         transport: {
