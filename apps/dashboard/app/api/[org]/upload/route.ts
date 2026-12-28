@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { AccessError, requireOrgAccess } from "@/lib/access";
-import { isPicture, savePicture, uploadsReady } from "@/lib/uploads";
+import { pictureType, savePicture, uploadsReady } from "@/lib/uploads";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,16 +25,16 @@ export async function POST(
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "No file." }, { status: 400 });
     }
-    if (!isPicture(file.type)) {
-      return NextResponse.json(
-        { error: "Use a PNG, JPG, GIF, WebP, AVIF or SVG picture." },
-        { status: 400 },
-      );
-    }
     if (file.size > MAX) {
       return NextResponse.json(
         { error: "Image must be under 5 MB." },
         { status: 413 },
+      );
+    }
+    if (!(await pictureType(file))) {
+      return NextResponse.json(
+        { error: "Use a PNG, JPG, GIF, WebP, AVIF or SVG picture." },
+        { status: 400 },
       );
     }
 

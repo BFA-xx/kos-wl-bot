@@ -13,6 +13,7 @@ import { renderWinnerCard } from "../proof/card.js";
 import { winnersCsv } from "../proof/csv.js";
 import { buildProofEmbed } from "../embeds/proofEmbed.js";
 import { encryptSecret } from "../utils/crypto.js";
+import { fetchPublic } from "../utils/fetchPublic.js";
 import { cleanLogo } from "../utils/shrinkPicture.js";
 
 function encryptedArtifact(data: Buffer): Buffer {
@@ -270,11 +271,10 @@ const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 async function fetchLogo(url: string | null): Promise<Buffer | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(12_000) });
-    if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
-    const chunks: Uint8Array[] = [];
+    const res = await fetchPublic(url, AbortSignal.timeout(12_000));
+    const chunks: Buffer[] = [];
     let size = 0;
-    for await (const chunk of res.body) {
+    for await (const chunk of res as AsyncIterable<Buffer>) {
       size += chunk.byteLength;
       if (size > MAX_LOGO_BYTES) throw new Error("logo file is too big");
       chunks.push(chunk);

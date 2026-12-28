@@ -119,6 +119,21 @@ describe("POST /api/orgs with a server", () => {
   });
 });
 
+describe("POST /api/orgs with a logo", () => {
+  it("keeps a web address", async () => {
+    const logoUrl = "https://example.com/logo.png";
+    expect((await create({ ...withServer, logoUrl })).status).toBe(200);
+    expect(mocks.create.mock.calls[0]![0]).toMatchObject({ logoUrl });
+  });
+
+  it("creates nothing for any other address", async () => {
+    const answer = await create({ ...withServer, logoUrl: "file:///a.png" });
+    expect(answer.status).toBe(400);
+    expect(answer.body.error).toContain("https://");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/orgs without a server", () => {
   it("still works", async () => {
     expect((await create({ name: "Quiet Room" })).status).toBe(200);

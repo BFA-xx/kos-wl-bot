@@ -8,6 +8,7 @@ import {
 } from "@/lib/access";
 import { PERMISSIONS } from "@/lib/permissions";
 import type { Prisma, RaffleStatus, WalletChain } from "@prisma/client";
+import { pictureAddress } from "@/lib/picture-address";
 import { sanitizeHttpUrl, sanitizeLegacyRaffleTasks } from "@/lib/raffle-input";
 import { isWalletChain } from "@/lib/wallet-validation";
 import { nudgeBot } from "@/lib/bot-nudge";
@@ -217,7 +218,7 @@ export async function POST(
         holdResults: Boolean(b.holdResults),
         collectWallets: b.collectWallets !== false,
         walletChains: walletChains.length ? walletChains : ["ETHEREUM"],
-        bannerUrl: b.bannerUrl ? String(b.bannerUrl) : null,
+        bannerUrl: pictureAddress(b.bannerUrl),
         externalUrl: sanitizeHttpUrl(b.externalUrl),
         createdById: user.id,
         createdByName: user.globalName ?? user.username,
