@@ -11,8 +11,7 @@ accounts, points, rewards, role-weighted draws, wallet collection, verifiable
 draws, proof artifacts, and platform administration.
 
 Phase 3 is delivered through S2.5 plus the first S3/S4 slices. The first
-Campaigns slice is deployed across both Vercel dashboards, Neon, and the EC2
-bot.
+Campaigns slice is deployed across the dashboard, Neon, and the bot.
 
 Raids are deployed across the dashboard, shared database, and bot. Raid
 creation uses the same `@everyone` / `@here` / no-ping start control as raffle
@@ -30,8 +29,8 @@ grants, and private verification logs.
 ```mermaid
 flowchart LR
   M[Discord members] --> D[Discord API]
-  D <--> B[Discord bot on EC2 / PM2]
-  W[Web users] --> V[Next.js dashboard on Vercel]
+  D <--> B[Discord bot]
+  W[Web users] --> V[Next.js dashboard]
   B <--> P[(Shared PostgreSQL / Neon)]
   V <--> P
   V --> D
@@ -47,11 +46,11 @@ flowchart LR
   organization administration, member pages, signed-in community pages,
   anonymous public raffle pages, task verification, and web entry.
 - `packages/db`: shared Prisma schema/client and migrations.
-- PostgreSQL is the integration boundary between Vercel and the bot. Both must
+- PostgreSQL is the integration boundary between the dashboard and the bot. Both must
   use the same `DATABASE_URL`.
 
 The bot still exposes an authenticated localhost control API on port 4000, but
-production dashboard actions no longer depend on it. Vercel queues publish,
+production dashboard actions no longer depend on it. The dashboard queues publish,
 edit, end, reroll, and verification-control work in PostgreSQL; the bot
 scheduler consumes it. Raid lifecycle requests use the same database-mediated
 boundary.
@@ -62,7 +61,8 @@ boundary.
 apps/bot/             Discord bot, scheduler, raffle engine, proofs
 apps/dashboard/       Next.js dashboard, APIs, organization and member UIs
 packages/db/          Prisma schema, migrations, shared database client
-scripts/              EC2 deployment helper
+scripts/              Deployment helper
+infra/server/         Production server: setup, services, Caddy
 infra/nginx/          Legacy/all-in-one VPS reverse-proxy example
 docs/                 Operating and engineering documentation
 ```
@@ -692,7 +692,7 @@ Usernames are display metadata only. Connecting a wallet remains optional
 unless an individual raffle requires one.
 
 Scheduled Telegram side effects use `IntegrationDelivery`. Vercel queues
-events and the single EC2 scheduler claims, retries, and delivers them. Draws
+events and the single bot scheduler claims, retries, and delivers them. Draws
 with a `DRAW`/`BOTH` Telegram membership rule recheck membership before seed
 generation; an unavailable provider defers the draw rather than silently
 disqualifying entrants. The integration is disabled unless
@@ -702,16 +702,17 @@ building account-link deep links.
 
 ## Deployment
 
-- Dashboard: Vercel, rooted at `apps/dashboard`; pushes to `main` trigger
-  deployment. The primary production origin is `https://raffle.koslabs.app`.
-- Bot: EC2 under PM2 as `kos-bot`; `scripts/deploy-ec2.sh` rsyncs code, builds
-  DB/bot, runs bot tests, registers global slash commands, restarts PM2, and
-  requires a successful scheduler tick from localhost health.
+- Site and bot: one server, as the systemd services `mazli-site` and `mazli-bot`,
+  behind Caddy. `scripts/deploy-server.sh` builds on the Mac, copies the result,
+  registers the slash commands, starts both, and goes back to the version before
+  if one doesn't answer. The production origin is `https://mazli.xyz`.
+- Uploads: files on that server under `UPLOAD_DIR`. Pictures are public at
+  `/uploads/...`; collaboration files are only given out by their API route.
 - Database: shared managed PostgreSQL/Neon. Migrations are additive Prisma SQL
   migrations under `packages/db/prisma/migrations`.
 - Proof files: generated on the bot host under `PROOF_OUTPUT_DIR`, posted to
   Discord, and copied in encrypted form to PostgreSQL for tenant-authorized
-  dashboard downloads. The dashboard never attempts to read EC2-local paths.
+  dashboard downloads. The dashboard never attempts to read the bot's local paths.
 
 ## Verification posture
 

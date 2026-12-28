@@ -86,7 +86,7 @@ read-only readiness report covering channels, permissions, and the connected
 web organization.
 
 For member onboarding, run `/verification setup` or open **Settings → KOS
-member verification** on `raffle.koslabs.app`. KOS can create the
+member verification** on `mazli.xyz`. KOS can create the
 **Unverified** role, but its bot role must remain above Unverified and every
 role granted after verification. Choose the verification/rules/log channels,
 select any extra Welcome channels that should remain visible, create codes,

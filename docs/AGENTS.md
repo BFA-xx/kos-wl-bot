@@ -8,7 +8,7 @@ agent taking over KOS.
 KOS is a Discord-first whitelist raffle platform evolving into a reusable
 community-engagement platform. The production product is Phase 3 S2.5 plus
 the first S3/S4 slices. Phase 4 Collab Hub and the first Campaigns slice are
-live on the production dashboard, shared Neon database, and EC2 bot:
+live on the production dashboard, shared Neon database, and bot:
 
 - Discord raffle creation, entry, scheduling, winner draws, rerolls, wallet
   collection, announcements, and PDF/CSV/PNG proofs.
@@ -39,14 +39,15 @@ evidence rather than older commit references embedded in historical sections.
 
 ## Runtime and repository map
 
-- `apps/bot`: long-running discord.js process on EC2/PM2. It owns Discord
+- `apps/bot`: long-running discord.js process, the `mazli-bot` service. It owns Discord
   interactions, the scheduler, final draws/rerolls, Discord messages, wallet
   DMs, proof generation, and the database heartbeat.
-- `apps/dashboard`: Next.js 14 App Router application on Vercel. It owns OAuth,
+- `apps/dashboard`: Next.js 14 App Router application, the `mazli-site` service. It owns OAuth,
   organization/member UIs, API routes, task verification, and web entry.
 - `packages/db`: Prisma 5 schema, migrations, generated client wrapper, seed,
   and the Phase 2 organization migration helper.
-- `scripts/deploy-ec2.sh`: rsync/build/register/restart workflow for the bot.
+- `scripts/deploy-server.sh` and `infra/server`: build, copy, start and check the
+  site and the bot on their server. `RUNBOOK.md` explains them.
 - `.github/workflows/quality.yml`: non-secret DB/bot/dashboard verification.
 - `.github/workflows/visual-regression.yml`: signed-in pages compared with
   stored pictures, on sample data from `apps/dashboard/e2e/sample`.
@@ -54,7 +55,7 @@ evidence rather than older commit references embedded in historical sections.
 - `infra/nginx`: older all-in-one VPS dashboard proxy example.
 
 Both runtimes share PostgreSQL/Neon. Production dashboard-to-bot actions are
-database-mediated because Vercel cannot call an EC2 localhost endpoint:
+database-mediated, so the two never need to share a machine:
 
 - Dashboard-created raffle: status `DRAFT`; scheduler publishes it.
 - Dashboard edit: `editRequestedAt`; scheduler refreshes the Discord post.
@@ -414,15 +415,15 @@ duplication behavior, tenant isolation, community discovery, and OAuth
 resilience. Run authenticated community visual checks with
 `pnpm --filter @kos/dashboard test:e2e`; credentials must stay outside Git.
 Add focused tests for behavior changes and describe remaining manual
-Discord/Vercel smoke checks.
+Discord and website smoke checks.
 
 ## Deployment boundaries
 
 - Do not deploy, migrate production, push, or commit unless explicitly asked.
 - Never alter environment variables or rotate secrets without approval.
 - Database migrations require an explicit production plan and backup awareness.
-- Bot deploys use `scripts/deploy-ec2.sh`; dashboard deploys via Vercel/GitHub.
-- Slash commands must be re-registered only when command definitions change.
+- Both deploy with `scripts/deploy-server.sh`. Pushing to GitHub deploys nothing.
+- Deploying the bot registers the slash commands again.
 
 ## Task completion
 

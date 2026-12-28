@@ -7,7 +7,7 @@ export interface PublicRaffleIdentity {
   projectName: string;
 }
 
-export const DEFAULT_PUBLIC_RAFFLE_ORIGIN = "https://raffle.koslabs.app";
+export const DEFAULT_PUBLIC_RAFFLE_ORIGIN = "https://mazli.xyz";
 export const PUBLIC_RAFFLE_STATUSES = ["UPCOMING", "LIVE", "ENDED"] as const;
 
 /** Normalize the configured share origin to one safe HTTP(S) origin. */

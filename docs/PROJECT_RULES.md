@@ -22,8 +22,8 @@
   overwrite; never rewrite `@everyone` or unrelated overwrite permissions.
 - Web verification administration uses tenant-scoped settings APIs. Discord
   enable/disable, access sync, and panel publication must cross PostgreSQL as
-  revisioned bot control requests; Vercel never applies Discord side effects.
-- Vercel-to-bot production work crosses PostgreSQL, not localhost HTTP.
+  revisioned bot control requests; the dashboard never applies Discord side effects.
+- Dashboard-to-bot production work crosses PostgreSQL, not localhost HTTP.
 - One participant row represents an entry regardless of Discord or web origin.
 - Member-facing features should ship with Discord and web parity unless a
   Discord-native constraint is explicitly documented.

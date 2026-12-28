@@ -1,9 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { del, get, head } from "@vercel/blob";
-import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { prisma } from "@/lib/db";
 import { logAudit, requireOrgAccess, withAccess } from "@/lib/access";
 import { PERMISSIONS } from "@/lib/permissions";
+import {
+  UPLOAD_HEADERS,
+  deletePrivateFile,
+  readPrivateFile,
+  savePrivateFile,
+  uploadsReady,
+} from "@/lib/uploads";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -17,7 +22,6 @@ const ALLOWED = new Set([
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
-const ALLOWED_UPLOAD_TYPES = ["image/*", ...ALLOWED];
 
 function validType(type: string): boolean {
   return type.startsWith("image/") || ALLOWED.has(type);
@@ -32,8 +36,15 @@ function safeName(value: unknown): string {
     : "file";
 }
 
-function pathPrefix(slug: string, id: string): string {
-  return `orgs/${slug}/collaborations/${id}/`;
+/** Names in any language: plain letters for old browsers, the real name after. */
+function disposition(download: boolean, value: unknown): string {
+  const name = safeName(value);
+  const plain = name.replace(/[^\x20-\x7e]|[%\\]/gu, "_");
+  const real = encodeURIComponent(name).replace(
+    /['()*]/gu,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${download ? "attachment" : "inline"}; filename="${plain}"; filename*=UTF-8''${real}`;
 }
 
 async function findCollaboration(organizationId: string, id: string) {
@@ -44,8 +55,8 @@ async function findCollaboration(organizationId: string, id: string) {
 }
 
 /**
- * Streams a private Blob only after checking organization membership and the
- * collaboration permission. Raw Blob URLs are never returned by detail APIs.
+ * Sends a private file only after checking organization membership and the
+ * collaboration permission. Where it is stored is never returned by detail APIs.
  */
 export const GET = withAccess(async (request, { params }) => {
   const req = request as NextRequest;
@@ -61,63 +72,40 @@ export const GET = withAccess(async (request, { params }) => {
     return NextResponse.json({ error: "File not found." }, { status: 404 });
   }
 
-  const blob = await get(attachment.url, { access: "private" });
-  if (!blob || blob.statusCode !== 200) {
+  const data = await readPrivateFile(attachment.url);
+  if (!data) {
     return NextResponse.json(
       { error: "File is unavailable." },
       { status: 404 },
     );
   }
+  const type = attachment.mimeType ?? "application/octet-stream";
   const download = req.nextUrl.searchParams.get("download") === "1";
-  return new Response(blob.stream, {
+  return new Response(data, {
     headers: {
-      "content-type": attachment.mimeType ?? blob.blob.contentType,
-      "content-length": String(attachment.size ?? blob.blob.size),
-      "content-disposition": `${download ? "attachment" : "inline"}; filename="${safeName(attachment.name)}"`,
+      // Only for pictures: browsers won't show a PDF under these rules.
+      ...(type.startsWith("image/") ? UPLOAD_HEADERS : {}),
+      "content-type": type,
+      "content-length": String(data.byteLength),
+      "content-disposition": disposition(download, attachment.name),
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",
     },
   });
 });
 
-/** Issue a short-lived, path-restricted token for a direct 15 MB client upload. */
+/** Store a private file of up to 15 MB and add it to the collaboration. */
 export const POST = withAccess(async (request, { params }) => {
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  const { org, user } = await requireOrgAccess(
+    params.org,
+    PERMISSIONS.COLLAB_EDIT,
+  );
+  if (!uploadsReady()) {
     return NextResponse.json(
       { error: "File upload is not configured." },
       { status: 501 },
     );
   }
-  const body = (await request.json()) as HandleUploadBody;
-  const result = await handleUpload({
-    request,
-    body,
-    onBeforeGenerateToken: async (pathname) => {
-      const { org } = await requireOrgAccess(
-        params.org,
-        PERMISSIONS.COLLAB_EDIT,
-      );
-      const collaboration = await findCollaboration(org.id, params.id);
-      if (!collaboration) throw new Error("Collaboration not found.");
-      if (!pathname.startsWith(pathPrefix(org.slug, collaboration.id))) {
-        throw new Error("Invalid upload path.");
-      }
-      return {
-        allowedContentTypes: ALLOWED_UPLOAD_TYPES,
-        maximumSizeInBytes: MAX,
-        addRandomSuffix: true,
-      };
-    },
-  });
-  return NextResponse.json(result);
-});
-
-/** Register a completed private upload after verifying its real Blob metadata. */
-export const PUT = withAccess(async (request, { params }) => {
-  const { org, user } = await requireOrgAccess(
-    params.org,
-    PERMISSIONS.COLLAB_EDIT,
-  );
   const collaboration = await findCollaboration(org.id, params.id);
   if (!collaboration) {
     return NextResponse.json(
@@ -125,74 +113,66 @@ export const PUT = withAccess(async (request, { params }) => {
       { status: 404 },
     );
   }
-  const body = await request.json().catch(() => ({}));
-  const url = typeof body.url === "string" ? body.url.trim() : "";
-  if (!url) {
-    return NextResponse.json(
-      { error: "Upload URL is required." },
-      { status: 400 },
+  const tooBig = () =>
+    NextResponse.json(
+      { error: "Files must be 15 MB or smaller." },
+      { status: 413 },
     );
+  // The form around the file adds a little, so this first check allows for it.
+  if (Number(request.headers.get("content-length") ?? 0) > MAX + 64 * 1024)
+    return tooBig();
+  const form = await request.formData().catch(() => null);
+  const file = form?.get("file");
+  if (!(file instanceof File)) {
+    return NextResponse.json({ error: "No file." }, { status: 400 });
   }
-  const metadata = await head(url).catch(() => null);
-  if (
-    !metadata ||
-    !metadata.pathname.startsWith(pathPrefix(org.slug, collaboration.id))
-  ) {
-    return NextResponse.json(
-      { error: "Invalid uploaded file." },
-      { status: 400 },
-    );
-  }
-  if (!validType(metadata.contentType)) {
-    await del(url).catch(() => undefined);
+  if (!validType(file.type)) {
     return NextResponse.json(
       { error: "This file type is not supported." },
       { status: 400 },
     );
   }
-  if (metadata.size > MAX) {
-    await del(url).catch(() => undefined);
-    return NextResponse.json(
-      { error: "Files must be 15 MB or smaller." },
-      { status: 413 },
-    );
-  }
-  const name = safeName(body.name) || "file";
-  const attachment = await prisma.$transaction(async (tx) => {
-    const saved = await tx.collaborationAttachment.upsert({
-      where: { url },
-      create: {
-        collaborationId: collaboration.id,
-        name,
-        url,
-        mimeType: metadata.contentType,
-        size: metadata.size,
-        kind: metadata.contentType.startsWith("image/") ? "IMAGE" : "DOCUMENT",
-        uploadedById: user.id,
-      },
-      update: {},
+  if (file.size > MAX) return tooBig();
+  const name = safeName(file.name) || "file";
+  const url = await savePrivateFile(
+    `orgs/${org.slug}/collaborations/${collaboration.id}`,
+    file,
+  );
+  const attachment = await prisma
+    .$transaction(async (tx) => {
+      const saved = await tx.collaborationAttachment.create({
+        data: {
+          collaborationId: collaboration.id,
+          name,
+          url,
+          mimeType: file.type,
+          size: file.size,
+          kind: file.type.startsWith("image/") ? "IMAGE" : "DOCUMENT",
+          uploadedById: user.id,
+        },
+      });
+      await tx.collaborationActivity.create({
+        data: {
+          collaborationId: collaboration.id,
+          actorId: user.id,
+          action: "FILE_ATTACHED",
+          title: `${name} attached`,
+        },
+      });
+      await tx.collaboration.update({
+        where: { id: collaboration.id },
+        data: { lastActivityAt: new Date() },
+      });
+      return saved;
+    })
+    .catch(async (error) => {
+      await deletePrivateFile(url).catch(() => undefined);
+      throw error;
     });
-    if (saved.collaborationId !== collaboration.id) {
-      throw new Error("Attachment belongs to another collaboration.");
-    }
-    await tx.collaborationActivity.create({
-      data: {
-        collaborationId: collaboration.id,
-        actorId: user.id,
-        action: "FILE_ATTACHED",
-        title: `${name} attached`,
-      },
-    });
-    await tx.collaboration.update({
-      where: { id: collaboration.id },
-      data: { lastActivityAt: new Date() },
-    });
-    return saved;
-  });
   await logAudit(org.id, user.id, "COLLABORATION_FILE_ATTACHED", {
     targetType: "collaboration",
     targetId: collaboration.id,
-    metadata: { attachmentId: attachment.id, size: metadata.size },
+    metadata: { attachmentId: attachment.id, size: file.size },
   });
   return NextResponse.json(
     {
@@ -232,7 +212,7 @@ export const DELETE = withAccess(async (request, { params }) => {
       },
     }),
   ]);
-  await del(attachment.url).catch(() => undefined);
+  await deletePrivateFile(attachment.url).catch(() => undefined);
   await logAudit(org.id, user.id, "COLLABORATION_FILE_REMOVED", {
     targetType: "collaboration",
     targetId: params.id,

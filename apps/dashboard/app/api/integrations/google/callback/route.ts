@@ -8,6 +8,7 @@ import {
   exchangeGoogleCode,
   googleOAuthConfig,
 } from "@/lib/google";
+import { sitePage } from "@/lib/site-page";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest) {
   const nonce = separator > 0 ? cookie.slice(separator + 1) : "";
 
   const done = (slug: string, status: string) => {
-    const url = new URL(slug ? `/${slug}/settings` : "/", req.url);
+    const url = sitePage(slug ? `/${slug}/settings` : "/", req);
     url.searchParams.set("google", status);
     const res = NextResponse.redirect(url);
     res.cookies.set("kos_google_state", "", { path: "/", maxAge: 0 });

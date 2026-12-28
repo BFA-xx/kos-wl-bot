@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/auth";
 import { encryptSecret } from "@/lib/crypto";
 import { exchangeXCode, fetchXMe } from "@/lib/x-oauth";
 import { consumeXLinkToken } from "@/lib/telegram/x-link";
+import { sitePage } from "@/lib/site-page";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -21,10 +22,13 @@ export async function GET(req: NextRequest) {
   if (telegramIdentityId) return telegramCallback(req, telegramIdentityId);
 
   const fail = (reason: string) =>
-    NextResponse.redirect(new URL(`/me/profile?x=${encodeURIComponent(reason)}`, req.url));
+    NextResponse.redirect(
+      sitePage(`/me/profile?x=${encodeURIComponent(reason)}`, req),
+    );
 
   const user = await getSessionUser();
-  if (!user) return NextResponse.redirect(new URL("/login?next=/me/profile", req.url));
+  if (!user)
+    return NextResponse.redirect(sitePage("/login?next=/me/profile", req));
 
   const url = req.nextUrl;
   const code = url.searchParams.get("code");
@@ -36,7 +40,11 @@ export async function GET(req: NextRequest) {
   }
 
   const base = process.env.DASHBOARD_URL || url.origin;
-  const token = await exchangeXCode(code, `${base}/api/connect/x/callback`, verifier);
+  const token = await exchangeXCode(
+    code,
+    `${base}/api/connect/x/callback`,
+    verifier,
+  );
   if (!token) return fail("token_exchange_failed");
 
   const xUser = await fetchXMe(token.access_token);
@@ -46,13 +54,16 @@ export async function GET(req: NextRequest) {
   const taken = await prisma.connectedAccount.findUnique({
     where: { provider_externalId: { provider: "X", externalId: xUser.id } },
   });
-  if (taken && taken.userId !== user.id) return fail("already_linked_elsewhere");
+  if (taken && taken.userId !== user.id)
+    return fail("already_linked_elsewhere");
 
   const fields = {
     externalId: xUser.id,
     handle: xUser.username,
     accessToken: encryptSecret(token.access_token),
-    refreshToken: token.refresh_token ? encryptSecret(token.refresh_token) : null,
+    refreshToken: token.refresh_token
+      ? encryptSecret(token.refresh_token)
+      : null,
     tokenExpiresAt: new Date(Date.now() + token.expires_in * 1000),
     metadata: { name: xUser.name, avatar: xUser.profile_image_url ?? null },
   };
@@ -62,7 +73,7 @@ export async function GET(req: NextRequest) {
     update: fields,
   });
 
-  const res = NextResponse.redirect(new URL("/me/profile?x=linked", req.url));
+  const res = NextResponse.redirect(sitePage("/me/profile?x=linked", req));
   res.cookies.set("kos_x_state", "", { path: "/", maxAge: 0 });
   res.cookies.set("kos_x_verifier", "", { path: "/", maxAge: 0 });
   return res;
@@ -80,7 +91,9 @@ async function telegramCallback(
 ): Promise<NextResponse> {
   const origin = process.env.DASHBOARD_URL || req.nextUrl.origin;
   const done = (status: string) => {
-    const res = NextResponse.redirect(new URL(`/connect/x/telegram?x=${status}`, origin));
+    const res = NextResponse.redirect(
+      new URL(`/connect/x/telegram?x=${status}`, origin),
+    );
     for (const name of [
       "kos_x_state",
       "kos_x_verifier",
@@ -99,11 +112,22 @@ async function telegramCallback(
   const verifier = req.cookies.get("kos_x_verifier")?.value;
   const linkToken = req.cookies.get("kos_x_tg_token")?.value;
 
-  if (!code || !state || !cookieState || state !== cookieState || !verifier || !linkToken) {
+  if (
+    !code ||
+    !state ||
+    !cookieState ||
+    state !== cookieState ||
+    !verifier ||
+    !linkToken
+  ) {
     return done("invalid_state");
   }
 
-  const token = await exchangeXCode(code, `${origin}/api/connect/x/callback`, verifier);
+  const token = await exchangeXCode(
+    code,
+    `${origin}/api/connect/x/callback`,
+    verifier,
+  );
   if (!token) return done("token_exchange_failed");
 
   const xUser = await fetchXMe(token.access_token);
@@ -115,7 +139,8 @@ async function telegramCallback(
     where: { provider_externalId: { provider: "X", externalId: xUser.id } },
     select: { identityId: true },
   });
-  if (taken && taken.identityId !== identityId) return done("already_linked_elsewhere");
+  if (taken && taken.identityId !== identityId)
+    return done("already_linked_elsewhere");
 
   if (!(await consumeXLinkToken(linkToken))) return done("expired_link");
 
@@ -126,7 +151,9 @@ async function telegramCallback(
     verifiedAt: new Date(),
     lastSeenAt: new Date(),
     accessToken: encryptSecret(token.access_token),
-    refreshToken: token.refresh_token ? encryptSecret(token.refresh_token) : null,
+    refreshToken: token.refresh_token
+      ? encryptSecret(token.refresh_token)
+      : null,
     tokenExpiresAt: new Date(Date.now() + token.expires_in * 1000),
     metadata: { avatar: xUser.profile_image_url ?? null },
   };

@@ -207,6 +207,9 @@ DATABASE_URL="<your-neon-url>" pnpm db:migrate:deploy
 
 ---
 
+> **Parts F to H describe the first setup, on Vercel and EC2.** Mazli moved off both on
+> 2026-12-27. How it runs and deploys now is in [RUNBOOK.md](RUNBOOK.md).
+
 ## 7. PART F — Deploy the dashboard to Vercel
 1. https://vercel.com → **Add New → Project** → import your GitHub repo.
 2. **Root Directory:** `apps/dashboard`  (important).

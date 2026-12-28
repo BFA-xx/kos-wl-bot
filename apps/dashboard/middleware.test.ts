@@ -11,7 +11,7 @@ describe("dashboard middleware integration boundaries", () => {
     "allows public visitors to open %s",
     async (path) => {
       const response = await middleware(
-        new NextRequest(`https://raffle.koslabs.app${path}`),
+        new NextRequest(`https://mazli.xyz${path}`),
       );
 
       expect(response.status).toBe(200);
@@ -23,21 +23,19 @@ describe("dashboard middleware integration boundaries", () => {
     "still sends visitors from %s to sign in",
     async (path) => {
       const response = await middleware(
-        new NextRequest(`https://raffle.koslabs.app${path}`),
+        new NextRequest(`https://mazli.xyz${path}`),
       );
 
       expect(response.status).toBe(307);
       expect(response.headers.get("location")).toBe(
-        `https://raffle.koslabs.app/login?next=${encodeURIComponent(path)}`,
+        `https://mazli.xyz/login?next=${encodeURIComponent(path)}`,
       );
     },
   );
 
   it("passes the Discord member feed to its bearer-token route", async () => {
     const response = await middleware(
-      new NextRequest(
-        "https://raffle.koslabs.app/api/kos/integrations/discord-members",
-      ),
+      new NextRequest("https://mazli.xyz/api/kos/integrations/discord-members"),
     );
 
     expect(response.status).toBe(200);
@@ -54,7 +52,7 @@ describe("dashboard middleware integration boundaries", () => {
     ["/connect/x/telegram?x=linked", "status-only result page"],
   ])("lets the Telegram X link flow through: %s", async (path) => {
     const response = await middleware(
-      new NextRequest(`https://raffle.koslabs.app${path}`),
+      new NextRequest(`https://mazli.xyz${path}`),
     );
 
     expect(response.status).toBe(200);
@@ -65,7 +63,7 @@ describe("dashboard middleware integration boundaries", () => {
     // Only the Telegram entry point is self-authorizing; /api/connect/x/start
     // identifies the user from their session and must stay behind it.
     const response = await middleware(
-      new NextRequest("https://raffle.koslabs.app/api/connect/x/start"),
+      new NextRequest("https://mazli.xyz/api/connect/x/start"),
     );
 
     expect(response.status).toBe(401);
@@ -75,7 +73,7 @@ describe("dashboard middleware integration boundaries", () => {
   // /raffle export could never reach the dashboard to build a winner sheet.
   it("passes the bot's winner-sheet call to its bearer-token route", async () => {
     const response = await middleware(
-      new NextRequest("https://raffle.koslabs.app/api/internal/winner-sheet", {
+      new NextRequest("https://mazli.xyz/api/internal/winner-sheet", {
         method: "POST",
       }),
     );
@@ -86,7 +84,7 @@ describe("dashboard middleware integration boundaries", () => {
 
   it("passes the bot's team-wallet fill to its bearer-token route", async () => {
     const response = await middleware(
-      new NextRequest("https://raffle.koslabs.app/api/internal/team-wallets", {
+      new NextRequest("https://mazli.xyz/api/internal/team-wallets", {
         method: "POST",
       }),
     );
@@ -99,7 +97,7 @@ describe("dashboard middleware integration boundaries", () => {
     // The dashboard's own per-raffle sheet endpoint identifies the user from
     // their session and must stay behind it.
     const response = await middleware(
-      new NextRequest("https://raffle.koslabs.app/api/kos/raffles/12/sheet"),
+      new NextRequest("https://mazli.xyz/api/kos/raffles/12/sheet"),
     );
 
     expect(response.status).toBe(401);
@@ -107,7 +105,7 @@ describe("dashboard middleware integration boundaries", () => {
 
   it("keeps unrelated APIs behind dashboard session auth", async () => {
     const response = await middleware(
-      new NextRequest("https://raffle.koslabs.app/api/kos/overview"),
+      new NextRequest("https://mazli.xyz/api/kos/overview"),
     );
 
     expect(response.status).toBe(401);
@@ -115,26 +113,17 @@ describe("dashboard middleware integration boundaries", () => {
 
   it("passes the Telegram webhook to its secret-checked route", async () => {
     const response = await middleware(
-      new NextRequest(
-        "https://raffle.koslabs.app/api/integrations/telegram/webhook",
-      ),
+      new NextRequest("https://mazli.xyz/api/integrations/telegram/webhook"),
     );
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
-  it("sends old links to the new address once the site has moved", async () => {
-    vi.stubEnv("DASHBOARD_URL", "https://mazli.xyz");
+  it("shows uploaded pictures to anyone, because Discord fetches them", async () => {
     const response = await middleware(
-      new NextRequest("https://raffle.koslabs.app/r/kos-x-low-orbit-12", {
-        headers: { host: "raffle.koslabs.app" },
-      }),
+      new NextRequest("https://mazli.xyz/uploads/orgs/kos/1-banner.png"),
     );
-    expect(response.status).toBe(308);
-    expect(response.headers.get("location")).toBe(
-      "https://mazli.xyz/r/kos-x-low-orbit-12",
-    );
-    vi.unstubAllEnvs();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 });

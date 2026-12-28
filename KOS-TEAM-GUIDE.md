@@ -3,7 +3,7 @@
 Welcome to **KOS**, the whitelist & raffle platform for Web3 communities. This
 guide walks your team through running raffles end to end.
 
-**Dashboard:** https://raffle.koslabs.app
+**Dashboard:** https://mazli.xyz
 **Need help?** Email **Theonlyrealoutis@gmail.com** or DM **[@heyoutis](https://x.com/heyoutis)** on X â€” the developer behind KOS.
 
 ---
@@ -13,7 +13,7 @@ Click **Continue with Discord**. Signing in creates your account automatically â
 no passwords. Your access to a community is decided by your role in it.
 
 ## 2. Set up your community
-Open **https://raffle.koslabs.app/onboarding** and answer four questions. It
+Open **https://mazli.xyz/onboarding** and answer four questions. It
 takes about two minutes:
 
 1. **Which server is it?** Pick your Discord server. You need to own it or have

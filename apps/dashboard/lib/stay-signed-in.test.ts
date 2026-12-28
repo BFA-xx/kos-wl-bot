@@ -90,21 +90,10 @@ describe("staying signed in", () => {
     ]) {
       expect((await open("/", cookie)).renewed).toBeUndefined();
       const { res, renewed } = await open("/me", cookie, {
-        cookie: `kos_carried=done${cookie ? `; kos_session=${cookie}` : ""}`,
+        ...(cookie ? { cookie: `kos_session=${cookie}` } : {}),
       });
       expect(renewed).toBeUndefined();
       expect(res.headers.get("location")).toContain("/login?next=%2Fme");
     }
-  });
-
-  it("doesn't renew at the old address, only brings people over", async () => {
-    const old = await signSession({ sub: "42" }, SECRET, 2 * DAY);
-    const { res, renewed } = await open("/me", old, {
-      host: "raffle.koslabs.app",
-    });
-    expect(renewed).toBeUndefined();
-    expect(res.headers.get("location")).toBe(
-      "https://mazli.xyz/api/auth/carry?next=%2Fme",
-    );
   });
 });

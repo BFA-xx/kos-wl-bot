@@ -32,7 +32,7 @@ by that app, and refreshes it with that app's client id and secret.
 > every member who has linked X to link again.
 
 If X linking works on your dashboard today, `X_CLIENT_ID` and `X_CLIENT_SECRET`
-are already set (in Vercel for the dashboard) and need no change. The scopes the
+are already set in the site's settings and need no change. The scopes the
 linking flow already requests — `users.read tweet.read follows.read
 offline.access` — are exactly what follow verification needs, so **nobody has to
 re-link**.
@@ -42,7 +42,7 @@ Two things do still need doing on the existing app:
 - **Copy the credentials into the bot's environment.** Linking was a
   dashboard-only flow, so the bot never needed them. It does now: it refreshes
   member tokens when someone verifies from Discord. Add `X_CLIENT_ID` and
-  `X_CLIENT_SECRET` to the root `.env` on EC2.
+  `X_CLIENT_SECRET` to the bot's settings.
 - **Confirm your API credits sit on this app's project.** If the app predates
   X's pay-per-use migration and the credits went elsewhere, calls fail on
   billing rather than auth — which reads as a 4xx and silently falls back to
@@ -89,8 +89,8 @@ X retired its free tier in February 2026. Everything below spends real money.
 
 ## 3. Set the environment variables
 
-These go in the **root `.env`** (the bot and the dashboard both read it on EC2)
-**and** in **Vercel** for the dashboard. Both apps need the credentials — the
+These go in the settings of **both** the site and the bot (`/etc/mazli-site.env`
+and `/etc/mazli-bot.env` in production). Both apps need the credentials — the
 bot refreshes member tokens itself.
 
 ```bash

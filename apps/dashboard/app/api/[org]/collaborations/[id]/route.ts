@@ -12,8 +12,8 @@ import { syncCollaborationState } from "@/lib/collab";
 import { sanitizeHttpUrl } from "@/lib/raffle-input";
 import { sanitizeRichText } from "@/lib/rich-text";
 import { fetchXProfileMetadata } from "@/lib/x-profile-metadata";
-import { del } from "@vercel/blob";
 import type { Prisma } from "@prisma/client";
+import { deletePrivateFile } from "@/lib/uploads";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -578,7 +578,7 @@ export const DELETE = withAccess(async (req, { params }) => {
     await prisma.collaboration.delete({ where: { id: params.id } });
     await Promise.all(
       collaboration.attachments.map((attachment) =>
-        del(attachment.url).catch(() => undefined),
+        deletePrivateFile(attachment.url).catch(() => undefined),
       ),
     );
     await logAudit(org.id, user.id, "COLLABORATION_DELETE", {

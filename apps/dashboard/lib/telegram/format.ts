@@ -1,11 +1,11 @@
 export function dashboardOrigin(): string {
   const value =
     process.env.APP_URL?.trim() || process.env.DASHBOARD_URL?.trim() || "";
-  if (!value) return "https://raffle.koslabs.app";
+  if (!value) return "https://mazli.xyz";
   try {
     return new URL(value).origin;
   } catch {
-    return "https://raffle.koslabs.app";
+    return "https://mazli.xyz";
   }
 }
 

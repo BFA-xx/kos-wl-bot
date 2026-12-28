@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { logAudit, requireOrgAccess, withAccess } from "@/lib/access";
 import { PERMISSIONS } from "@/lib/permissions";
 import { isCollabStatus } from "@/lib/collab-shared";
-import { del } from "@vercel/blob";
+import { deletePrivateFile } from "@/lib/uploads";
 
 export const PATCH = withAccess(async (req, { params }) => {
   const body = await req.json().catch(() => ({}));
@@ -44,7 +44,7 @@ export const PATCH = withAccess(async (req, { params }) => {
     await Promise.all(
       rows.flatMap((row) =>
         row.attachments.map((attachment) =>
-          del(attachment.url).catch(() => undefined),
+          deletePrivateFile(attachment.url).catch(() => undefined),
         ),
       ),
     );

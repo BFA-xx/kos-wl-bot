@@ -130,7 +130,6 @@ tar czf proofs-$(date +%F).tgz generated/proofs
   and scheduler telemetry (`lastTickAt`, duration, and outcome).
 - Dashboard: `curl -I http://127.0.0.1:3001` → `200/3xx`
 
-Production EC2 releases should use `scripts/deploy-ec2.sh`. It installs with a
-frozen lockfile, tests and builds the bot, registers commands globally,
-restarts PM2, and fails unless a successful scheduler tick is observed. See
+Mazli itself is deployed with `scripts/deploy-server.sh`; see `RUNBOOK.md`. The
+options above are for running a copy of your own. See
 `docs/ROLLOUT.md` before expanding to new community cohorts.

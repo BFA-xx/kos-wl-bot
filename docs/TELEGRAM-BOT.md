@@ -160,13 +160,13 @@ set `WEBHOOK_URL` and `WEBHOOK_SECRET` so graceful shutdown restores it.
 
 1. Validate and back up PostgreSQL before any schema migration.
 2. Apply Prisma migrations before deploying code that uses new tables.
-3. Deploy the Vercel dashboard/webhook.
-4. Deploy the EC2 bot worker when shared database or raffle delivery code
+3. Deploy the site, which holds the webhook.
+4. Deploy the bot when shared database or raffle delivery code
    changes.
 5. Register Telegram webhook allowed updates: `message`, `callback_query`, and
    `chat_member`.
 6. Verify webhook protection, bot administrator status, update backlog, and
-   EC2 scheduler health without creating production raffle data.
+   scheduler health without creating production raffle data.
 7. Register private and group-admin command menus with
    `pnpm --filter @kos/dashboard telegram:commands`.
 

@@ -18,7 +18,6 @@
   "dependencies": {
     "@kos/db": "workspace:*",
     "@prisma/client": "^5.22.0",
-    "@vercel/blob": "^2.5.0",
     "exceljs": "^4.4.0",
     "framer-motion": "11.18.2",
     "geist": "1.10.0",

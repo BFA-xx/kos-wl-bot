@@ -1,18 +1,21 @@
 import { createHash } from "node:crypto";
+import { uploadedPicture } from "./uploads";
 
 /** Hosts teams' banners really come from. Nothing else is fetched. */
 const BANNER_HOSTS =
-  /^(?:[a-z0-9]+\.public\.blob\.vercel-storage\.com|pbs\.twimg\.com|cdn\.discordapp\.com|media\.discordapp\.net)$/u;
+  /^(?:pbs\.twimg\.com|cdn\.discordapp\.com|media\.discordapp\.net)$/u;
 
 /** Where a banner can be read from: this site's store, or a known host. */
 export function bannerSource(
   bannerUrl: string | null,
-): { raffleId: number } | { url: string } | null {
+): { raffleId: number } | { upload: string } | { url: string } | null {
   if (!bannerUrl) return null;
   try {
     const url = new URL(bannerUrl);
     const own = /^\/r\/(\d+)\/banner$/u.exec(url.pathname);
     if (own) return { raffleId: Number(own[1]) };
+    const upload = uploadedPicture(url);
+    if (upload) return { upload };
     return url.protocol === "https:" && !url.port && BANNER_HOSTS.test(url.host)
       ? { url: url.toString() }
       : null;

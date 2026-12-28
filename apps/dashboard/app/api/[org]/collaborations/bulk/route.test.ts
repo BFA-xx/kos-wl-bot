@@ -35,7 +35,7 @@ vi.mock("@/lib/access", () => ({
       handler(req, ctx),
 }));
 
-vi.mock("@vercel/blob", () => ({ del: mocks.del }));
+vi.mock("@/lib/uploads", () => ({ deletePrivateFile: mocks.del }));
 
 import { PATCH } from "./route";
 
