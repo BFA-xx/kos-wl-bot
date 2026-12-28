@@ -5,6 +5,7 @@ import {
   rafflePreviewPath,
   readPicture,
 } from "./raffle-preview";
+import { PUBLIC_RAFFLE_ORIGIN } from "./raffle-share";
 
 const raffle = {
   raffleId: 12,
@@ -27,7 +28,7 @@ describe("the picture under a shared raffle link", () => {
       raffleId: 7,
     });
     expect(
-      bannerSource("https://mazli.xyz/uploads/orgs/kos/1-banner.png"),
+      bannerSource(`${PUBLIC_RAFFLE_ORIGIN}/uploads/orgs/kos/1-banner.png`),
     ).toEqual({ upload: "orgs/kos/1-banner.png" });
     const picture = "https://pbs.twimg.com/a.png";
     expect(bannerSource(picture)).toEqual({ url: picture });

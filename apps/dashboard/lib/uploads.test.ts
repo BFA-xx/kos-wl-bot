@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GET } from "../app/uploads/[...path]/route";
+import { PUBLIC_RAFFLE_ORIGIN } from "./raffle-share";
 import {
   deletePrivateFile,
   isPicture,
@@ -38,8 +39,9 @@ describe("files kept on the server", () => {
       "orgs/kos",
       file("My banner (1).PNG", "image/png"),
     );
-    expect(address).toMatch(
-      /^https:\/\/mazli\.xyz\/uploads\/orgs\/kos\/\d+-[0-9a-f]{12}-My-banner-1-\.png$/u,
+    expect(new URL(address).origin).toBe(PUBLIC_RAFFLE_ORIGIN);
+    expect(new URL(address).pathname).toMatch(
+      /^\/uploads\/orgs\/kos\/\d+-[0-9a-f]{12}-My-banner-1-\.png$/u,
     );
     const response = await open(address);
     expect(response.status).toBe(200);
@@ -123,7 +125,7 @@ describe("files kept on the server", () => {
     expect(
       uploadedPicture(new URL("https://example.com/uploads/orgs/kos/a.png")),
     ).toBeNull();
-    expect(uploadedPicture(new URL("https://mazli.xyz/me"))).toBeNull();
+    expect(uploadedPicture(new URL(`${PUBLIC_RAFFLE_ORIGIN}/me`))).toBeNull();
   });
 
   it("says so when there is nowhere to keep files", async () => {
