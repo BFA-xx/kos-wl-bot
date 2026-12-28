@@ -73,7 +73,17 @@ export async function GET(req: NextRequest) {
     update: fields,
   });
 
-  const res = NextResponse.redirect(sitePage("/me/profile?x=linked", req));
+  // Back to the raffle that asked for it, when one did.
+  const raffle = req.cookies.get("kos_x_raffle")?.value ?? "";
+  const res = NextResponse.redirect(
+    sitePage(
+      /^\d{1,9}$/u.test(raffle)
+        ? `/me/raffles/${raffle}`
+        : "/me/profile?x=linked",
+      req,
+    ),
+  );
+  res.cookies.set("kos_x_raffle", "", { path: "/", maxAge: 0 });
   res.cookies.set("kos_x_state", "", { path: "/", maxAge: 0 });
   res.cookies.set("kos_x_verifier", "", { path: "/", maxAge: 0 });
   return res;

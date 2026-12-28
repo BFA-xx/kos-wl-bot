@@ -1,5 +1,5 @@
 import { createHash } from "crypto";
-import { raffleStepUrl } from "@kos/db/raffle-steps";
+import { followStepHandle, raffleStepUrl } from "@kos/db/raffle-steps";
 
 export const LEGACY_TASK_CLICK = "SOCIAL_TASK_CLICK";
 export const LEGACY_TASK_VERIFY = "SOCIAL_TASK_VERIFY";
@@ -11,6 +11,8 @@ export interface LegacyRaffleTask {
   sharedKey: string | null;
   label: string;
   url: string | null;
+  /** The X account to follow, when that is what the step asks. */
+  followHandle: string | null;
 }
 
 /** Hide the missing URL placeholder written by older Discord drafts. */
@@ -39,6 +41,7 @@ export function getLegacyRaffleTasks(raffleId: number, requirements: unknown): L
         sharedKey: url ? legacyTaskSharedKey(url) : null,
         label: legacyTaskDisplayLabel(label, url),
         url: raffleStepUrl(label, url),
+        followHandle: followStepHandle(label, url),
       },
     ];
   });

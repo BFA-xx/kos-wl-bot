@@ -170,8 +170,9 @@ export function EntryStep({ draft, set, data, slug }: StepProps) {
       <section>
         <h2 className="text-[15px] font-semibold">Other steps</h2>
         <p className="mb-2 text-sm text-kos-muted">
-          Members confirm these themselves. With a link, they have to open it
-          first. “Follow @name” gets its X link on its own.
+          “Follow @name” gets its X link on its own, and Mazli checks the follow
+          on X. Members connect their X account once to enter. They confirm any
+          other step themselves, after opening its link.
         </p>
         <ul className="space-y-3">
           {draft.tasks.map((task, index) => (

@@ -55,7 +55,7 @@ interface RaffleData {
 }
 
 /** One raffle, its steps and entry checks, and everything a member can do. */
-export function useMemberRaffle(id: number) {
+export function useMemberRaffle(id: number, connectX = false) {
   const raffleKey = `/api/me/tasks?raffle=${id}`;
   const entryKey = `/api/me/raffles/${id}`;
   const details = useSWR<RaffleData>(raffleKey, fetchJson, {
@@ -67,6 +67,8 @@ export function useMemberRaffle(id: number) {
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
+  // X can turn down a connection that still looks fine from here.
+  const [reconnectX, setReconnectX] = useState(connectX);
 
   const refresh = () =>
     Promise.all([details.mutate(), entry.mutate(), mutateKey(RAFFLES_KEY)]);
@@ -98,6 +100,7 @@ export function useMemberRaffle(id: number) {
   async function confirmTask(task: MemberTask) {
     setBusy(task.id);
     const { ok, body } = await post(`/api/me/tasks/${task.id}/complete`);
+    setReconnectX(body.action === "link_x");
     note(
       task.id,
       body.reason ??
@@ -128,7 +131,7 @@ export function useMemberRaffle(id: number) {
     raffle,
     entry: entry.data && !entry.data.error ? entry.data : null,
     entryFailed: Boolean(entry.error || entry.data?.error),
-    xLinked: details.data?.xLinked ?? false,
+    xLinked: (details.data?.xLinked ?? false) && !reconnectX,
     error:
       details.data?.error ??
       (details.error ? "Couldn’t load this raffle." : null),

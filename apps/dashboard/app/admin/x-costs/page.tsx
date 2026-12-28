@@ -2,11 +2,12 @@ import type { CSSProperties } from "react";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
 import {
+  FOLLOW_CHECKS_FLAG,
+  followChecksOn,
   xCostOverview,
   xRaffleCosts,
   xSweepConfigured,
   xVerifyConfigured,
-  xVerifyMode,
 } from "@kos/db";
 import { AmountBars } from "@/components/admin/AmountBars";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui";
 import { plural } from "@/lib/format";
 import { CostSimulator } from "@/components/admin/CostSimulator";
+import { FollowCheckSwitch } from "@/components/admin/FollowCheckSwitch";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,14 +37,17 @@ const OPERATION_LABELS: Record<string, string> = {
 export default async function AdminXCostsPage() {
   await guardAdmin();
 
-  const [overview, raffles] = await Promise.all([
+  const [overview, raffles, followsOn] = await Promise.all([
     xCostOverview(prisma),
     xRaffleCosts(prisma),
+    followChecksOn(prisma),
   ]);
 
   const checks = xSweepConfigured()
-    ? "follows, likes and reposts"
-    : xVerifyConfigured()
+    ? followsOn
+      ? "follows, likes and reposts"
+      : "likes and reposts"
+    : followsOn
       ? "follows only"
       : "nothing right now";
   const { allTime, budget } = overview;
@@ -51,7 +56,13 @@ export default async function AdminXCostsPage() {
     <>
       <PageTitle
         title="X costs"
-        subtitle={`What checking X tasks costs. Mazli checks ${checks} (setting: ${xVerifyMode()}).`}
+        subtitle={`What checking X tasks costs. Mazli checks ${checks}.`}
+      />
+
+      <FollowCheckSwitch
+        flag={FOLLOW_CHECKS_FLAG}
+        initial={followsOn}
+        ready={xVerifyConfigured()}
       />
 
       <section className="mb-10">

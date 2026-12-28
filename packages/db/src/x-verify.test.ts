@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test, { afterEach, beforeEach } from "node:test";
 import {
+  followChecksOn,
   normalizeXHandle,
   reserveXReads,
   verifyXFollow,
@@ -57,6 +58,7 @@ function fakeDb(overrides: Record<string, unknown> = {}) {
     // releaseXReads hands a claim back when nothing was billed.
     $executeRaw: async () => 1,
     xApiUsageLog: { create: async () => null },
+    featureFlag: { findUnique: async () => null },
     ...overrides,
   } as never;
 }
@@ -139,6 +141,22 @@ test("the kill switch short-circuits before any token or spend", async () => {
   const result = await verifyXFollow(fakeDb(), { userId: "u1", targetHandle: "@kos" });
   assert.equal(result.outcome, "disabled");
   assert.equal(result.reads, 0);
+});
+
+test("the admin switch turns follow checks off, and counts as on until used", async () => {
+  enableVerification();
+  const flag = (enabled: boolean) =>
+    fakeDb({ featureFlag: { findUnique: async () => ({ enabled }) } });
+  assert.equal(await followChecksOn(fakeDb()), true);
+  assert.equal(await followChecksOn(flag(true)), true);
+  assert.equal(await followChecksOn(flag(false)), false);
+  const result = await verifyXFollow(flag(false), { userId: "u1", targetHandle: "@kos" });
+  assert.equal(result.outcome, "disabled");
+  assert.equal(result.reads, 0);
+
+  // It can't switch on what the server isn't set up for.
+  process.env.X_VERIFY_MODE = "off";
+  assert.equal(await followChecksOn(flag(true)), false);
 });
 
 test("an exhausted budget stops the request before it is sent", async () => {

@@ -67,6 +67,10 @@ function stepRef(
   return Number.isSafeInteger(index) ? { index, hash: match[3] } : null;
 }
 
+/** The raffle's page on the site, asking to connect X. */
+export const connectXUrl = (raffleId: number) =>
+  `${dashboardOrigin()}/me/raffles/${raffleId}?connect=x`;
+
 const plural = (count: number, one: string) =>
   `${count} ${one}${count === 1 ? "" : "s"}`;
 
@@ -102,6 +106,9 @@ export function buildRaffleScreen(input: TelegramRaffleScreen): {
 
   const keyboard = new InlineKeyboard();
   if (!access.alreadyEntered) {
+    if (missing.some(({ gate }) => gate.needsX)) {
+      keyboard.url("Connect X", connectXUrl(raffle.id)).primary().row();
+    }
     for (const { gate, number } of missing.slice(0, MAX_STEP_ROWS)) {
       addStepRow(keyboard, raffle.id, tokenId, gate, number);
     }
@@ -240,6 +247,9 @@ function stateOf(
       tokenId
         ? "Open each step, do it, then tap Verify."
         : "Open each step and verify it on the web.",
+      ...(steps.some(({ gate }) => gate.needsX)
+        ? ["Mazli checks follows on X, so connect your X account first."]
+        : []),
       ...(tokenId && others.length === 0
         ? ["You're in once they're all done."]
         : []),

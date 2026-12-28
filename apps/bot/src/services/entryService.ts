@@ -9,6 +9,10 @@ import {
   removeRaffleParticipant,
   evaluateTelegramEligibility,
   raffleStepUrl,
+  checkFollowStep,
+  followStepHandle,
+  raffleStepDone,
+  followChecksOn,
 } from "@kos/db";
 import { createHash } from "node:crypto";
 import {
@@ -44,6 +48,8 @@ export type MissingLegacyTask = {
   sharedKey: string | null;
   label: string;
   url: string | null;
+  /** The X account to follow, when that is what the step asks. */
+  followHandle: string | null;
 };
 
 export type MissingEntryTask = MissingTaskDefinition | MissingLegacyTask;
@@ -57,7 +63,12 @@ export type EnterOutcome =
   | { status: "duplicate" }
   | { status: "ineligible"; reasons: string[] }
   | { status: "no_wallet"; chains: WalletChain[] }
-  | { status: "tasks_incomplete"; missing: MissingEntryTask[] }
+  | {
+      status: "tasks_incomplete";
+      missing: MissingEntryTask[];
+      /** A follow has to be checked and this member hasn't connected X. */
+      needsX: boolean;
+    }
   | { status: "closed" }
   | { status: "error" };
 
@@ -116,7 +127,11 @@ export async function enterRaffle(
     raffle.requirements,
   );
   if (missingTasks.length > 0) {
-    return { status: "tasks_incomplete", missing: missingTasks };
+    return {
+      status: "tasks_incomplete",
+      missing: missingTasks,
+      needsX: await needsXAccount(missingTasks, member.id),
+    };
   }
 
   await upsertUser({
@@ -354,24 +369,30 @@ async function checkRequiredTasks(
       },
       select: { metadata: true },
     });
-    const done = new Set(
-      logs.flatMap((log) => {
-        const key = ((log.metadata ?? {}) as { taskKey?: unknown }).taskKey;
-        const sharedKey = ((log.metadata ?? {}) as { sharedTaskKey?: unknown })
-          .sharedTaskKey;
-        return [
-          ...(typeof key === "string" ? [key] : []),
-          ...(typeof sharedKey === "string" ? [sharedKey] : []),
-        ];
-      }),
+    const followsChecked = await followChecksOn(prisma);
+    missing.push(
+      ...legacyTasks.filter(
+        (task) => !raffleStepDone(task, logs, followsChecked),
+      ),
     );
-    for (const task of legacyTasks) {
-      if (!done.has(task.key) && !(task.sharedKey && done.has(task.sharedKey)))
-        missing.push(task);
-    }
   }
 
   return missing;
+}
+
+/** Whether one of these steps is a checked follow and the member has no X yet. */
+async function needsXAccount(
+  tasks: MissingEntryTask[],
+  userId: string,
+): Promise<boolean> {
+  if (!tasks.some((task) => task.kind === "legacy" && task.followHandle))
+    return false;
+  if (!(await followChecksOn(prisma))) return false;
+  const linked = await prisma.connectedAccount.findUnique({
+    where: { userId_provider: { userId, provider: "X" } },
+    select: { id: true },
+  });
+  return linked === null;
 }
 
 export async function verifyLegacyRaffleTaskForMember({
@@ -384,7 +405,15 @@ export async function verifyLegacyRaffleTaskForMember({
   index: number;
   hash: string;
   member: GuildMember;
-}): Promise<{ ok: true; label: string } | { ok: false; error: string }> {
+}): Promise<
+  | { ok: true; label: string }
+  | {
+      ok: false;
+      error: string;
+      /** Set when the member can fix it and try the same step again. */
+      retry?: { task: MissingLegacyTask; needsX: boolean };
+    }
+> {
   const raffle = await prisma.raffle.findUnique({
     where: { id: raffleId },
     select: { id: true, guildId: true, status: true, requirements: true },
@@ -408,7 +437,8 @@ export async function verifyLegacyRaffleTaskForMember({
     avatarUrl: member.user.displayAvatarURL(),
   });
 
-  const existing = await prisma.log.findFirst({
+  const followsChecked = await followChecksOn(prisma);
+  const confirmations = await prisma.log.findMany({
     where: {
       actorId: member.id,
       action: "SOCIAL_TASK_VERIFY",
@@ -422,9 +452,34 @@ export async function verifyLegacyRaffleTaskForMember({
           : []),
       ],
     },
-    select: { id: true },
+    select: { metadata: true },
   });
-  if (existing) return { ok: true, label: task.label };
+  if (raffleStepDone(task, confirmations, followsChecked))
+    return { ok: true, label: task.label };
+
+  let method = "discord_click_attest";
+  let follow: { target: string; outcome: string; xHandle: string | null } | null =
+    null;
+  if (followsChecked && task.followHandle) {
+    const check = await checkFollowStep(prisma, {
+      userId: member.id,
+      targetHandle: task.followHandle,
+      raffleId: raffle.id,
+      guildId: raffle.guildId,
+    });
+    if (!check.ok)
+      return {
+        ok: false,
+        error: check.reason,
+        retry: { task, needsX: check.action === "link_x" },
+      };
+    method = check.method;
+    follow = {
+      target: task.followHandle,
+      outcome: check.outcome,
+      xHandle: check.xHandle,
+    };
+  }
 
   await audit({
     guildId: raffle.guildId,
@@ -438,7 +493,8 @@ export async function verifyLegacyRaffleTaskForMember({
       sharedTaskKey: task.sharedKey,
       label: task.label,
       url: task.url,
-      method: "discord_click_attest",
+      method,
+      ...(follow ? { follow } : {}),
     },
   });
 
@@ -467,6 +523,7 @@ export function legacySocialTasks(
         sharedKey: url ? legacyTaskSharedKey(url) : null,
         label: task.label.trim(),
         url: raffleStepUrl(task.label, url),
+        followHandle: followStepHandle(task.label, url),
       },
     ];
   });

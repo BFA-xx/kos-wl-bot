@@ -2,6 +2,8 @@ import { prisma } from "@/lib/db";
 import type { Raffle, RaffleRole, User } from "@prisma/client";
 import {
   evaluateTelegramEligibility,
+  followChecksOn,
+  raffleStepDone,
   recordRaffleParticipant,
   syncCampaignsForRaffle,
 } from "@kos/db";
@@ -34,6 +36,8 @@ export interface Gate {
   url?: string;
   /** Direct provider link for the action itself, when it differs from `url`. */
   actionUrl?: string;
+  /** The step is checked with X, and this member hasn't connected it yet. */
+  needsX?: boolean;
 }
 
 export interface GateReport {
@@ -279,7 +283,7 @@ export async function evaluateWebGates(
     }
   }
 
-  // 9. Legacy raffle social/link steps — click + attest, no paid X API.
+  // 9. Raffle steps: follows are checked with X, the rest take members' word.
   const legacyTasks = getLegacyRaffleTasks(raffle.id, raffle.requirements);
   if (legacyTasks.length > 0) {
     const logs = await prisma.log.findMany({
@@ -289,28 +293,32 @@ export async function evaluateWebGates(
       },
       select: { metadata: true },
     });
-    const done = new Set(
-      logs.flatMap((log) => {
-        const key = ((log.metadata ?? {}) as { taskKey?: unknown }).taskKey;
-        const sharedKey = ((log.metadata ?? {}) as { sharedTaskKey?: unknown })
-          .sharedTaskKey;
-        return [
-          ...(typeof key === "string" ? [key] : []),
-          ...(typeof sharedKey === "string" ? [sharedKey] : []),
-        ];
-      }),
-    );
-    for (const task of legacyTasks) {
-      const ok =
-        done.has(task.key) ||
-        Boolean(task.sharedKey && done.has(task.sharedKey));
+    const followsChecked = await followChecksOn(prisma);
+    const steps = legacyTasks.map((task) => ({
+      task,
+      ok: raffleStepDone(task, logs, followsChecked),
+    }));
+    const needsX =
+      followsChecked &&
+      steps.some(({ task, ok }) => !ok && task.followHandle) &&
+      !(await prisma.connectedAccount.findUnique({
+        where: { userId_provider: { userId: user.id, provider: "X" } },
+        select: { id: true },
+      }));
+    for (const { task, ok } of steps) {
+      const connectFirst = !ok && needsX && task.followHandle !== null;
       gates.push({
         key: `legacy-task-${task.key}`,
         label: task.label,
         ok,
-        reason: ok ? undefined : "Open and verify this raffle step.",
+        reason: ok
+          ? undefined
+          : connectFirst
+            ? "Connect your X account, then verify this raffle step."
+            : "Open and verify this raffle step.",
         url: `/me/raffles?raffle=${raffle.id}`,
         actionUrl: task.url ?? undefined,
+        ...(connectFirst ? { needsX: true } : {}),
       });
     }
   }

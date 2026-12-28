@@ -790,3 +790,19 @@ Build on the Mac and copy the result. Keep dashboard-to-bot work in PostgreSQL
 **Why:** Vercel paused the free account over its usage limit, and paying for it
 would cost more than a server that runs everything. The server has 2 GB and is
 shared, so it should not also build the site.
+
+## D061 — Follow steps are checked on X, whoever wrote them
+
+**Status:** Accepted
+**Decision:** A step typed into a raffle that asks for a follow on X is checked
+with the member's own connected X account before they can enter, on Discord, the
+site and Telegram. `followStepHandle` decides what counts as a follow step, and
+`checkFollowStep` does the check. A confirmation counts for one raffle. Only a
+clear "not following", or no working X connection, stops a member; when X or our
+own setup can't answer, the step takes their word as before. Likes and reposts
+stay on the member's word. A super admin can switch follow checks off and on for
+everyone (feature flag `x.follow-checks`, on until first used). `followChecksOn`
+reads it each time, so nothing needs a restart; `X_VERIFY_MODE=off` still wins.
+**Why:** Teams write nearly all their follow steps this way, and pressing Verify
+was enough to pass them. Asking X again for each raffle catches people who
+unfollow in between.

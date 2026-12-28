@@ -227,6 +227,21 @@ Previous audited production baseline: `d079d52`
 - Pictures are stored as they were uploaded, by the dashboard and by the bot.
   Nothing yet warns a team that a picture is small.
 
+## Follow steps are checked on X (2026-12-28)
+
+- "Follow @name" steps typed into a raffle are now checked with X on Discord, the
+  site and Telegram (D061). Before, pressing Verify was enough. Members need X
+  connected to Mazli; the bots link to `/me/raffles/<id>?connect=x`, and
+  connecting from there returns to the raffle.
+- The switch is in the admin dashboard, at the top of X costs and in Feature
+  flags. Off means members confirm follows themselves, with no X account needed.
+- A check that X or our setup can't answer is saved as `x_follow_unavailable` and
+  counts. A real one is `x_follow_checked`. After a "no", the same member can ask
+  again after `X_RECHECK_COOLDOWN_SECONDS` (60 by default), kept in memory.
+- A failed renewal of someone's X connection asks them to reconnect only when X
+  answers 400. Anything else is treated as X being unavailable.
+- Ended raffles keep showing the steps members confirmed under the old rule.
+
 ## Follow steps without a link, and hidden entry counts (2026-12-24)
 
 - A raffle step typed as "Follow @name" with no link used to go straight to

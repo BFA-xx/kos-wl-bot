@@ -407,7 +407,9 @@ export const membersGroup: DocsGroup = {
       body: (
         <>
           <Lead>
-            Open each step, do it, press Verify, then press Enter raffle.
+            Open each step, do it, press Verify, then press Enter raffle. If a
+            step asks you to follow someone on X, connect your X account when
+            Mazli asks. You only do that once.
           </Lead>
           <Rows
             label="Where you can enter"
@@ -747,7 +749,7 @@ export const referenceGroup: DocsGroup = {
               ],
               [
                 "A follow isn’t found",
-                "They may have connected a different X account from the one that follows. They can change it on their profile.",
+                "They may have connected a different X account from the one that follows. The message names the account Mazli looked at, and they can change it on their profile. After following, they may have to wait a minute before trying again.",
               ],
               [
                 "Roles aren’t being given",

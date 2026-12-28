@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   update: vi.fn(),
   verifyXFollow: vi.fn(),
-  xVerifyConfigured: vi.fn(),
+  followChecksOn: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -14,7 +14,7 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@kos/db", () => ({
   verifyXFollow: mocks.verifyXFollow,
-  xVerifyConfigured: mocks.xVerifyConfigured,
+  followChecksOn: mocks.followChecksOn,
 }));
 
 import { evaluateXFollowGate } from "./x-follow";
@@ -25,7 +25,7 @@ describe("Telegram X follow gate", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((m) => m.mockReset());
     process.env.KOS_X_HANDLE = "kosinweb3";
-    mocks.xVerifyConfigured.mockReturnValue(true);
+    mocks.followChecksOn.mockResolvedValue(true);
     mocks.update.mockResolvedValue(null);
   });
 
@@ -95,7 +95,7 @@ describe("Telegram X follow gate", () => {
     // X_VERIFY_MODE=off is the emergency release during an event. Blocking on
     // our own switch would halt onboarding for a reason no member can act on.
     mocks.findUnique.mockResolvedValue(linked);
-    mocks.xVerifyConfigured.mockReturnValue(false);
+    mocks.followChecksOn.mockResolvedValue(false);
     const gate = await evaluateXFollowGate("id-1");
     expect(gate.status).toBe("stood_down");
     expect(mocks.verifyXFollow).not.toHaveBeenCalled();

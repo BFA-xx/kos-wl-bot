@@ -5,12 +5,15 @@ import { taskActionUrl, verifyTask, type TaskConfig } from "@/lib/verify";
 import {
   getLegacyRaffleTasks,
   LEGACY_TASK_CLICK,
-  LEGACY_TASK_VERIFY,
   TASK_DEFINITION_CLICK,
   parseLegacyTaskId,
 } from "@/lib/legacy-raffle-tasks";
+import {
+  confirmLegacyRaffleTask,
+  legacyTaskConfirmed,
+} from "@/lib/legacy-raffle-task-attestation";
 import { awardTaskPoints } from "@/lib/points";
-import { LogCategory, type Prisma, type TaskDefinition } from "@prisma/client";
+import type { Prisma, TaskDefinition } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,30 +31,8 @@ export async function POST(
       if (!resolved)
         return NextResponse.json({ error: "Task not found." }, { status: 404 });
 
-      const verified = await prisma.log.findFirst({
-        where: {
-          actorId: user.id,
-          action: LEGACY_TASK_VERIFY,
-          OR: [
-            {
-              raffleId: resolved.raffle.id,
-              metadata: { path: ["taskKey"], equals: resolved.task.key },
-            },
-            ...(resolved.task.sharedKey
-              ? [
-                  {
-                    metadata: {
-                      path: ["sharedTaskKey"],
-                      equals: resolved.task.sharedKey,
-                    },
-                  },
-                ]
-              : []),
-          ],
-        },
-        select: { id: true },
-      });
-      if (verified) return NextResponse.json({ status: "VERIFIED" });
+      if (await legacyTaskConfirmed(user.id, resolved.raffle.id, resolved.task))
+        return NextResponse.json({ status: "VERIFIED" });
 
       if (resolved.task.url) {
         const clicked = await prisma.log.findFirst({
@@ -88,24 +69,20 @@ export async function POST(
         }
       }
 
-      await prisma.log.create({
-        data: {
-          guildId: resolved.raffle.guildId,
-          raffleId: resolved.raffle.id,
-          actorId: user.id,
-          category: LogCategory.ENTRY,
-          action: LEGACY_TASK_VERIFY,
-          message: `${user.username} verified "${resolved.task.label}" for raffle #${resolved.raffle.id}`,
-          metadata: {
-            taskId: resolved.task.id,
-            taskKey: resolved.task.key,
-            sharedTaskKey: resolved.task.sharedKey,
-            label: resolved.task.label,
-            url: resolved.task.url,
-            method: "click_attest",
-          },
-        },
+      const confirmed = await confirmLegacyRaffleTask({
+        guildId: resolved.raffle.guildId,
+        raffleId: resolved.raffle.id,
+        userId: user.id,
+        username: user.username,
+        task: resolved.task,
+        method: "click_attest",
       });
+      if (!confirmed.ok)
+        return NextResponse.json({
+          status: "PENDING",
+          reason: confirmed.reason,
+          action: confirmed.action,
+        });
       return NextResponse.json({ status: "VERIFIED" });
     }
 

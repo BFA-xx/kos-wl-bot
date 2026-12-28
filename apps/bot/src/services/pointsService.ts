@@ -13,7 +13,7 @@ import {
   verifyXEngagement,
   verifyXFollow,
   xSweepConfigured,
-  xVerifyConfigured,
+  followChecksOn,
 } from "@kos/db";
 import { KOS } from "../theme.js";
 import { upsertUser } from "./userService.js";
@@ -286,8 +286,12 @@ async function evaluateTask(
   // Claim the slot before spending, so a member mashing the Verify button (or
   // running the command twice) collapses into one paid call. Mirrors the web
   // verifier in apps/dashboard/lib/verify.
+  const followTarget =
+    task.type === "X_FOLLOW" && cfg.xHandle && (await followChecksOn(prisma))
+      ? cfg.xHandle
+      : null;
   const willSpend =
-    (task.type === "X_FOLLOW" && Boolean(cfg.xHandle) && xVerifyConfigured()) ||
+    followTarget !== null ||
     ((task.type === "X_LIKE" || task.type === "X_REPOST") &&
       Boolean(cfg.tweetUrl) &&
       xSweepConfigured());
@@ -359,14 +363,14 @@ async function evaluateTask(
     // Anything else means the sweep could not prove a negative — attest below.
   }
 
-  if (task.type === "X_FOLLOW" && cfg.xHandle && xVerifyConfigured()) {
+  if (followTarget !== null) {
     const check = await verifyXFollow(prisma, {
       userId: member.id,
-      targetHandle: cfg.xHandle,
+      targetHandle: followTarget,
       organizationId: task.organizationId,
       taskId: task.id,
     });
-    const target = cfg.xHandle.replace(/^@/, "");
+    const target = followTarget.replace(/^@/, "");
     const evidence = {
       method: "discord_x_api_connection_status",
       xUserId: linked.externalId,

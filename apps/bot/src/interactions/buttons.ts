@@ -173,8 +173,15 @@ async function editEnterOutcome(
       return interaction.editReply({
         content:
           `${prefix}${KOS.emoji.cross} For ${raffleLabel}, complete these tasks:\n${list}` +
+          (result.needsX
+            ? "\n\nMazli checks follows on X, so connect your X account first. You only do this once."
+            : "") +
           "\n\nOpen each task link, press **Verify**, then I’ll try to enter you again.",
-        components: buildMissingTaskComponents(result.missing, raffleId),
+        components: buildMissingTaskComponents(
+          result.missing,
+          raffleId,
+          result.needsX,
+        ),
       });
     }
     case "closed":
@@ -217,12 +224,29 @@ function buildEnteredStatusComponents(
   ];
 }
 
-function buildMissingTaskComponents(
+/** Discord allows five rows, so connecting X takes the place of a fifth task. */
+export function buildMissingTaskComponents(
   tasks: MissingEntryTask[],
   raffleId: number,
+  needsX = false,
 ): ActionRowBuilder<ButtonBuilder>[] {
   const rows: ActionRowBuilder<ButtonBuilder>[] = [];
-  for (const task of tasks.slice(0, 5)) {
+  if (needsX) {
+    rows.push(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setStyle(ButtonStyle.Link)
+          .setLabel("Connect X")
+          .setURL(
+            new URL(
+              `/me/raffles/${raffleId}?connect=x`,
+              config.PUBLIC_RAFFLE_ORIGIN,
+            ).toString(),
+          ),
+      ),
+    );
+  }
+  for (const task of tasks.slice(0, 5 - rows.length)) {
     const row = new ActionRowBuilder<ButtonBuilder>();
     if (task.url) {
       row.addComponents(
@@ -326,7 +350,16 @@ async function handleVerifyLegacyTask(
     member,
   });
   if (!verified.ok)
-    return interaction.editReply(`${KOS.emoji.cross} ${verified.error}`);
+    return interaction.editReply({
+      content: `${KOS.emoji.cross} ${verified.error}`,
+      components: verified.retry
+        ? buildMissingTaskComponents(
+            [verified.retry.task],
+            raffleId,
+            verified.retry.needsX,
+          )
+        : [],
+    });
 
   const entered = await enterRaffle(raffleId, member);
   return editEnterOutcome(
