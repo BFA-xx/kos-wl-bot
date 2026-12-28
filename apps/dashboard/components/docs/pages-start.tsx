@@ -250,11 +250,11 @@ export const rafflesGroup: DocsGroup = {
             items={[
               [
                 "Your own step",
-                "You write it in the raffle form. Members open the link and press Verify. Mazli knows they opened it, not what they did there.",
+                "You write it in the raffle form. Members open the link and press Verify. Mazli knows they opened it, not what they did there. Steps that ask for a follow on X are the exception: those are checked.",
               ],
               [
                 "Follow on X",
-                "Mazli asks X whether the member follows the account. If X can’t answer, the member confirms it instead.",
+                "Write “Follow @name” as a step, or add the account’s X link. Mazli asks X whether the member follows it. If X can’t answer, the member confirms it instead.",
               ],
               [
                 "Like, repost or comment",
@@ -282,8 +282,8 @@ export const rafflesGroup: DocsGroup = {
             ]}
           />
           <Note>
-            X steps made this way need members to connect their X account once,
-            on their profile.
+            To pass a follow step, members connect their X account to Mazli
+            first. They do it once, and it works for every raffle after that.
           </Note>
         </>
       ),

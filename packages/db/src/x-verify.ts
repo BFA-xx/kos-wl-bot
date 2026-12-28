@@ -144,6 +144,25 @@ export function xVerifyConfigured(): boolean {
   );
 }
 
+/** The switch for follow checks in the super admin dashboard. */
+export const FOLLOW_CHECKS_FLAG = "x.follow-checks";
+
+/**
+ * Whether follows are checked right now: the server is set up for it and the
+ * switch isn't off. It counts as on until someone first uses it. It is read
+ * each time, so the bot, the site and Telegram all change over at once.
+ */
+export async function followChecksOn(
+  db: Pick<PrismaClient, "featureFlag">,
+): Promise<boolean> {
+  if (!xVerifyConfigured()) return false;
+  const flag = await db.featureFlag.findUnique({
+    where: { key: FOLLOW_CHECKS_FLAG },
+    select: { enabled: true },
+  });
+  return flag?.enabled ?? true;
+}
+
 /** Strip a leading @ and any x.com/twitter.com prefix from a configured handle. */
 export function normalizeXHandle(raw: string): string {
   return raw
@@ -230,7 +249,11 @@ async function refreshXToken(refreshToken: string): Promise<XTokenResponse | nul
       client_id: process.env.X_CLIENT_ID!,
     }),
   });
-  if (!res.ok) return null;
+  // 400 is X refusing this member's token: they have to connect again. Anything
+  // else (an outage, a rate limit, our own app credentials turned away) is not
+  // theirs to fix, and must not read as an expired connection.
+  if (res.status === 400) return null;
+  if (!res.ok) throw new Error(`X token refresh failed: http ${res.status}`);
   return (await res.json()) as XTokenResponse;
 }
 
@@ -410,7 +433,7 @@ export async function verifyXFollow(
   const identity = { handle: account.handle, xUserId: account.externalId };
   const target = normalizeXHandle(input.targetHandle);
   if (!target) return bail("unavailable", { ...identity, detail: "no target handle" });
-  if (!xVerifyConfigured()) return bail("disabled", identity);
+  if (!(await followChecksOn(db))) return bail("disabled", identity);
 
   let token: string | null = null;
   try {
@@ -421,8 +444,9 @@ export async function verifyXFollow(
         : { kind: "user", userId: input.userId },
     );
   } catch (err) {
-    // A refresh that throws must not take the whole verification with it.
-    return bail("token_expired", {
+    // A refresh that throws must not take the whole verification with it, and
+    // reconnecting would not help: the fault is X's, the network's or ours.
+    return bail("unavailable", {
       ...identity,
       detail: `refresh threw: ${(err as Error).message}`,
     });
@@ -465,8 +489,9 @@ export async function verifyXFollow(
   }
 
   const reads = call.chargedReads;
-  if (res.status === 401 || res.status === 403) {
-    return { ...identity, outcome: "token_expired", reads, detail: `http ${res.status}` };
+  // 403 is about what our app may read, so it falls through to "unavailable".
+  if (res.status === 401) {
+    return { ...identity, outcome: "token_expired", reads, detail: "http 401" };
   }
   if (res.status === 429) {
     return { ...identity, outcome: "rate_limited", reads };

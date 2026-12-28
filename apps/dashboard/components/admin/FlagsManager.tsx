@@ -126,7 +126,9 @@ export function FlagsManager({ initial }: { initial: Flag[] }) {
                 </span>
                 <Toggle
                   checked={flag.enabled}
-                  onChange={(on) => void upsert(flag.key, on)}
+                  onChange={(on) =>
+                    void upsert(flag.key, on, flag.description ?? undefined)
+                  }
                 />
               </label>
             </li>

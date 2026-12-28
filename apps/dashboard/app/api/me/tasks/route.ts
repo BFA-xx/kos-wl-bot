@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { publicEntryCount, raffleResultsVisible } from "@kos/db";
+import {
+  followChecksOn,
+  publicEntryCount,
+  raffleResultsVisible,
+  raffleStepDone,
+} from "@kos/db";
 import { prisma } from "@/lib/db";
 import { AccessError, requireUser } from "@/lib/access";
 import { memberCommunityGuildIds, memberRaffleWhere } from "@/lib/communities";
@@ -15,6 +20,7 @@ import {
   LEGACY_TASK_CLICK,
   LEGACY_TASK_VERIFY,
   TASK_DEFINITION_CLICK,
+  type LegacyRaffleTask,
 } from "@/lib/legacy-raffle-tasks";
 
 export const dynamic = "force-dynamic";
@@ -167,8 +173,6 @@ export async function GET(req: NextRequest) {
             select: { action: true, metadata: true },
           })
         : [];
-      const socialByTask = socialStatusMap(socialLogs);
-
       const xLinked = Boolean(
         await prisma.connectedAccount.findUnique({
           where: { userId_provider: { userId: user.id, provider: "X" } },
@@ -176,13 +180,15 @@ export async function GET(req: NextRequest) {
         }),
       );
 
+      const followsChecked = await followChecksOn(prisma);
       const raffleRow = (raffle: SelectedRaffle, historical: boolean) =>
         memberRaffleRow(raffle, {
           org: orgByGuild.get(raffle.guildId) ?? null,
           historical,
           byTask,
           clickedTaskIds,
-          socialByTask,
+          socialLogs,
+          followsChecked,
           profileWallets,
         });
 
@@ -298,14 +304,14 @@ export async function GET(req: NextRequest) {
           select: { action: true, metadata: true },
         })
       : [];
-    const socialByTask = socialStatusMap(socialLogs);
 
     const { tasks, ...detail } = memberRaffleRow(raffle, {
       org,
       historical: raffle.status !== "LIVE",
       byTask,
       clickedTaskIds,
-      socialByTask,
+      socialLogs,
+      followsChecked: await followChecksOn(prisma),
       profileWallets,
     });
     return NextResponse.json({
@@ -429,11 +435,14 @@ function memberRaffleRow(
     historical: boolean;
     byTask: Map<string, CompletionStatus>;
     clickedTaskIds: Set<string>;
-    socialByTask: ReturnType<typeof socialStatusMap>;
+    socialLogs: SocialLog[];
+    followsChecked: boolean;
     profileWallets: StoredWallet[];
   },
 ) {
-  const { byTask, clickedTaskIds, socialByTask } = context;
+  const { byTask, clickedTaskIds, socialLogs } = context;
+  // A finished raffle is a record of what counted then, so nothing is re-judged.
+  const followsChecked = !context.historical && context.followsChecked;
   return {
     id: raffle.id,
     org: context.org,
@@ -470,11 +479,7 @@ function memberRaffleRow(
         source: "RAFFLE",
       })),
       ...getLegacyRaffleTasks(raffle.id, raffle.requirements).map((task) =>
-        legacyTaskRow(
-          task,
-          socialByTask.get(task.key) ??
-            (task.sharedKey ? socialByTask.get(task.sharedKey) : undefined),
-        ),
+        legacyTaskRow(task, socialLogs, followsChecked),
       ),
     ],
   };
@@ -538,16 +543,21 @@ function requiresOpenBeforeVerify(
   );
 }
 
+type SocialLog = { action: string; metadata: unknown };
+
 function legacyTaskRow(
-  task: {
-    id: string;
-    key: string;
-    sharedKey: string | null;
-    label: string;
-    url: string | null;
-  },
-  status?: { clicked: boolean; verified: boolean },
+  task: LegacyRaffleTask,
+  logs: SocialLog[],
+  followsChecked: boolean,
 ) {
+  const verified = raffleStepDone(
+    task,
+    logs.filter((log) => log.action === LEGACY_TASK_VERIFY),
+    followsChecked,
+  );
+  // Opening a link once is enough, on whichever raffle it was.
+  const clicked =
+    verified || !task.url || raffleStepDone(task, logs, false);
   return {
     id: task.id,
     kind: "SOCIAL",
@@ -561,36 +571,14 @@ function legacyTaskRow(
     points: 0,
     active: true,
     actionUrl: task.url,
-    status: status?.verified
+    status: verified
       ? "VERIFIED"
-      : status?.clicked
+      : clicked && task.url
         ? "CLICKED"
         : "ACTION_REQUIRED",
     verifiable: true,
     requiresClick: Boolean(task.url),
-    clicked: Boolean(status?.clicked || status?.verified || !task.url),
+    clicked,
+    checksX: followsChecked && task.followHandle !== null,
   };
-}
-
-function socialStatusMap(logs: { action: string; metadata: unknown }[]) {
-  const map = new Map<string, { clicked: boolean; verified: boolean }>();
-  for (const log of logs) {
-    const metadata = (log.metadata ?? {}) as {
-      taskKey?: unknown;
-      sharedTaskKey?: unknown;
-    };
-    const keys = [metadata.taskKey, metadata.sharedTaskKey].filter(
-      (key): key is string => typeof key === "string",
-    );
-    for (const key of keys) {
-      const current = map.get(key) ?? { clicked: false, verified: false };
-      if (log.action === LEGACY_TASK_CLICK) current.clicked = true;
-      if (log.action === LEGACY_TASK_VERIFY) {
-        current.clicked = true;
-        current.verified = true;
-      }
-      map.set(key, current);
-    }
-  }
-  return map;
 }

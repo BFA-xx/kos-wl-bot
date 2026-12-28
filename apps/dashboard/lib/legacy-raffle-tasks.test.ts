@@ -17,6 +17,7 @@ describe("legacy raffle step labels", () => {
         sharedKey: null,
         label: "follow @plunderport like and repost",
         url: null,
+        followHandle: null,
       },
     ]);
   });
@@ -35,6 +36,7 @@ describe("legacy raffle step labels", () => {
         sharedKey: null,
         label,
         url: "https://twitter.com/intent/follow?screen_name=MatheonAI",
+        followHandle: "MatheonAI",
       },
     ]);
   });

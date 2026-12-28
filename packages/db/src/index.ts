@@ -47,3 +47,4 @@ export * from "./x-usage.js";
 export * from "./x-analytics.js";
 export * from "./x-simulate.js";
 export * from "./x-verify.js";
+export * from "./follow-step.js";

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   logFindMany: vi.fn(),
   ledgerGroupBy: vi.fn(),
   connectedFindUnique: vi.fn(),
+  flagFindUnique: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -32,6 +33,7 @@ vi.mock("@/lib/db", () => ({
     log: { findMany: mocks.logFindMany },
     pointsLedger: { groupBy: mocks.ledgerGroupBy },
     connectedAccount: { findUnique: mocks.connectedFindUnique },
+    featureFlag: { findUnique: mocks.flagFindUnique },
   },
 }));
 
@@ -51,6 +53,7 @@ vi.mock("@/lib/member-guilds", () => ({
   fetchMemberGuilds: mocks.fetchMemberGuilds,
 }));
 
+import { getLegacyRaffleTasks } from "@/lib/legacy-raffle-tasks";
 import { GET } from "./route";
 
 const kos = {
@@ -285,5 +288,57 @@ describe("one raffle for a member", () => {
     expect(await count({})).toBeNull();
     expect((await load({ ...drawn, status: "DRAFT" })).status).toBe(404);
     expect((await load(null)).status).toBe(404);
+  });
+
+  describe("with a follow step", () => {
+    const follow = {
+      requirements: { tasks: [{ label: "Follow @kos", url: "" }] },
+      status: "LIVE",
+      winners: [],
+    };
+    const confirmed = async (method: string) => {
+      const key = getLegacyRaffleTasks(7, follow.requirements)[0]!.key;
+      mocks.logFindMany.mockResolvedValue([
+        { action: "SOCIAL_TASK_VERIFY", metadata: { taskKey: key, method } },
+      ]);
+    };
+    const stepOf = async (raffle: Record<string, unknown>) =>
+      (await load({ ...drawn, ...raffle })).body.tasks[0];
+
+    beforeEach(() => {
+      mocks.flagFindUnique.mockResolvedValue(null);
+      vi.stubEnv("X_VERIFY_MODE", "follow_only");
+      vi.stubEnv("X_VERIFY_MONTHLY_READ_BUDGET", "100");
+      vi.stubEnv("X_CLIENT_ID", "id");
+      vi.stubEnv("X_CLIENT_SECRET", "secret");
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("isn't done until Mazli has checked it", async () => {
+      await confirmed("click_attest");
+      expect(await stepOf(follow)).toMatchObject({
+        status: "CLICKED",
+        checksX: true,
+      });
+      await confirmed("x_follow_checked");
+      expect(await stepOf(follow)).toMatchObject({ status: "VERIFIED" });
+    });
+
+    it("keeps what counted on a raffle that is over", async () => {
+      await confirmed("click_attest");
+      expect(await stepOf({ ...follow, status: "ENDED" })).toMatchObject({
+        status: "VERIFIED",
+        checksX: false,
+      });
+    });
+
+    it("takes a member's word while the admin switch is off", async () => {
+      mocks.flagFindUnique.mockResolvedValue({ enabled: false });
+      await confirmed("click_attest");
+      expect(await stepOf(follow)).toMatchObject({
+        status: "VERIFIED",
+        checksX: false,
+      });
+    });
   });
 });

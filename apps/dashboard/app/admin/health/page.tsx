@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { prisma } from "@/lib/db";
 import { guardAdmin } from "@/lib/admin-guard";
 import {
+  followChecksOn,
   xBudgetSnapshot,
   xSweepConfigured,
   xVerifyConfigured,
@@ -60,10 +61,13 @@ export default async function AdminHealthPage() {
   // visible here — otherwise it trips silently and follows quietly drop back
   // to attest with nobody the wiser.
   const xBudget = await xBudgetSnapshot(prisma);
-  const xOn = xVerifyConfigured();
-  const xOff = xVerifyMode() === "off";
+  const followsOn = await followChecksOn(prisma);
+  const xOn = followsOn || xSweepConfigured();
+  const xOff = xVerifyMode() === "off" || (xVerifyConfigured() && !xOn);
   const xScope = xSweepConfigured()
-    ? "Checks follows, likes and reposts"
+    ? followsOn
+      ? "Checks follows, likes and reposts"
+      : "Checks likes and reposts only"
     : xVerifyMode() === "full"
       ? "Checks follows only. Likes and reposts need X_BEARER_TOKEN"
       : "Checks follows only";

@@ -33,5 +33,10 @@ export async function GET(req: NextRequest) {
   };
   res.cookies.set("kos_x_state", state, cookieOpts);
   res.cookies.set("kos_x_verifier", verifier, cookieOpts);
+  const raffle = req.nextUrl.searchParams.get("raffle") ?? "";
+  res.cookies.set("kos_x_raffle", raffle, {
+    ...cookieOpts,
+    maxAge: /^\d{1,9}$/u.test(raffle) ? cookieOpts.maxAge : 0,
+  });
   return res;
 }

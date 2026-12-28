@@ -6,7 +6,7 @@ import {
   verifyXEngagement,
   verifyXFollow,
   xSweepConfigured,
-  xVerifyConfigured,
+  followChecksOn,
 } from "@kos/db";
 import type { TaskDefinition, TaskType, CompletionStatus } from "@prisma/client";
 
@@ -134,8 +134,12 @@ async function xVerifier(
   // About to spend? Claim the slot first. This collapses double-clicks and
   // refresh-spam into one paid call, and reuses a recent negative answer
   // instead of re-buying it — the biggest single source of wasted credits.
+  const followTarget =
+    type === "X_FOLLOW" && cfg.xHandle && (await followChecksOn(prisma))
+      ? cfg.xHandle
+      : null;
   const willSpend =
-    (type === "X_FOLLOW" && Boolean(cfg.xHandle) && xVerifyConfigured()) ||
+    followTarget !== null ||
     ((type === "X_LIKE" || type === "X_REPOST") &&
       Boolean(cfg.tweetUrl) &&
       xSweepConfigured());
@@ -195,14 +199,14 @@ async function xVerifier(
     // Anything else means the sweep couldn't prove a negative — attest.
   }
 
-  if (type === "X_FOLLOW" && cfg.xHandle && xVerifyConfigured()) {
+  if (followTarget !== null) {
     const check = await verifyXFollow(prisma, {
       userId,
-      targetHandle: cfg.xHandle,
+      targetHandle: followTarget,
       organizationId: task.organizationId,
       taskId: task.id,
     });
-    const target = cfg.xHandle.replace(/^@/, "");
+    const target = followTarget.replace(/^@/, "");
     const evidence = {
       method: "x_api_connection_status",
       xUserId: linked.externalId,

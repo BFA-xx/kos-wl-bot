@@ -5,10 +5,10 @@ import { taskActionUrl, type TaskConfig } from "@/lib/verify";
 import {
   getLegacyRaffleTasks,
   LEGACY_TASK_CLICK,
-  LEGACY_TASK_VERIFY,
   parseLegacyTaskId,
   TASK_DEFINITION_CLICK,
 } from "@/lib/legacy-raffle-tasks";
+import { legacyTaskConfirmed } from "@/lib/legacy-raffle-task-attestation";
 import { LogCategory } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -30,20 +30,8 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
     const task = getLegacyRaffleTasks(raffle.id, raffle.requirements).find((t) => t.id === params.id);
     if (!task) return NextResponse.json({ error: "Task not found." }, { status: 404 });
 
-    const verified = await prisma.log.findFirst({
-      where: {
-        actorId: user.id,
-        action: LEGACY_TASK_VERIFY,
-        OR: [
-          { raffleId: raffle.id, metadata: { path: ["taskKey"], equals: task.key } },
-          ...(task.sharedKey
-            ? [{ metadata: { path: ["sharedTaskKey"], equals: task.sharedKey } }]
-            : []),
-        ],
-      },
-      select: { id: true },
-    });
-    if (verified) return NextResponse.json({ status: "VERIFIED" });
+    if (await legacyTaskConfirmed(user.id, raffle.id, task))
+      return NextResponse.json({ status: "VERIFIED" });
 
     await prisma.log.create({
       data: {

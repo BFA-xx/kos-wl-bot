@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { verifyXFollow, xVerifyConfigured } from "@kos/db";
+import { followChecksOn, verifyXFollow } from "@kos/db";
 import { normalizeXHandle, xProfileUrl } from "@/lib/organization-social";
 
 /**
@@ -74,7 +74,7 @@ export async function evaluateXFollowGate(
   // stands down rather than blocking: we cannot require what we have chosen to
   // stop checking, and halting every new member over our own switch is worse
   // than losing some follows. This is the emergency release during an event.
-  if (!xVerifyConfigured()) return { status: "stood_down", target, handle };
+  if (!(await followChecksOn(prisma))) return { status: "stood_down", target, handle };
 
   const check = await verifyXFollow(prisma, {
     userId: identityId,

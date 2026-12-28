@@ -1,4 +1,4 @@
-import { Bot, type Context } from "grammy";
+import { Bot, InlineKeyboard, type Context } from "grammy";
 import type { Update } from "grammy/types";
 import { prisma } from "@/lib/db";
 import { PERMISSIONS } from "@/lib/permissions";
@@ -20,6 +20,7 @@ import { ensureTelegramIdentity } from "@/lib/telegram/identity";
 import { awardKosPoints } from "@/lib/telegram/points";
 import { registerTelegramEngagementHandlers } from "@/lib/telegram/engagement";
 import {
+  connectXUrl,
   sendRaffleScreenPrivately,
   showRaffleScreen,
   whatIsLeft,
@@ -34,7 +35,10 @@ import {
   getLegacyRaffleTasks,
   parseLegacyTaskId,
 } from "@/lib/legacy-raffle-tasks";
-import { attestLegacyRaffleTask } from "@/lib/legacy-raffle-task-attestation";
+import {
+  confirmLegacyRaffleTask,
+  legacyTaskConfirmed,
+} from "@/lib/legacy-raffle-task-attestation";
 
 let cachedBot: Bot | null = null;
 let botInit: Promise<unknown> | null = null;
@@ -341,14 +345,30 @@ async function attestTaskFromTelegram(
     return;
   }
 
-  await attestLegacyRaffleTask({
-    guildId: publication.raffle.guildId,
-    raffleId: publication.raffle.id,
-    userId: account.userId,
-    username: account.user.username,
-    task,
-    method: "telegram_attest",
-  });
+  const { raffle } = publication;
+  if (!(await legacyTaskConfirmed(account.userId, raffle.id, task))) {
+    const confirmed = await confirmLegacyRaffleTask({
+      guildId: raffle.guildId,
+      raffleId: raffle.id,
+      userId: account.userId,
+      username: account.user.username,
+      task,
+      method: "telegram_attest",
+    });
+    if (!confirmed.ok) {
+      await answer(ctx, confirmed.reason);
+      // A pop-up can't hold a link.
+      if (confirmed.action === "link_x") {
+        await ctx.reply(confirmed.reason, {
+          reply_markup: new InlineKeyboard().url(
+            "Connect X",
+            connectXUrl(raffle.id),
+          ),
+        });
+      }
+      return;
+    }
+  }
   await tryToEnter(ctx, tokenId, publication, task.label);
 }
 

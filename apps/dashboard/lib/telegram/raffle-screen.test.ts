@@ -234,3 +234,24 @@ describe("Telegram raffle screen", () => {
     expect(await sendRaffleScreenPrivately(ctx, screen())).toBe(false);
   });
 });
+
+describe("a follow step that Mazli checks on X", () => {
+  const labels = (input: TelegramRaffleScreen) =>
+    buildRaffleScreen(input)
+      .keyboard.inline_keyboard.flat()
+      .map((button) => button.text);
+
+  it("offers to connect X first, and only while that is missing", () => {
+    const follow = { ...step(0, "Follow @kos"), needsX: true };
+    const input = screen({ gates: [follow] });
+    const [first] = buildRaffleScreen(input).keyboard.inline_keyboard[0]!;
+    expect(first).toMatchObject({
+      text: "Connect X",
+      url: expect.stringMatching(/\/me\/raffles\/177\?connect=x$/u),
+    });
+    expect(buildRaffleScreen(input).text).toContain("connect your X account");
+    expect(labels(screen({ gates: [step(0, "Follow @kos")] }))).not.toContain(
+      "Connect X",
+    );
+  });
+});

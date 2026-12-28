@@ -30,6 +30,8 @@ export interface MemberTask {
   verifiable?: boolean;
   requiresClick?: boolean;
   clicked?: boolean;
+  /** Mazli asks X about this step, so a connected X account is needed. */
+  checksX?: boolean;
 }
 
 export interface MemberWin {

@@ -12,6 +12,7 @@ export function RaffleSteps({
   tasks,
   gates,
   xLinked,
+  connectUrl,
   open,
   busy,
   notes,
@@ -21,6 +22,8 @@ export function RaffleSteps({
   tasks: MemberTask[];
   gates: EntryGate[];
   xLinked: boolean;
+  /** Connects X, then comes back to this raffle. */
+  connectUrl: string;
   /** False once entries close: the list becomes a record. */
   open: boolean;
   busy: string | null;
@@ -39,7 +42,9 @@ export function RaffleSteps({
     open &&
     !xLinked &&
     tasks.some(
-      (task) => task.type.startsWith("X_") && task.status !== "VERIFIED",
+      (task) =>
+        (task.checksX || task.type.startsWith("X_")) &&
+        task.status !== "VERIFIED",
     );
   if (checks.length === 0 && tasks.length === 0) return null;
 
@@ -49,9 +54,9 @@ export function RaffleSteps({
         <Step
           done={false}
           label="Connect your X account"
-          meta="Needed to check the X steps"
+          meta="Mazli checks follows on X. You only do this once."
         >
-          <a href="/api/connect/x/start" className="kos-btn">
+          <a href={connectUrl} className="kos-btn">
             Connect
           </a>
         </Step>
@@ -120,7 +125,9 @@ function TaskStep({
         : mustOpen
           ? "Open it, then confirm"
           : task.requiresClick
-            ? "Confirm once you’ve done it"
+            ? task.checksX
+              ? "Confirm once you follow, and Mazli checks it"
+              : "Confirm once you’ve done it"
             : (task.description ?? task.typeLabel);
   return (
     <Step

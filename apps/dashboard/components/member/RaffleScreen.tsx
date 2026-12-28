@@ -26,8 +26,14 @@ import { RaffleTiming } from "./RaffleTiming";
 import { WinnerCard } from "./WinnerCard";
 import { useMemberRaffle } from "./useMemberRaffles";
 
-export function RaffleScreen({ id }: { id: number }) {
-  const state = useMemberRaffle(id);
+export function RaffleScreen({
+  id,
+  connectX = false,
+}: {
+  id: number;
+  connectX?: boolean;
+}) {
+  const state = useMemberRaffle(id, connectX);
   const justEntered = useJustTurned(state.entry?.entered);
 
   if (!state.raffle && state.error)
@@ -170,6 +176,7 @@ function Raffle({
               tasks={raffle.tasks}
               gates={live && !entered ? (entry?.gates ?? []) : []}
               xLinked={state.xLinked}
+              connectUrl={`/api/connect/x/start?raffle=${raffle.id}`}
               open={live}
               busy={state.busy}
               notes={state.notes}
